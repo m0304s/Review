@@ -5,3 +5,4 @@ Jira & GitLab 연동 및 Smart Commit 테스트 중
 
 [Jira]
 -
+-
