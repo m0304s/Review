@@ -4,8 +4,6 @@ pipeline {
     environment {
         DOCKER_IMAGE_NAME = "review/backend-app"
         CONTAINER_NAME = "review-BE"
-        JAVA_HOME = "/usr/lib/jvm/java-17-openjdk-amd64"
-        PATH = "${JAVA_HOME}/bin:${env.PATH}"
     }
 
     stages {
