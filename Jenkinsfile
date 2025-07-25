@@ -12,6 +12,7 @@ pipeline {
         FRONTEND_DOCKER_IMAGE_NAME = 'review-fe'
     }
 
+
     stages {
         stage('Parse Branch Name') {
             steps {
