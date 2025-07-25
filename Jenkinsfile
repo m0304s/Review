@@ -1,69 +1,120 @@
 pipeline {
     agent any
 
-    stages {
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
+    environment {
+        // 공통 환경 변수
+        PROJECT_TYPE = ''
+        FEATURE_BRANCH_NAME = ''
+        IMAGE_TAG = '0.0.1'
 
-        stage('Check for Changes') {
+        // Docker 이미지 이름
+        BACKEND_DOCKER_IMAGE_NAME = 'review-be'
+        FRONTEND_DOCKER_IMAGE_NAME = 'review-fe'
+    }
+
+    stages {
+        stage('Parse Branch Name') {
             steps {
                 script {
-                    def changedFiles = sh(script: "git diff --name-only HEAD~1 HEAD", returnStdout: true).trim()
-                    env.FRONTEND_CHANGED = changedFiles.contains('frontend-repo/') ? 'true' : 'false'
-                    env.BACKEND_CHANGED = changedFiles.contains('backend-repo/') ? 'true' : 'false'
-                    env.INFRA_CHANGED = changedFiles.contains('infra-repo/') ? 'true' : 'false'
-                    
-                    echo "Frontend 변경: ${env.FRONTEND_CHANGED}"
-                    echo "Backend 변경: ${env.BACKEND_CHANGED}"
-                    echo "Infrastructure 변경: ${env.INFRA_CHANGED}"
+                    def branchName = env.BRANCH_NAME
+                    echo "Current branch name: ${branchName}"
+
+                    def featureMatcher = branchName =~ /^develop\/(back|front)\/feature:(.+)$/
+                    def masterMatcher = branchName == 'master'
+
+                    if (featureMatcher) {
+                        env.PROJECT_TYPE = featureMatcher[0][1]
+                        env.FEATURE_BRANCH_NAME = featureMatcher[0][2]
+                        env.IMAGE_TAG = "${env.FEATURE_BRANCH_NAME}-${env.BUILD_NUMBER}"
+                        echo "Parsed PROJECT_TYPE: ${env.PROJECT_TYPE}"
+                        echo "Parsed FEATURE_BRANCH_NAME: ${env.FEATURE_BRANCH_NAME}"
+                        echo "Generated IMAGE_TAG: ${env.IMAGE_TAG}"
+                    } else if (masterMatcher) {
+                        env.PROJECT_TYPE = 'all'
+                        env.FEATURE_BRANCH_NAME = 'master'
+                        env.IMAGE_TAG = "master-${env.BUILD_NUMBER}"
+                        echo "Detected Master Branch. Building/Deploying all projects."
+                        echo "Generated IMAGE_TAG: ${env.IMAGE_TAG}"
+                    }
+                    else {
+                        error "Invalid branch name format: ${branchName}. Expected 'develop/(back|front)/feature:<feature-name>' or 'master'"
+                    }
                 }
             }
         }
 
-        // 프론트엔드 빌드
-        stage('Build Frontend') {
-            when { expression { env.FRONTEND_CHANGED == 'true' } }
-            steps {
-                echo "프론트엔드 Docker 이미지를 빌드하고 푸시합니다..."
-                // dir('frontend-repo') { ... }
-            }
-        }
-
-        // 백엔드 빌드
-        stage('Build Backend') {
-            when { expression { env.BACKEND_CHANGED == 'true' } }
-            steps {
-                echo "백엔드 Docker 이미지를 빌드하고 푸시합니다..."
-                // dir('backend-repo') { ... }
-            }
-        }
-
-        // 인프라 변경 적용
-        stage('Apply Infrastructure Changes') {
-            when { expression { env.INFRA_CHANGED == 'true' } }
-            steps {
-                echo "인프라 변경사항을 적용합니다..."
-                // dir('infra-repo') { ... }
-            }
-        }
-
-        // 서버에 배포
-        stage('Deploy to Server') {
+        stage('Build Backend Docker Image and Test') {
             when {
-                // master 브랜치 또는 develop/으로 시작하는 모든 브랜치일 경우 실행
-                anyOf {
-                    branch 'master'
-                    branch 'develop/**'
-                }
-                // 프론트, 백엔드, 인프라 중 하나라도 변경되었을 때만 배포
-                expression { env.FRONTEND_CHANGED == 'true' || env.BACKEND_CHANGED == 'true' || env.INFRA_CHANGED == 'true' }
+                expression { env.PROJECT_TYPE == 'back' || env.PROJECT_TYPE == 'all' }
             }
             steps {
-                echo "서버에 애플리케이션을 배포합니다..."
-                // ssh 'user@your-single-server' 'bash /scripts/deploy.sh ...'
+                echo "Building backend Docker image for branch: ${env.FEATURE_BRANCH_NAME}"
+                dir('backend-repo') {
+                    sh "docker build -t ${BACKEND_DOCKER_IMAGE_NAME}:${IMAGE_TAG} ."
+                    echo "Starting backend services with docker-compose for testing/validation..."
+                    sh "docker-compose up -d --build"
+                    // 여기에 서비스 헬스체크 또는 테스트 로직 추가
+                    // 예: sh "curl -f http://localhost:8080/health"
+                    // sleep 10
+
+                    echo "Tearing down backend services after test..."
+                    sh "docker-compose down"
+                }
+            }
+        }
+
+        stage('Build Frontend Docker Image and Test') {
+            when {
+                expression { env.PROJECT_TYPE == 'front' || env.PROJECT_TYPE == 'all' }
+            }
+            steps {
+                echo "Building frontend Docker image for branch: ${env.FEATURE_BRANCH_NAME}"
+                dir('frontend-repo') {
+                    sh "docker build -t ${FRONTEND_DOCKER_IMAGE_NAME}:${IMAGE_TAG} ."
+                    echo "Starting frontend services with docker-compose for testing/validation..."
+                    sh "docker-compose up -d --build"
+                    // 여기에 서비스 헬스체크 또는 테스트 로직 추가
+                    // 예: sh "curl -f http://localhost"
+                    // sleep 5
+
+                    echo "Tearing down frontend services after test..."
+                    sh "docker-compose down"
+                }
+            }
+        }
+
+        stage('Deploy to Development Server') {
+            // 빌드/테스트가 성공하면 바로 배포
+            // master 브랜치도 이 스테이지를 통해 배포
+            when {
+                expression { env.PROJECT_TYPE == 'back' || env.PROJECT_TYPE == 'front' || env.PROJECT_TYPE == 'all' }
+            }
+            steps {
+                script {
+                    // 백엔드 또는 전체 배포가 필요한 경우
+                    if (env.PROJECT_TYPE == 'back' || env.PROJECT_TYPE == 'all') {
+                        echo "Deploying backend to development environment..."
+                        dir('backend-repo') {
+                            echo "Stopping existing backend services..."
+                            sh "docker-compose down"
+                            echo "Starting new backend services..."
+                            sh "docker-compose up -d"
+                        }
+                        echo "Backend deployment complete for ${env.FEATURE_BRANCH_NAME}."
+                    }
+
+                    // 프론트엔드 또는 전체 배포가 필요한 경우
+                    if (env.PROJECT_TYPE == 'front' || env.PROJECT_TYPE == 'all') {
+                        echo "Deploying frontend to development environment..."
+                        dir('frontend-repo') {
+                            echo "Stopping existing frontend services..."
+                            sh "docker-compose down"
+                            echo "Starting new frontend services..."
+                            sh "docker-compose up -d"
+                        }
+                        echo "Frontend deployment complete for ${env.FEATURE_BRANCH_NAME}."
+                    }
+                }
             }
         }
     }
