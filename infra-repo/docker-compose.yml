@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend-repo
+    container_name: review-be
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend-repo:/app
+  # frontend:
+  #   build: ./frontend-repo
+  #   container_name: review-fe
+  #   ports:
+  #     - "5173:5173"
+  #   volumes:
+  #     - ./frontend-repo:/app
+  #     - /app/node_modules
