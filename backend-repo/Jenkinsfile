@@ -7,13 +7,7 @@ pipeline {
     }
 
     stages {
-        stage('Check Workspace') {
-            steps {
-                echo "Listing all files and directories in the workspace..."
-                sh 'ls -R'
-            }
-        }
-
+        // 애플리케이션 빌드
         stage('Build') {
             steps {
                 dir('backend-repo') {
@@ -24,6 +18,7 @@ pipeline {
             }
         }
 
+        // 테스트 (develop-be 브랜치에서만 실행)
         stage('Test') {
             when {
                 branch 'develop-be'
@@ -36,6 +31,7 @@ pipeline {
             }
         }
 
+        // 배포 (main-be 브랜치에서만 실행)
         stage('Deploy') {
             when {
                 branch 'main-be'
@@ -43,9 +39,26 @@ pipeline {
             steps {
                 dir('backend-repo') {
                     script {
+                        def imageNameWithTag = "${DOCKER_IMAGE_NAME}:${env.BRANCH_NAME}"
+
+                        echo "Building Docker image: ${imageNameWithTag}"
+                        sh "docker build -t ${imageNameWithTag} ."
+
+                        echo "Deploying container ${CONTAINER_NAME}..."
+                        sh "docker stop ${CONTAINER_NAME} || true"
+                        sh "docker rm ${CONTAINER_NAME} || true"
+                        sh "docker run -d --name ${CONTAINER_NAME} -p 8080:8080 ${imageNameWithTag}"
+
+                        echo "Deployment to main environment successful."
                     }
                 }
             }
+        }
+    }
+
+    post {
+        always {
+            echo "Pipeline finished with status: ${currentBuild.currentResult}"
         }
     }
 }
