@@ -1,6 +1,9 @@
 pipeline {
     agent any
 
+    tools{
+        jdk 'JDK-17'
+    }
     environment {
         DOCKER_IMAGE_NAME = "review/backend-app"
         CONTAINER_NAME = "review-BE"
