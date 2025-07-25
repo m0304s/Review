@@ -12,6 +12,7 @@ pipeline {
         // 애플리케이션 빌드
         stage('Build') {
             steps {
+            echo "✅ Current Git branch: ${env.BRANCH_NAME}"
                 dir('backend-repo') {
                     echo "Starting Gradle build..."
                     sh "chmod +x ./gradlew"
