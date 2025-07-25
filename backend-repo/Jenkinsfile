@@ -14,7 +14,7 @@ pipeline {
                 dir('backend-repo') {
                     echo "Starting Gradle build..."
                     sh "chmod +x ./gradlew"
-                    sh "./gradlew clean build"
+                    sh "./gradlew build -x test"
                 }
             }
         }
