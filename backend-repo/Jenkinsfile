@@ -8,30 +8,29 @@ pipeline {
 
     stages {
 
-        // 현재 브랜치 확인 (디버깅용)
-        stage('Print Branch') {
+        stage('Determine Branch') {
             steps {
                 script {
-                    def branch = sh(script: "git rev-parse --abbrev-ref HEAD", returnStdout: true).trim()
-                    echo "✅ Current Git branch: ${branch}"
-                    env.ACTUAL_BRANCH = branch
+                    // Jenkins에서 자동 설정되는 GIT_BRANCH 예: origin/develop-be
+                    def rawBranch = env.GIT_BRANCH ?: "unknown"
+                    def cleanBranch = rawBranch.replaceAll(/^origin\//, "")
+                    echo "✅ Raw branch: ${rawBranch}"
+                    echo "🎯 Clean branch name: ${cleanBranch}"
+                    env.ACTUAL_BRANCH = cleanBranch
                 }
             }
         }
 
-        // 애플리케이션 빌드
         stage('Build') {
             steps {
                 dir('backend-repo') {
                     echo "🚀 Starting Gradle build..."
                     sh "chmod +x ./gradlew"
-                    // 데몬 비활성화 & 메모리 설정
                     sh "./gradlew --no-daemon build -x test -Dorg.gradle.jvmargs='-Xms512m -Xmx1024m -XX:MaxMetaspaceSize=512m'"
                 }
             }
         }
 
-        // develop-be 브랜치일 경우에만 테스트 실행
         stage('Test') {
             when {
                 expression {
@@ -46,7 +45,6 @@ pipeline {
             }
         }
 
-        // main-be 브랜치일 경우에만 배포
         stage('Deploy') {
             when {
                 expression {
