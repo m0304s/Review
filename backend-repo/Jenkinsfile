@@ -7,6 +7,12 @@ pipeline {
     }
 
     stages {
+        stage{'Check Workspace'}{
+            steps{
+                echo "Listing all files and directories in the workspace..."
+                sh 'ls -al'
+            }
+        }
         // 애플리케이션 빌드
         stage('Build') {
             steps {
