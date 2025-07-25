@@ -60,7 +60,6 @@ pipeline { // 👈 이 줄을 추가
             }
         }
     }
-
     post {
         always {
             echo "🧹 [Post-Build] 파이프라인 실행 후 정리 작업을 수행합니다."
