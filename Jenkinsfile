@@ -19,7 +19,7 @@ pipeline {
                     def branchName = env.BRANCH_NAME
                     echo "Current branch name: ${branchName}"
 
-                    def featureMatcher = branchName =~ /^develop\/(back|front)\/feature:(.+)$/
+                    def featureMatcher = branchName =~ /^develop\/(back|front)\/feature-(.+)$/
                     def masterMatcher = branchName == 'master'
 
                     if (featureMatcher) {
