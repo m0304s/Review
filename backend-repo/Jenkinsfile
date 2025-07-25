@@ -8,7 +8,6 @@ pipeline {
         PATH = "${JAVA_HOME}/bin:${env.PATH}"
     }
 
-
     stages {
         // 애플리케이션 빌드
         stage('Build') {
