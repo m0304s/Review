@@ -13,7 +13,14 @@ pipeline {
     }
 
     environment {
-        DOCKER_REGISTRY = 'your-docker-registry' // 필요시 실제 레지스트리 주소로 수정
+        DOCKER_REGISTRY = 'your-docker-registry' // 필요시 주석 해제
+    }
+
+    when {
+        anyOf {
+            branch 'develop-fe'
+            branch 'develop-be'
+        }
     }
 
     stages {
