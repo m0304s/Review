@@ -7,12 +7,13 @@ pipeline {
     }
 
     stages {
-        // 애플리케이션 빌드
         stage('Build') {
             steps {
-                echo "Starting Gradle build..."
-                sh "chmod +x ./gradlew"
-                sh "./gradlew clean build"
+                dir('backend-repo') {
+                    echo "Starting Gradle build..."
+                    sh "chmod +x ./gradlew"
+                    sh "./gradlew clean build"
+                }
             }
         }
 
@@ -22,8 +23,10 @@ pipeline {
                 branch 'develop-be'
             }
             steps {
-                echo "Running tests for develop-be branch..."
-                sh "./gradlew test"
+                dir('backend-repo') {
+                    echo "Running tests for develop-be branch..."
+                    sh "./gradlew test"
+                }
             }
         }
 
@@ -33,26 +36,21 @@ pipeline {
                 branch 'main-be'
             }
             steps {
-                script {
-                    def imageNameWithTag = "${DOCKER_IMAGE_NAME}:${env.BRANCH_NAME}"
-                    echo "Building Docker image: ${imageNameWithTag}"
-                    sh "docker build -t ${imageNameWithTag} ."
+                dir('backend-repo') {
+                    script {
+                        def imageNameWithTag = "${DOCKER_IMAGE_NAME}:${env.BRANCH_NAME}"
+                        echo "Building Docker image: ${imageNameWithTag}"
+                        sh "docker build -t ${imageNameWithTag} ."
 
-                    echo "Deploying container ${CONTAINER_NAME}..."
-                    sh "docker stop ${CONTAINER_NAME} || true"
-                    sh "docker rm ${CONTAINER_NAME} || true"
-                    sh "docker run -d --name ${CONTAINER_NAME} -p 8080:8080 ${imageNameWithTag}"
+                        echo "Deploying container ${CONTAINER_NAME}..."
+                        sh "docker stop ${CONTAINER_NAME} || true"
+                        sh "docker rm ${CONTAINER_NAME} || true"
+                        sh "docker run -d --name ${CONTAINER_NAME} -p 8080:8080 ${imageNameWithTag}"
 
-                    echo "Deployment to main environment successful."
+                        echo "Deployment to main environment successful."
+                    }
                 }
             }
-        }
-    }
-
-    post {
-        always {
-            // 빌드 결과에 따라 알림을 보내는 등의 후처리 작업을 할 수 있습니다.
-            echo "Pipeline finished with status: ${currentBuild.currentResult}"
         }
     }
 }
