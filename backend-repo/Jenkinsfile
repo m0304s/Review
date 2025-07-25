@@ -6,51 +6,65 @@ pipeline {
         CONTAINER_NAME = "review-BE"
     }
 
-
     stages {
-        // 애플리케이션 빌드
+
+        stage('Determine Branch') {
+            steps {
+                script {
+                    // Jenkins에서 자동 설정되는 GIT_BRANCH 예: origin/develop-be
+                    def rawBranch = env.GIT_BRANCH ?: "unknown"
+                    def cleanBranch = rawBranch.replaceAll(/^origin\//, "")
+                    echo "✅ Raw branch: ${rawBranch}"
+                    echo "🎯 Clean branch name: ${cleanBranch}"
+                    env.ACTUAL_BRANCH = cleanBranch
+                }
+            }
+        }
+
         stage('Build') {
             steps {
                 dir('backend-repo') {
-                    echo "Starting Gradle build..."
+                    echo "🚀 Starting Gradle build..."
                     sh "chmod +x ./gradlew"
-                    sh "./gradlew clean build"
+                    sh "./gradlew --no-daemon build -x test -Dorg.gradle.jvmargs='-Xms512m -Xmx1024m -XX:MaxMetaspaceSize=512m'"
                 }
             }
         }
 
-        // 테스트 (develop-be 브랜치에서만 실행)
         stage('Test') {
             when {
-                branch 'develop-be'
+                expression {
+                    return env.ACTUAL_BRANCH == 'develop-be'
+                }
             }
             steps {
                 dir('backend-repo') {
-                    echo "Running tests for develop-be branch..."
-                    sh "./gradlew test"
+                    echo "🧪 Running tests for develop-be branch..."
+                    sh "./gradlew --no-daemon test -Dorg.gradle.jvmargs='-Xms512m -Xmx1024m -XX:MaxMetaspaceSize=512m'"
                 }
             }
         }
 
-        // 배포 (main-be 브랜치에서만 실행)
         stage('Deploy') {
             when {
-                branch 'main-be'
+                expression {
+                    return env.ACTUAL_BRANCH == 'main-be'
+                }
             }
             steps {
                 dir('backend-repo') {
                     script {
-                        def imageNameWithTag = "${DOCKER_IMAGE_NAME}:${env.BRANCH_NAME}"
+                        def imageNameWithTag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}"
 
-                        echo "Building Docker image: ${imageNameWithTag}"
+                        echo "🐳 Building Docker image: ${imageNameWithTag}"
                         sh "docker build -t ${imageNameWithTag} ."
 
-                        echo "Deploying container ${CONTAINER_NAME}..."
+                        echo "🛠️ Deploying container ${CONTAINER_NAME}..."
                         sh "docker stop ${CONTAINER_NAME} || true"
                         sh "docker rm ${CONTAINER_NAME} || true"
-                        sh "docker run -d --name ${CONTAINER_NAME} -p 8080:8080 ${imageNameWithTag}"
+                        sh "docker run -d --name ${CONTAINER_NAME} -p 8081:8080 ${imageNameWithTag}"
 
-                        echo "Deployment to main environment successful."
+                        echo "✅ Deployment to main environment successful."
                     }
                 }
             }
@@ -59,7 +73,7 @@ pipeline {
 
     post {
         always {
-            echo "Pipeline finished with status: ${currentBuild.currentResult}"
+            echo "📦 Pipeline finished with status: ${currentBuild.currentResult}"
         }
     }
 }
