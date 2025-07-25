@@ -12,7 +12,7 @@ pipeline {
         stage('Print Branch') {
             steps {
                 script {
-                    def branch = sh(script: "git rev-parse --abbrev-ref HEAD", returnStdout: true).trim()
+                    def branch = env.BRANCH_NAME
                     echo "✅ Current Git branch: ${branch}"
                     env.ACTUAL_BRANCH = branch
                 }
