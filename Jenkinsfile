@@ -6,12 +6,6 @@ pipeline {
         DOCKER_REGISTRY = 'your-docker-registry' // 필요시 주석 해제
     }
 
-    when {
-        anyOf {
-            branch 'develop-fe'
-            branch 'develop-be'
-        }
-    }
 
     stages {
         stage('Checkout') {
