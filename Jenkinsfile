@@ -7,6 +7,7 @@ pipeline {
 
     when {
         anyOf {
+            branch 'master'
             branch 'develop-fe'
             branch 'develop-be'
         }
