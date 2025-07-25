@@ -1,4 +1,6 @@
-pipeline {
+// Jenkinsfile
+pipeline { // 👈 이 줄을 추가
+
     agent any
 
     // environment {
@@ -7,7 +9,6 @@ pipeline {
 
     when {
         anyOf {
-            branch 'master'
             branch 'develop-fe'
             branch 'develop-be'
         }
@@ -21,14 +22,12 @@ pipeline {
             }
         }
 
+        // 'Build Frontend' 스테이지
         stage('Build Frontend') {
-            // 'when' 블록을 이곳으로 옮기고 'allOf'로 묶습니다.
             when {
                 allOf {
                     branch 'develop-fe'
-                    // 변경 사항이 있을 때만 실행하는 조건
                     expression {
-                        // git diff 명령어는 checkout이 완료된 후에 실행되어야 정확합니다.
                         sh(script: "git diff --name-only HEAD~1 HEAD | grep -q 'frontend-repo/'", returnStatus: true) == 0
                     }
                 }
@@ -37,14 +36,13 @@ pipeline {
                 dir('frontend-repo') {
                     script {
                         echo "🚀 [Frontend] 'develop-fe' 브랜치의 프론트엔드 빌드를 시작합니다."
-                        // ... (이하 동일)
                     }
                 }
             }
         }
 
+        // 'Build Backend' 스테이지
         stage('Build Backend') {
-            // 'when' 블록을 이곳으로 옮기고 'allOf'로 묶습니다.
             when {
                 allOf {
                     branch 'develop-be'
@@ -57,7 +55,6 @@ pipeline {
                 dir('backend-repo') {
                     script {
                         echo "🚀 [Backend] 'develop-be' 브랜치의 백엔드 빌드를 시작합니다."
-                        // ... (이하 동일)
                     }
                 }
             }
@@ -70,4 +67,5 @@ pipeline {
             cleanWs()
         }
     }
+
 }
