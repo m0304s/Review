@@ -62,7 +62,7 @@ pipeline {
                         echo "🛠️ Deploying container ${CONTAINER_NAME}..."
                         sh "docker stop ${CONTAINER_NAME} || true"
                         sh "docker rm ${CONTAINER_NAME} || true"
-                        sh "docker run -d --name ${CONTAINER_NAME} -p 8080:8080 ${imageNameWithTag}"
+                        sh "docker run -d --name ${CONTAINER_NAME} -p 8081:8080 ${imageNameWithTag}"
 
                         echo "✅ Deployment to main environment successful."
                     }
