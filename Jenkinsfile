@@ -1,10 +1,9 @@
-// Jenkinsfile
-pipeline { // 👈 이 줄을 추가
+pipeline {
 
     agent any
 
     environment {
-        // DOCKER_REGISTRY = 'your-docker-registry' // 필요시 주석 해제
+        DOCKER_REGISTRY = 'your-docker-registry' // 필요시 주석 해제
     }
 
     when {
