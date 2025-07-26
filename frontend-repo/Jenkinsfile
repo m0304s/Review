@@ -1,93 +1,40 @@
 pipeline {
-    agent any
+  agent any
 
-    environment {
-        DOCKER_IMAGE_NAME = "review/frontend-app"
-        ACTIVE_PORT = "3001"
-        INACTIVE_PORT = "3002"
+  environment {
+    FRONTEND_DIR  = "frontend-repo"
+    IMAGE_NAME    = "review/frontend-app"
+    NETWORK       = "app-net"
+  }
+
+  stages {
+    stage('Build & Deploy Frontend') {
+      steps {
+        dir(FRONTEND_DIR) {
+          script {
+            def tag = "${IMAGE_NAME}:${BUILD_NUMBER}"
+
+            // 1) 새 이미지 빌드
+            sh "docker build -t ${tag} ."
+
+            // 2) 기존 프론트엔드 컨테이너 교체
+            sh """
+              docker rm -f frontend-container || true
+              docker run -d \\
+                --name frontend-container \\
+                --network ${NETWORK} \\
+                -p 80:80 \\
+                ${tag}
+            """
+          }
+        }
+      }
     }
+  }
 
-    stages {
-        stage('Prepare') {
-            steps {
-                echo "📦 준비 중: 의존성 파일 권한 수정"
-                sh 'chmod -R u+w .'
-            }
-        }
-
-        stage('Checkout Branch Info') {
-            steps {
-                script {
-                    def rawBranch = env.GIT_BRANCH ?: "unknown"
-                    def cleanBranch = rawBranch.replaceAll(/^origin\//, "")
-                    echo "✅ Raw branch: ${rawBranch}"
-                    echo "🎯 Clean branch name: ${cleanBranch}"
-                    env.ACTUAL_BRANCH = cleanBranch
-                }
-            }
-        }
-
-        stage('Install Dependencies & Build') {
-            steps {
-                dir('frontend-repo') {
-                    echo "🚀 pnpm 의존성 설치 및 빌드 시작..."
-                    sh '''
-                        corepack enable
-                        corepack prepare pnpm@latest --activate
-                        pnpm install
-                        pnpm run build
-                    '''
-                }
-            }
-        }
-
-        stage('Deploy (Blue/Green)') {
-            when {
-                expression { env.ACTUAL_BRANCH == 'main-fe' }
-            }
-            steps {
-                dir('frontend-repo') {
-                    script {
-                        def imageTag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
-                        def blueContainer = "review-FE-blue"
-                        def greenContainer = "review-FE-green"
-
-                        def activeContainer = sh(script: "docker ps --filter name=${blueContainer} --filter status=running -q", returnStdout: true).trim() ? blueContainer : greenContainer
-                        def inactiveContainer = (activeContainer == blueContainer) ? greenContainer : blueContainer
-                        def inactivePort = (activeContainer == blueContainer) ? INACTIVE_PORT : ACTIVE_PORT
-
-                        echo "📌 현재 활성 컨테이너: ${activeContainer}, 새 컨테이너: ${inactiveContainer} (${inactivePort}포트)"
-
-                        // 🐳 Docker 이미지 빌드
-                        sh "docker build -t ${imageTag} ."
-
-                        // 🧹 이전 inactive 컨테이너 제거
-                        sh "docker rm -f ${inactiveContainer} || true"
-
-                        // 🚀 새 컨테이너 실행
-                        sh "docker run -d --name ${inactiveContainer} -p ${inactivePort}:80 ${imageTag}"
-
-                        // 🔍 Health check: index.html 확인
-                        sh """
-                        for i in {1..10}; do
-                          sleep 3
-                          curl -f http://localhost:${inactivePort}/ || echo "⏳ 대기 중..." || true
-                          if [ \$i -eq 10 ]; then echo '❌ Health check 실패'; exit 1; fi
-                        done
-                        """
-
-                        // ⛔ 이전 컨테이너 종료
-                        sh "docker stop ${activeContainer} || true"
-                        echo "✅ 배포 완료: ${inactiveContainer} 컨테이너로 전환"
-                    }
-                }
-            }
-        }
+  post {
+    always {
+      echo "📦 Frontend pipeline result: ${currentBuild.currentResult}"
     }
-
-    post {
-        always {
-            echo "📦 Pipeline 결과: ${currentBuild.currentResult}"
-        }
-    }
+  }
 }
