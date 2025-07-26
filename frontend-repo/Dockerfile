@@ -18,6 +18,8 @@ RUN pnpm run build
 # 2) 배포 스테이지: Nginx + upstream 심볼릭링크
 FROM nginx:1.25-alpine
 
+CMD ["nginx", "-g", "daemon off;"]
+
 # 2-1) 정적 파일 복사
 COPY --from=builder /app/dist /usr/share/nginx/html
 
