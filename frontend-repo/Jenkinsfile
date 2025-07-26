@@ -10,9 +10,12 @@ pipeline {
     TEST_NETWORK     = "test-net"
     PROD_NETWORK     = "prod-net"
     TEST_PORT        = "8085"
+    TEST_SSL_PORT    = "8445"
     PROD_PORT        = "80"
+    PROD_SSL_PORT    = "443"
     TEST_CONTAINER   = "review-FE-test"
     PROD_CONTAINER   = "review-FE-prod"
+    CERT_PATH        = "/etc/letsencrypt/live/i13e206.p.ssafy.io"
   }
 
   stages {
@@ -41,7 +44,6 @@ pipeline {
           script {
             def tag = "${DOCKER_IMAGE_NAME}:test-${BUILD_NUMBER}"
             echo "🐳 Building TEST image ${tag}"
-            // test.conf 로만 default.conf 를 심습니다.
             sh "docker build --build-arg ENV=test -t ${tag} ."
 
             echo "🚀 Running TEST container ${TEST_CONTAINER}"
@@ -51,6 +53,9 @@ pipeline {
                 --name ${TEST_CONTAINER} \\
                 --network ${TEST_NETWORK} \\
                 -p ${TEST_PORT}:80 \\
+                -p ${TEST_SSL_PORT}:443 \\
+                -v ${CERT_PATH}/fullchain.pem:/etc/nginx/certs/fullchain.pem:ro \\
+                -v ${CERT_PATH}/privkey.pem:/etc/nginx/certs/privkey.pem:ro \\
                 ${tag}
             """
           }
@@ -65,7 +70,6 @@ pipeline {
           script {
             def tag = "${DOCKER_IMAGE_NAME}:prod-${BUILD_NUMBER}"
             echo "🐳 Building PROD image ${tag}"
-            // prod.conf 로만 default.conf 를 심습니다.
             sh "docker build --build-arg ENV=prod -t ${tag} ."
 
             echo "🚀 Running PROD container ${PROD_CONTAINER}"
@@ -75,6 +79,9 @@ pipeline {
                 --name ${PROD_CONTAINER} \\
                 --network ${PROD_NETWORK} \\
                 -p ${PROD_PORT}:80 \\
+                -p ${PROD_SSL_PORT}:443 \\
+                -v ${CERT_PATH}/fullchain.pem:/etc/nginx/certs/fullchain.pem:ro \\
+                -v ${CERT_PATH}/privkey.pem:/etc/nginx/certs/privkey.pem:ro \\
                 ${tag}
             """
           }
