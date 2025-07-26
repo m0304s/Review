@@ -1,6 +1,11 @@
 pipeline {
     agent any
 
+    parameters {
+        string(name: 'object_attributes_state', defaultValue: '', description: '')
+        string(name: 'object_attributes_action', defaultValue: '', description: '')
+    }
+
     environment {
         DOCKER_IMAGE_NAME = "review/backend-app"
         ACTIVE_PORT = "8081"
@@ -8,7 +13,23 @@ pipeline {
     }
 
     stages {
+        stage('Check Merge Status') {
+            when {
+                expression {
+                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
+                }
+            }
+            steps {
+                echo "✅ 병합(Merge)이 완료된 이벤트입니다. 배포를 계속 진행합니다."
+            }
+        }
+
         stage('Prepare Config') {
+            when {
+                expression {
+                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
+                }
+            }
             steps {
                 sh 'chmod -R u+w .'
                 withCredentials([file(credentialsId: 'spring-application-yml', variable: 'APP_YML')]) {
@@ -19,6 +40,11 @@ pipeline {
         }
 
         stage('Determine Branch') {
+            when {
+                expression {
+                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
+                }
+            }
             steps {
                 script {
                     def rawBranch = env.GIT_BRANCH ?: "unknown"
@@ -31,6 +57,11 @@ pipeline {
         }
 
         stage('Build') {
+            when {
+                expression {
+                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
+                }
+            }
             steps {
                 dir('backend-repo') {
                     echo "🚀 Starting Gradle build..."
@@ -42,7 +73,12 @@ pipeline {
 
         stage('Test') {
             when {
-                expression { env.ACTUAL_BRANCH == 'develop-be' }
+                allOf {
+                    expression { env.ACTUAL_BRANCH == 'develop-be' }
+                    expression {
+                        return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
+                    }
+                }
             }
             steps {
                 dir('backend-repo') {
@@ -54,7 +90,12 @@ pipeline {
 
         stage('Deploy (Blue/Green)') {
             when {
-                expression { env.ACTUAL_BRANCH == 'main-be' }
+                allOf {
+                    expression { env.ACTUAL_BRANCH == 'main-be' }
+                    expression {
+                        return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
+                    }
+                }
             }
             steps {
                 dir('backend-repo') {
@@ -95,4 +136,3 @@ pipeline {
         }
     }
 }
-
