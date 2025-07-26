@@ -3,9 +3,7 @@ pipeline {
 
   // Webhook으로 넘어오는 파라미터 선언
   parameters {
-    string(name: 'object_attributes_state',  defaultValue: '', description: '')
-    string(name: 'object_attributes_action', defaultValue: '', description: '')
-    string(name: 'GIT_REF',                defaultValue: '', description: 'refs/heads/<branch> from webhook')
+    string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch> from webhook')
   }
 
   environment {
@@ -25,68 +23,49 @@ pipeline {
     stage('Determine Branch') {
       steps {
         script {
-          // params.GIT_REF == "refs/heads/develop-fe" 등
           env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\/heads\//, '')
           echo "▶ Incoming GIT_REF : ${params.GIT_REF}"
-
           echo "▶ Resolved branch: ${env.ACTUAL_BRANCH}"
         }
       }
     }
 
-    stage('Build Docker Image') {
+    stage('Build & Deploy Frontend') {
       when {
-        expression { 
-          // MR이 merge된 경우 & develop-fe 또는 main-fe 일 때만 빌드
-          params.object_attributes_state == 'merged' &&
-          params.object_attributes_action == 'merge' &&
-          env.ACTUAL_BRANCH in ['develop-fe','main-fe']
+        expression {
+          env.ACTUAL_BRANCH == 'develop-fe' || env.ACTUAL_BRANCH == 'main-fe'
         }
       }
       steps {
         dir(FRONTEND_DIR) {
           script {
-            env.IMAGE_TAG = "${IMAGE_NAME}:${BUILD_NUMBER}"
-            echo "🐳 Building image ${env.IMAGE_TAG}"
-            sh "docker build -t ${env.IMAGE_TAG} ."
-          }
-        }
-      }
-    }
+            def tag = "${IMAGE_NAME}:${BUILD_NUMBER}"
+            echo "🐳 Building image ${tag}"
+            sh "docker build -t ${tag} ."
 
-    stage('Deploy with Nginx') {
-      when {
-        expression {
-          params.object_attributes_state == 'merged' &&
-          params.object_attributes_action == 'merge' &&
-          env.ACTUAL_BRANCH in ['develop-fe','main-fe']
-        }
-      }
-      steps {
-        script {
-          // develop-fe: 테스트용, main-fe: 운영용
-          if (env.ACTUAL_BRANCH == 'develop-fe') {
-            echo "🚀 [develop-fe] Deploying TEST Nginx on port ${TEST_PORT}"
-            sh """
-              docker rm -f ${TEST_NGINX_CONTAINER} || true
-              docker run -d \
-                --name ${TEST_NGINX_CONTAINER} \
-                --network ${NETWORK} \
-                -p ${TEST_PORT}:80 \
-                -v \$(pwd)/${FRONTEND_DIR}/${TEST_CONF}:/etc/nginx/conf.d/default.conf:ro \
-                ${env.IMAGE_TAG}
-            """
-          } else {
-            echo "🚀 [main-fe] Deploying PROD Nginx on port ${PROD_PORT}"
-            sh """
-              docker rm -f ${PROD_NGINX_CONTAINER} || true
-              docker run -d \
-                --name ${PROD_NGINX_CONTAINER} \
-                --network ${NETWORK} \
-                -p ${PROD_PORT}:80 \
-                -v \$(pwd)/${FRONTEND_DIR}/${PROD_CONF}:/etc/nginx/conf.d/default.conf:ro \
-                ${env.IMAGE_TAG}
-            """
+            if (env.ACTUAL_BRANCH == 'develop-fe') {
+              echo "🚀 [develop-fe] Deploying TEST frontend on port ${TEST_PORT}"
+              sh """
+                docker rm -f ${TEST_NGINX_CONTAINER} || true
+                docker run -d \
+                  --name ${TEST_NGINX_CONTAINER} \
+                  --network ${NETWORK} \
+                  -p ${TEST_PORT}:80 \
+                  -v \$(pwd)/${TEST_CONF}:/etc/nginx/conf.d/default.conf:ro \
+                  ${tag}
+              """
+            } else {
+              echo "🚀 [main-fe] Deploying PROD frontend on port ${PROD_PORT}"
+              sh """
+                docker rm -f ${PROD_NGINX_CONTAINER} || true
+                docker run -d \
+                  --name ${PROD_NGINX_CONTAINER} \
+                  --network ${NETWORK} \
+                  -p ${PROD_PORT}:80 \
+                  -v \$(pwd)/${PROD_CONF}:/etc/nginx/conf.d/default.conf:ro \
+                  ${tag}
+              """
+            }
           }
         }
       }
