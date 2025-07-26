@@ -2,17 +2,26 @@ pipeline {
   agent any
 
   parameters {
+    // Webhook으로부터 refs/heads/<branch> 를 전달받습니다.
     string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch>')
   }
 
   environment {
-    DOCKER_IMAGE_NAME = "review/backend-app"
+    // 공통 이미지 이름
+    DOCKER_IMAGE_NAME    = "review/backend-app"
 
-    TEST_NETWORK      = "test-net"
-    PROD_NETWORK      = "prod-net"
+    // 네트워크 분리
+    TEST_NETWORK         = "test-net"
+    PROD_NETWORK         = "prod-net"
 
-    TEST_PORT         = "8444"
-    PROD_PORT         = "8443"
+    // 호스트 포트
+    TEST_PORT            = "8444"
+    PROD_PORT            = "8443"
+
+    // 컨테이너 이름
+    TEST_CONTAINER       = "review-BE-test"
+    PROD_BLUE_CONTAINER  = "review-BE-prod-blue"
+    PROD_GREEN_CONTAINER = "review-BE-prod-green"
   }
 
   stages {
@@ -26,9 +35,7 @@ pipeline {
     }
 
     stage('Build') {
-      when {
-        expression { env.ACTUAL_BRANCH in ['develop-be', 'main-be'] }
-      }
+      when { expression { env.ACTUAL_BRANCH in ['develop-be','main-be'] } }
       steps {
         dir('backend-repo') {
           echo "🚀 Building on ${env.ACTUAL_BRANCH}"
@@ -41,9 +48,7 @@ pipeline {
     }
 
     stage('Test') {
-      when {
-        expression { env.ACTUAL_BRANCH == 'develop-be' }
-      }
+      when { expression { env.ACTUAL_BRANCH == 'develop-be' } }
       steps {
         dir('backend-repo') {
           echo "🧪 Running tests on develop-be"
@@ -54,7 +59,7 @@ pipeline {
 
     stage('Prepare Networks') {
       steps {
-        // 네트워크가 없으면 생성
+        // 없으면 생성
         sh """
           docker network create ${TEST_NETWORK} || true
           docker network create ${PROD_NETWORK} || true
@@ -63,20 +68,18 @@ pipeline {
     }
 
     stage('Deploy to Test Env') {
-      when {
-        expression { env.ACTUAL_BRANCH == 'develop-be' }
-      }
+      when { expression { env.ACTUAL_BRANCH == 'develop-be' } }
       steps {
         script {
           def tag = "${DOCKER_IMAGE_NAME}:dev-${BUILD_NUMBER}"
           echo "🐳 Building test image ${tag}"
           sh "docker build -t ${tag} backend-repo"
 
-          echo "🚀 Deploying test-backend on port ${TEST_PORT}"
+          echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
           sh """
-            docker rm -f test-backend || true
+            docker rm -f ${TEST_CONTAINER} || true
             docker run -d \\
-              --name test-backend \\
+              --name ${TEST_CONTAINER} \\
               --network ${TEST_NETWORK} --network-alias backend-test \\
               -p ${TEST_PORT}:8080 \\
               ${tag}
@@ -86,25 +89,24 @@ pipeline {
     }
 
     stage('Deploy (Blue/Green) to Prod') {
-      when {
-        expression { env.ACTUAL_BRANCH == 'main-be' }
-      }
+      when { expression { env.ACTUAL_BRANCH == 'main-be' } }
       steps {
         script {
-          def tag     = "${DOCKER_IMAGE_NAME}:prod-${BUILD_NUMBER}"
-          def blue    = "review-BE-blue"
-          def green   = "review-BE-green"
-          // 현재 Active 컨테이너 판별
-          def active  = sh(
-            script: "docker ps -q --filter name=${blue}",
+          def tag      = "${DOCKER_IMAGE_NAME}:prod-${BUILD_NUMBER}"
+          def blueName = PROD_BLUE_CONTAINER
+          def greenName= PROD_GREEN_CONTAINER
+
+          // 현재 Active 측 검사 (blue first)
+          def active   = sh(
+            script: "docker ps -q --filter name=${blueName}",
             returnStdout: true
-          ).trim() ? blue : green
-          def inactive = (active == blue) ? green : blue
+          ).trim() ? blueName : greenName
+          def inactive = (active == blueName) ? greenName : blueName
 
           echo "🐳 Building prod image ${tag}"
           sh "docker build -t ${tag} backend-repo"
 
-          echo "🚀 Deploying ${inactive} on port ${PROD_PORT}"
+          echo "🚀 Deploying PROD container (${inactive}) on port ${PROD_PORT}"
           sh """
             docker rm -f ${inactive} || true
             docker run -d \\
@@ -125,9 +127,9 @@ pipeline {
             done
           """
 
-          echo "🛑 Stopping old active container ${active}"
+          echo "🛑 Stopping old active container: ${active}"
           sh "docker stop ${active} || true"
-          echo "✅ Switched production to ${inactive}"
+          echo "✅ Production switched to ${inactive}"
         }
       }
     }
