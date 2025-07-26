@@ -10,6 +10,7 @@ pipeline {
     stages {
         stage('Prepare Config') {
             steps {
+                sh 'chmod -R u+w .'
                 withCredentials([file(credentialsId: 'spring-application-yml', variable: 'APP_YML')]) {
                     sh 'mkdir -p backend-repo/src/main/resources/'
                     sh 'cp $APP_YML backend-repo/src/main/resources/application.yml'
