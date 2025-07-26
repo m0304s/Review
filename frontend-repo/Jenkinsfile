@@ -1,47 +1,22 @@
 pipeline {
-    agent any
-
-    environment {
-        DOCKER_IMAGE_NAME = "review/frontend-app"
-    }
-
-    stages {
-        stage('Clean Install & Build with pnpm') {
-            steps {
-                dir('frontend-repo') {
-                    echo "🚀 pnpm 환경 초기화 및 빌드 시작..."
-                    sh '''
-                        rm -rf node_modules
-                        rm -f package-lock.json pnpm-lock.yaml
-                        corepack enable
-                        corepack prepare pnpm@latest --activate
-                        pnpm install
-                        pnpm run build
-                    '''
-                }
-            }
+  agent any
+  environment {
+    DOCKER_IMAGE_NAME = "review/frontend-app"
+  }
+  stages {
+    stage('Docker Build & Deploy') {
+      steps {
+        dir('frontend-repo') {
+          script {
+            def imageTag = "${DOCKER_IMAGE_NAME}:${BUILD_NUMBER}"
+            sh """
+              docker build -t ${imageTag} .
+              docker rm -f frontend-container || true
+              docker run -d --name frontend-container -p 80:80 ${imageTag}
+            """
+          }
         }
-
-        stage('Docker Build & Run') {
-            steps {
-                dir('frontend-repo') {
-                    script {
-                        def imageTag = "${DOCKER_IMAGE_NAME}:${BUILD_NUMBER}"
-                        sh """
-                            docker build -t ${imageTag} .
-                            docker rm -f frontend-container || true
-                            docker run -d --name frontend-container -p 80:80 ${imageTag}
-                        """
-                        echo "✅ 프론트엔드 Docker 배포 완료: ${imageTag}"
-                    }
-                }
-            }
-        }
+      }
     }
-
-    post {
-        always {
-            echo "📦 Pipeline finished with status: ${currentBuild.currentResult}"
-        }
-    }
+  }
 }
