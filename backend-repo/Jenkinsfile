@@ -11,8 +11,8 @@ pipeline {
     TEST_NETWORK      = "test-net"
     PROD_NETWORK      = "prod-net"
 
-    TEST_PORT         = "8443"
-    PROD_PORT         = "8444"
+    TEST_PORT         = "8444"
+    PROD_PORT         = "8443"
   }
 
   stages {
