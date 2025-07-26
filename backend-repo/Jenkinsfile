@@ -3,15 +3,22 @@ pipeline {
 
     environment {
         DOCKER_IMAGE_NAME = "review/backend-app"
-        CONTAINER_NAME = "review-BE"
+        ACTIVE_PORT = "8081"
+        INACTIVE_PORT = "8082"
+    }
+
+    stage('Prepare Config') {
+        steps {
+            withCredentials([file(credentialsId: 'spring-application-yml', variable: 'APP_YML')]) {
+                sh 'cp $APP_YML backend-repo/src/main/resources/application.yml'
+            }
+        }
     }
 
     stages {
-
         stage('Determine Branch') {
             steps {
                 script {
-                    // Jenkins에서 자동 설정되는 GIT_BRANCH 예: origin/develop-be
                     def rawBranch = env.GIT_BRANCH ?: "unknown"
                     def cleanBranch = rawBranch.replaceAll(/^origin\//, "")
                     echo "✅ Raw branch: ${rawBranch}"
@@ -26,45 +33,64 @@ pipeline {
                 dir('backend-repo') {
                     echo "🚀 Starting Gradle build..."
                     sh "chmod +x ./gradlew"
-                    sh "./gradlew --no-daemon build -x test -Dorg.gradle.jvmargs='-Xms512m -Xmx1024m -XX:MaxMetaspaceSize=512m'"
+                    sh "./gradlew --no-daemon build -x test"
                 }
             }
         }
 
         stage('Test') {
             when {
-                expression {
-                    return env.ACTUAL_BRANCH == 'develop-be'
-                }
+                expression { env.ACTUAL_BRANCH == 'develop-be' }
             }
             steps {
                 dir('backend-repo') {
-                    echo "🧪 Running tests for develop-be branch..."
-                    sh "./gradlew --no-daemon test -Dorg.gradle.jvmargs='-Xms512m -Xmx1024m -XX:MaxMetaspaceSize=512m'"
+                    echo "🧪 Running tests..."
+                    sh "./gradlew --no-daemon test"
                 }
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy (Blue/Green)') {
             when {
-                expression {
-                    return env.ACTUAL_BRANCH == 'main-be'
-                }
+                expression { env.ACTUAL_BRANCH == 'main-be' }
             }
             steps {
                 dir('backend-repo') {
                     script {
-                        def imageNameWithTag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}"
+                        def imageTag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
+                        def blueContainer = "review-BE-blue"
+                        def greenContainer = "review-BE-green"
 
-                        echo "🐳 Building Docker image: ${imageNameWithTag}"
-                        sh "docker build -t ${imageNameWithTag} ."
+                        def activeContainer = sh(script: "docker ps --filter name=${blueContainer} --filter status=running -q", returnStdout: true).trim() ? blueContainer : greenContainer
+                        def inactiveContainer = (activeContainer == blueContainer) ? greenContainer : blueContainer
+                        def inactivePort = (activeContainer == blueContainer) ? INACTIVE_PORT : ACTIVE_PORT
 
-                        echo "🛠️ Deploying container ${CONTAINER_NAME}..."
-                        sh "docker stop ${CONTAINER_NAME} || true"
-                        sh "docker rm ${CONTAINER_NAME} || true"
-                        sh "docker run -d --name ${CONTAINER_NAME} -p 8081:8080 ${imageNameWithTag}"
+                        echo "📌 Active: ${activeContainer}, Switching to: ${inactiveContainer} on port ${inactivePort}"
 
-                        echo "✅ Deployment to main environment successful."
+                        // 🐳 Build new image
+                        sh "docker build -t ${imageTag} ."
+
+                        // 🧹 Clean old inactive container if exists
+                        sh "docker rm -f ${inactiveContainer} || true"
+
+                        // 🚀 Run new container
+                        sh """
+                        docker run -d --name ${inactiveContainer} -p ${inactivePort}:8080 ${imageTag}
+                        """
+
+                        // 🔍 Health check
+                        sh """
+                        for i in {1..10}; do
+                          sleep 3
+                          curl -f http://localhost:${inactivePort}/actuator/health && break || echo "⏳ waiting for app..." || true
+                          if [ \$i -eq 10 ]; then echo '❌ Health check failed'; exit 1; fi
+                        done
+                        """
+
+                        // 🔁 Switch logic (ex: symlink, nginx, etc). Here just stop old
+                        sh "docker stop ${activeContainer} || true"
+
+                        echo "✅ Switched from ${activeContainer} to ${inactiveContainer}"
                     }
                 }
             }
