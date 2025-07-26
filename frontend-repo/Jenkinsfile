@@ -1,11 +1,10 @@
 pipeline {
   agent any
 
-  // Webhook으로 넘어오는 파라미터 선언
   parameters {
     string(name: 'object_attributes_state',  defaultValue: '', description: '')
     string(name: 'object_attributes_action', defaultValue: '', description: '')
-    string(name: 'GIT_REF',                defaultValue: '', description: 'refs/heads/<branch> from webhook')
+    string(name: 'GIT_BRANCH',               defaultValue: '', description: 'target branch from MR webhook')
   }
 
   environment {
@@ -22,22 +21,21 @@ pipeline {
   }
 
   stages {
-    // 1) GIT_REF 파싱해서 ACTUAL_BRANCH 설정
     stage('Determine Branch') {
       steps {
         script {
-          // 예: params.GIT_REF == "refs/heads/develop-fe"
-          env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\\/heads\\//, '')
-          echo "▶ Incoming ref: ${params.GIT_REF}"
-          echo "▶ Resolved branch: ${env.ACTUAL_BRANCH}"
+          // MR 이벤트로 넘어온 target_branch를 그대로 사용
+          env.ACTUAL_BRANCH = params.GIT_BRANCH
+          echo "▶ Target branch: ${env.ACTUAL_BRANCH}"
         }
       }
     }
 
-    // 2) front 빌드/배포 (develop-fe / main-fe 만)
     stage('Build & Deploy Frontend') {
       when {
-        expression { env.ACTUAL_BRANCH in ['develop-fe','main-fe'] }
+        expression { env.ACTUAL_BRANCH in ['develop-fe','main-fe'] &&
+                     params.object_attributes_state == 'merged' &&
+                     params.object_attributes_action == 'merge' }
       }
       steps {
         dir(FRONTEND_DIR) {
