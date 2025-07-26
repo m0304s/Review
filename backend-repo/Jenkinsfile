@@ -1,0 +1,78 @@
+pipeline {
+  agent any
+
+  parameters {
+    string(name: 'object_attributes_state',  defaultValue: '', description: '')
+    string(name: 'object_attributes_action', defaultValue: '', description: '')
+  }
+
+  environment {
+    IMAGE_BASE   = "review/backend-app"
+    NETWORK      = "app-net"
+    BLUE_NAME    = "review-BE-blue"
+    GREEN_NAME   = "review-BE-green"
+    SYMLINK_PATH = "/etc/nginx/conf.d/upstream.conf"
+  }
+
+  stages {
+    stage('Check Merge') {
+      when {
+        expression {
+          params.object_attributes_state == 'merged' &&
+          params.object_attributes_action == 'merge'
+        }
+      }
+      steps {
+        echo "✅ Merge detected, proceeding..."
+      }
+    }
+
+    stage('Build & Deploy Backend (Blue/Green)') {
+      when { 
+        expression {
+          params.object_attributes_state == 'merged' &&
+          params.object_attributes_action == 'merge' &&
+          env.GIT_BRANCH == 'origin/main-be'
+        }
+      }
+      steps {
+        dir('backend-repo') {
+          script {
+            // 1) Build Docker image
+            def tag = "${IMAGE_BASE}:${BUILD_NUMBER}"
+            sh "docker build -t ${tag} ."
+
+            // 2) Determine next color
+            def active = sh(script: "docker ps -q --filter name=${BLUE_NAME}", returnStdout:true).trim() ? BLUE_NAME : GREEN_NAME
+            def inactive = (active == BLUE_NAME ? GREEN_NAME : BLUE_NAME)
+
+            // 3) Remove & run inactive container
+            sh """
+              docker rm -f ${inactive} || true
+              docker run -d \\
+                --name ${inactive} \\
+                --network ${NETWORK} \\
+                -p ${inactive == BLUE_NAME ? '8081:8080' : '8082:8080'} \\
+                ${tag}
+            """
+
+            // 4) Update symlink inside frontend-container & reload Nginx
+            sh """
+              docker exec frontend-container \\
+                ln -sf /etc/nginx/conf.d/upstream_${inactive.split('-').last()}.conf ${SYMLINK_PATH}
+              docker exec frontend-container nginx -s reload
+            """
+
+            echo "✅ Switched backend to ${inactive}"
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      echo "📦 Backend pipeline result: ${currentBuild.currentResult}"
+    }
+  }
+}
