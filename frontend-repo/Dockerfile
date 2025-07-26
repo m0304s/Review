@@ -11,13 +11,14 @@ RUN pnpm run build
 # 2) 배포 스테이지: Nginx + 설정 포함
 FROM nginx:1.25-alpine
 
-# 2-1) 빌드된 정적 파일 복사
+# 빌드된 정적 파일 복사
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# 2-2) 리포지토리 내 Nginx 설정 파일 복사
-# develop-fe 환경에선 test.conf 가 기본 설정으로 로드
-COPY docker/nginx/test.conf           /etc/nginx/conf.d/default.conf
-# upstream 분기용 blue/green conf
+# 빌드 시점에 인자로 넘어온 환경(default: test.conf)대로 default.conf 복사
+ARG DEFAULT_CONF=test.conf
+COPY docker/nginx/${DEFAULT_CONF} /etc/nginx/conf.d/default.conf
+
+# blue/green upstream 정의 파일은 그대로 포함
 COPY docker/nginx/upstream_blue.conf  /etc/nginx/conf.d/upstream_blue.conf
 COPY docker/nginx/upstream_green.conf /etc/nginx/conf.d/upstream_green.conf
 
