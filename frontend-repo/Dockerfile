@@ -1,11 +1,19 @@
-# 1) 빌드 스테이지: pnpm + Vite
 FROM node:22-alpine AS builder
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@latest --activate
-COPY package.json pnpm-lock.yaml ./
+
+RUN corepack enable \
+ && corepack prepare pnpm@latest --activate
+
+# package.json만 복사
+COPY package.json ./
+# COPY pnpm-lock.yaml .
+# 의존성 설치
 RUN pnpm install
+
+# 소스 복사 & 빌드
 COPY . .
 RUN pnpm run build
+
 
 # 2) 배포 스테이지: Nginx + upstream 심볼릭링크
 FROM nginx:1.25-alpine
