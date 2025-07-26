@@ -1,138 +1,143 @@
 pipeline {
-    agent any
+  agent any
 
-    parameters {
-        string(name: 'object_attributes_state', defaultValue: '', description: '')
-        string(name: 'object_attributes_action', defaultValue: '', description: '')
+  parameters {
+    // Webhook으로부터 refs/heads/<branch> 를 전달받습니다.
+    string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch>')
+  }
+
+  environment {
+    // 공통 이미지 이름
+    DOCKER_IMAGE_NAME    = "review/backend-app"
+
+    // 네트워크 분리
+    TEST_NETWORK         = "test-net"
+    PROD_NETWORK         = "prod-net"
+
+    // 호스트 포트
+    TEST_PORT            = "8444"
+    PROD_PORT            = "8443"
+
+    // 컨테이너 이름
+    TEST_CONTAINER       = "review-BE-test"
+    PROD_BLUE_CONTAINER  = "review-BE-prod-blue"
+    PROD_GREEN_CONTAINER = "review-BE-prod-green"
+  }
+
+  stages {
+    stage('Determine Branch') {
+      steps {
+        script {
+          env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\/heads\//, '')
+          echo "▶ Deploy branch: ${env.ACTUAL_BRANCH}"
+        }
+      }
     }
 
-    environment {
-        DOCKER_IMAGE_NAME = "review/backend-app"
-        ACTIVE_PORT = "8081"
-        INACTIVE_PORT = "8082"
+    stage('Build') {
+      when { expression { env.ACTUAL_BRANCH in ['develop-be','main-be'] } }
+      steps {
+        dir('backend-repo') {
+          echo "🚀 Building on ${env.ACTUAL_BRANCH}"
+          sh '''
+            chmod +x ./gradlew
+            ./gradlew --no-daemon build -x test
+          '''
+        }
+      }
     }
 
-    stages {
-        stage('Check Merge Status') {
-            when {
-                expression {
-                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
-                }
-            }
-            steps {
-                echo "✅ 병합(Merge)이 완료된 이벤트입니다. 배포를 계속 진행합니다."
-            }
+    stage('Test') {
+      when { expression { env.ACTUAL_BRANCH == 'develop-be' } }
+      steps {
+        dir('backend-repo') {
+          echo "🧪 Running tests on develop-be"
+          sh './gradlew --no-daemon test'
         }
-
-        stage('Prepare Config') {
-            when {
-                expression {
-                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
-                }
-            }
-            steps {
-                sh 'chmod -R u+w .'
-                withCredentials([file(credentialsId: 'spring-application-yml', variable: 'APP_YML')]) {
-                    sh 'mkdir -p backend-repo/src/main/resources/'
-                    sh 'cp $APP_YML backend-repo/src/main/resources/application.yml'
-                }
-            }
-        }
-
-        stage('Determine Branch') {
-            when {
-                expression {
-                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
-                }
-            }
-            steps {
-                script {
-                    def rawBranch = env.GIT_BRANCH ?: "unknown"
-                    def cleanBranch = rawBranch.replaceAll(/^origin\//, "")
-                    echo "✅ Raw branch: ${rawBranch}"
-                    echo "🎯 Clean branch name: ${cleanBranch}"
-                    env.ACTUAL_BRANCH = cleanBranch
-                }
-            }
-        }
-
-        stage('Build') {
-            when {
-                expression {
-                    return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
-                }
-            }
-            steps {
-                dir('backend-repo') {
-                    echo "🚀 Starting Gradle build..."
-                    sh "chmod +x ./gradlew"
-                    sh "./gradlew --no-daemon build -x test"
-                }
-            }
-        }
-
-        stage('Test') {
-            when {
-                allOf {
-                    expression { env.ACTUAL_BRANCH == 'develop-be' }
-                    expression {
-                        return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
-                    }
-                }
-            }
-            steps {
-                dir('backend-repo') {
-                    echo "🧪 Running tests..."
-                    sh "./gradlew --no-daemon test"
-                }
-            }
-        }
-
-        stage('Deploy (Blue/Green)') {
-            when {
-                allOf {
-                    expression { env.ACTUAL_BRANCH == 'main-be' }
-                    expression {
-                        return params.object_attributes_state == 'merged' && params.object_attributes_action == 'merge'
-                    }
-                }
-            }
-            steps {
-                dir('backend-repo') {
-                    script {
-                        def imageTag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
-                        def blueContainer = "review-BE-blue"
-                        def greenContainer = "review-BE-green"
-
-                        def activeContainer = sh(script: "docker ps --filter name=${blueContainer} --filter status=running -q", returnStdout: true).trim() ? blueContainer : greenContainer
-                        def inactiveContainer = (activeContainer == blueContainer) ? greenContainer : blueContainer
-                        def inactivePort = (activeContainer == blueContainer) ? INACTIVE_PORT : ACTIVE_PORT
-
-                        echo "📌 Active: ${activeContainer}, Switching to: ${inactiveContainer} on port ${inactivePort}"
-
-                        sh "docker build -t ${imageTag} ."
-                        sh "docker rm -f ${inactiveContainer} || true"
-                        sh "docker run -d --name ${inactiveContainer} -p ${inactivePort}:8080 ${imageTag}"
-
-                        sh """
-                        for i in {1..10}; do
-                          sleep 3
-                          curl -f http://localhost:${inactivePort}/actuator/health && break || echo "⏳ waiting for app..." || true
-                          if [ \$i -eq 10 ]; then echo '❌ Health check failed'; exit 1; fi
-                        done
-                        """
-
-                        sh "docker stop ${activeContainer} || true"
-                        echo "✅ Switched from ${activeContainer} to ${inactiveContainer}"
-                    }
-                }
-            }
-        }
+      }
     }
 
-    post {
-        always {
-            echo "📦 Pipeline finished with status: ${currentBuild.currentResult}"
-        }
+    stage('Prepare Networks') {
+      steps {
+        // 없으면 생성
+        sh """
+          docker network create ${TEST_NETWORK} || true
+          docker network create ${PROD_NETWORK} || true
+        """
+      }
     }
+
+    stage('Deploy to Test Env') {
+      when { expression { env.ACTUAL_BRANCH == 'develop-be' } }
+      steps {
+        script {
+          def tag = "${DOCKER_IMAGE_NAME}:dev-${BUILD_NUMBER}"
+          echo "🐳 Building test image ${tag}"
+          sh "docker build -t ${tag} backend-repo"
+
+          echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
+          sh """
+            docker rm -f ${TEST_CONTAINER} || true
+            docker run -d \\
+              --name ${TEST_CONTAINER} \\
+              --network ${TEST_NETWORK} --network-alias backend-test \\
+              -p ${TEST_PORT}:8080 \\
+              ${tag}
+          """
+        }
+      }
+    }
+
+    stage('Deploy (Blue/Green) to Prod') {
+      when { expression { env.ACTUAL_BRANCH == 'main-be' } }
+      steps {
+        script {
+          def tag      = "${DOCKER_IMAGE_NAME}:prod-${BUILD_NUMBER}"
+          def blueName = PROD_BLUE_CONTAINER
+          def greenName= PROD_GREEN_CONTAINER
+
+          // 현재 Active 측 검사 (blue first)
+          def active   = sh(
+            script: "docker ps -q --filter name=${blueName}",
+            returnStdout: true
+          ).trim() ? blueName : greenName
+          def inactive = (active == blueName) ? greenName : blueName
+
+          echo "🐳 Building prod image ${tag}"
+          sh "docker build -t ${tag} backend-repo"
+
+          echo "🚀 Deploying PROD container (${inactive}) on port ${PROD_PORT}"
+          sh """
+            docker rm -f ${inactive} || true
+            docker run -d \\
+              --name ${inactive} \\
+              --network ${PROD_NETWORK} --network-alias backend \\
+              -p ${PROD_PORT}:8080 \\
+              ${tag}
+          """
+
+          echo "🔍 Health check on port ${PROD_PORT}"
+          sh """
+            for i in {1..10}; do
+              sleep 3
+              curl -f http://localhost:${PROD_PORT}/actuator/health && break
+              if [ \$i -eq 10 ]; then
+                echo '❌ Health check failed'; exit 1
+              fi
+            done
+          """
+
+          echo "🛑 Stopping old active container: ${active}"
+          sh "docker stop ${active} || true"
+          echo "✅ Production switched to ${inactive}"
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      echo "📦 Pipeline finished with status: ${currentBuild.currentResult}"
+    }
+  }
 }
