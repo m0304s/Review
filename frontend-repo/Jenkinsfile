@@ -2,17 +2,24 @@ pipeline {
   agent any
 
   parameters {
+    // GitLab Webhook으로부터 $.ref → GIT_REF 로 전달받습니다.
     string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch>')
   }
 
   environment {
-    FRONTEND_DIR = "frontend-repo"
-    IMAGE_NAME   = "review/frontend-app"
-    NETWORK      = "app-net"
-    TEST_CONF    = "test.conf"
-    PROD_CONF    = "prod.conf"
-    TEST_PORT    = 8085
-    PROD_PORT    = 80
+    DOCKER_IMAGE_NAME = "review/frontend-app"
+
+    // 네트워크 분리
+    TEST_NETWORK     = "test-net"
+    PROD_NETWORK     = "prod-net"
+
+    // 호스트 포트
+    TEST_PORT        = "8085"
+    PROD_PORT        = "80"
+
+    // 컨테이너 이름
+    TEST_CONTAINER   = "review-FE-test"
+    PROD_CONTAINER   = "review-FE-prod"
   }
 
   stages {
@@ -20,48 +27,65 @@ pipeline {
       steps {
         script {
           env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\/heads\//, '')
-          echo "▶ Branch: ${env.ACTUAL_BRANCH}"
+          echo "▶ Deploy branch: ${env.ACTUAL_BRANCH}"
         }
       }
     }
 
-    stage('Build & Deploy Frontend') {
-      when {
-        expression { env.ACTUAL_BRANCH in ['develop-fe','main-fe'] }
-      }
+    stage('Build Image') {
+      when { expression { env.ACTUAL_BRANCH in ['develop-fe','main-fe'] } }
       steps {
-        dir(FRONTEND_DIR) {
-          script {
-            // 1) 선택된 conf
-            def conf = (env.ACTUAL_BRANCH == 'main-fe') ? PROD_CONF : TEST_CONF
-            // 2) Docker image tag
-            def tag = "${IMAGE_NAME}:${BUILD_NUMBER}"
-            echo "🐳 Building image ${tag} using ${conf}"
-            sh "docker build --build-arg DEFAULT_CONF=${conf} -t ${tag} ."
+        dir('frontend-repo') {
+          echo "🛠 Building Docker image for ${env.ACTUAL_BRANCH}"
+          sh """
+            docker build -t ${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER} .
+          """
+        }
+      }
+    }
 
-            // 3) 컨테이너 런
-            if (env.ACTUAL_BRANCH == 'develop-fe') {
-              echo "🚀 Deploying TEST on port ${TEST_PORT}"
-              sh """
-                docker rm -f frontend-test-nginx || true
-                docker run -d \
-                  --name frontend-test-nginx \
-                  --network ${NETWORK} \
-                  -p ${TEST_PORT}:80 \
-                  ${tag}
-              """
-            } else {
-              echo "🚀 Deploying PROD on port ${PROD_PORT}"
-              sh """
-                docker rm -f frontend-prod-nginx || true
-                docker run -d \
-                  --name frontend-prod-nginx \
-                  --network ${NETWORK} \
-                  -p ${PROD_PORT}:80 \
-                  ${tag}
-              """
-            }
-          }
+    stage('Prepare Networks') {
+      steps {
+        // 네트워크가 없으면 생성
+        sh """
+          docker network create ${TEST_NETWORK} || true
+          docker network create ${PROD_NETWORK} || true
+        """
+      }
+    }
+
+    stage('Deploy to Test Env') {
+      when { expression { env.ACTUAL_BRANCH == 'develop-fe' } }
+      steps {
+        script {
+          def tag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
+          echo "🚀 Deploying TEST frontend on port ${TEST_PORT}"
+          sh """
+            docker rm -f ${TEST_CONTAINER} || true
+            docker run -d \
+              --name ${TEST_CONTAINER} \
+              --network ${TEST_NETWORK} \
+              -p ${TEST_PORT}:80 \
+              ${tag}
+          """
+        }
+      }
+    }
+
+    stage('Deploy to Prod Env') {
+      when { expression { env.ACTUAL_BRANCH == 'main-fe' } }
+      steps {
+        script {
+          def tag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
+          echo "🚀 Deploying PROD frontend on port ${PROD_PORT}"
+          sh """
+            docker rm -f ${PROD_CONTAINER} || true
+            docker run -d \
+              --name ${PROD_CONTAINER} \
+              --network ${PROD_NETWORK} \
+              -p ${PROD_PORT}:80 \
+              ${tag}
+          """
         }
       }
     }
@@ -69,7 +93,7 @@ pipeline {
 
   post {
     always {
-      echo "📦 Frontend pipeline result: ${currentBuild.currentResult}"
+      echo "📦 Frontend pipeline finished with status: ${currentBuild.currentResult}"
     }
   }
 }
