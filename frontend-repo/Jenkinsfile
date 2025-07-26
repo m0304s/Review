@@ -1,22 +1,40 @@
 pipeline {
   agent any
+
   environment {
-    DOCKER_IMAGE_NAME = "review/frontend-app"
+    FRONTEND_DIR  = "frontend-repo"
+    IMAGE_NAME    = "review/frontend-app"
+    NETWORK       = "app-net"
   }
+
   stages {
-    stage('Docker Build & Deploy') {
+    stage('Build & Deploy Frontend') {
       steps {
-        dir('frontend-repo') {
+        dir(FRONTEND_DIR) {
           script {
-            def imageTag = "${DOCKER_IMAGE_NAME}:${BUILD_NUMBER}"
+            def tag = "${IMAGE_NAME}:${BUILD_NUMBER}"
+
+            // 1) 새 이미지 빌드
+            sh "docker build -t ${tag} ."
+
+            // 2) 기존 프론트엔드 컨테이너 교체
             sh """
-              docker build -t ${imageTag} .
               docker rm -f frontend-container || true
-              docker run -d --name frontend-container -p 80:80 ${imageTag}
+              docker run -d \\
+                --name frontend-container \\
+                --network ${NETWORK} \\
+                -p 80:80 \\
+                ${tag}
             """
           }
         }
       }
+    }
+  }
+
+  post {
+    always {
+      echo "📦 Frontend pipeline result: ${currentBuild.currentResult}"
     }
   }
 }
