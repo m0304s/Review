@@ -2,29 +2,73 @@ pipeline {
   agent any
 
   environment {
-    FRONTEND_DIR  = "frontend-repo"
-    IMAGE_NAME    = "review/frontend-app"
-    NETWORK       = "app-net"
+    FRONTEND_DIR          = "frontend-repo"
+    IMAGE_NAME            = "review/frontend-app"
+    NETWORK               = "app-net"
+
+    // 테스트용 Nginx 설정
+    TEST_NGINX_CONTAINER  = "frontend-test-nginx"
+    TEST_NGINX_CONF       = "docker/nginx/test.conf"
+    TEST_PORT             = 8085
+
+    // 프로덕션용 Nginx 설정
+    PROD_NGINX_CONTAINER  = "frontend-prod-nginx"
+    PROD_NGINX_CONF       = "docker/nginx/prod.conf"
+    PROD_PORT             = 80
   }
 
   stages {
-    stage('Build & Deploy Frontend') {
+    stage('Determine Branch') {
+      steps {
+        script {
+          env.ACTUAL_BRANCH = env.BRANCH_NAME ?: sh(returnStdout: true, script: 'git rev-parse --abbrev-ref HEAD').trim()
+          echo "▶ Current branch: ${env.ACTUAL_BRANCH}"
+        }
+      }
+    }
+
+    stage('Build Docker Image') {
+      when {
+        expression { env.ACTUAL_BRANCH in ['develop-fe','main-fe'] }
+      }
       steps {
         dir(FRONTEND_DIR) {
           script {
-            def tag = "${IMAGE_NAME}:${BUILD_NUMBER}"
+            env.IMAGE_TAG = "${IMAGE_NAME}:${BUILD_NUMBER}"
+            echo "🐳 Building image ${env.IMAGE_TAG}"
+            sh "docker build -t ${env.IMAGE_TAG} ."
+          }
+        }
+      }
+    }
 
-            // 1) 새 이미지 빌드
-            sh "docker build -t ${tag} ."
-
-            // 2) 기존 프론트엔드 컨테이너 교체
+    stage('Deploy with Nginx') {
+      when {
+        expression { env.ACTUAL_BRANCH in ['develop-fe','main-fe'] }
+      }
+      steps {
+        script {
+          if (env.ACTUAL_BRANCH == 'develop-fe') {
+            echo "🚀 Deploying TEST frontend on port ${TEST_PORT}"
             sh """
-              docker rm -f frontend-container || true
-              docker run -d \\
-                --name frontend-container \\
-                --network ${NETWORK} \\
-                -p 80:80 \\
-                ${tag}
+              docker rm -f ${TEST_NGINX_CONTAINER} || true
+              docker run -d \
+                --name ${TEST_NGINX_CONTAINER} \
+                --network ${NETWORK} \
+                -p ${TEST_PORT}:80 \
+                -v \$(pwd)/${FRONTEND_DIR}/${TEST_NGINX_CONF}:/etc/nginx/conf.d/default.conf:ro \
+                ${env.IMAGE_TAG}
+            """
+          } else if (env.ACTUAL_BRANCH == 'main-fe') {
+            echo "🚀 Deploying PROD frontend on port ${PROD_PORT}"
+            sh """
+              docker rm -f ${PROD_NGINX_CONTAINER} || true
+              docker run -d \
+                --name ${PROD_NGINX_CONTAINER} \
+                --network ${NETWORK} \
+                -p ${PROD_PORT}:80 \
+                -v \$(pwd)/${FRONTEND_DIR}/${PROD_NGINX_CONF}:/etc/nginx/conf.d/default.conf:ro \
+                ${env.IMAGE_TAG}
             """
           }
         }
