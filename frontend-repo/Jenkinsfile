@@ -28,7 +28,7 @@ pipeline {
           // params.GIT_REF == "refs/heads/develop-fe" 등
           env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\/heads\//, '')
           echo "▶ Incoming GIT_REF : ${params.GIT_REF}"
-          
+
           echo "▶ Resolved branch: ${env.ACTUAL_BRANCH}"
         }
       }
