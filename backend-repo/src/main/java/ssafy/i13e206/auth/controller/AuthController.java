@@ -1,7 +1,11 @@
 package ssafy.i13e206.auth.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,9 +24,18 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponseDto>> login(@RequestBody LoginRequestDto loginRequestDto) {
-        LoginResponseDto loginResponse = authService.login(loginRequestDto);
-        ApiResponse<LoginResponseDto> response = ApiResponse.success("로그인에 성공하였습니다", loginResponse);
-        return ResponseEntity.ok(response);
+        try {
+            LoginResponseDto token = authService.login(loginRequestDto);
+            return ResponseEntity.ok(ApiResponse.success("로그인 성공", token));
+
+        } catch (BadCredentialsException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, "비밀번호를 잘못 입력하였습니다."));
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
     }
 
 }

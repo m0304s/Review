@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.dto.LoginRequestDto;
 import ssafy.i13e206.auth.dto.LoginResponseDto;
@@ -49,7 +50,7 @@ public class AuthService {
 
             User user = userRepository.findByEmail(
                     localRepository.findByLoginId(loginDto.getId()).orElseThrow().getUser().getEmail()
-            ).orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
+            ).orElseThrow(() -> new UsernameNotFoundException("유저를 찾을 수 없습니다."));
 
 
             LoginResponseDto.UserInfo userInfo = LoginResponseDto.UserInfo.builder()
