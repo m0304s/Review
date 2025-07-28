@@ -20,7 +20,7 @@ import ssafy.i13e206.auth.service.AuthService;
 import ssafy.i13e206.global.dto.ApiResponse;
 
 @RestController
-@RequestMapping("/auth")
+@RequestMapping("/api/auth")
 @RequiredArgsConstructor
 @Slf4j
 public class AuthController {
