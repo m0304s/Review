@@ -8,6 +8,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.dto.LoginRequestDto;
@@ -16,6 +17,7 @@ import ssafy.i13e206.security.jwt.JwtToken;
 import ssafy.i13e206.security.jwt.JwtTokenProvider;
 import ssafy.i13e206.security.jwt.RefreshToken;
 import ssafy.i13e206.security.jwt.RefreshTokenRepository;
+import ssafy.i13e206.user.entity.LocalLogin;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
@@ -32,7 +34,6 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenRepository refreshTokenRepository;
     private final AuthenticationManager authenticationManager;
-    private final UserRepository userRepository;
     private final LocalLoginRepository localRepository;
     private final RedisTemplate<String, String> redisTemplate;
 
@@ -47,20 +48,22 @@ public class AuthService {
 
             // 인증 성공 -> JWT 생성
             JwtToken jwtToken = jwtTokenProvider.generateToken(authentication);
-            log.info("JWT 토큰 생성 완료 : {}", authentication.getName());
+            log.info("JWT 토큰 생성 완료 : {}", authentication);
 
             // RefreshToken 저장 (기존 토큰 있으면 덮어씀)
-            RefreshToken refreshToken = new RefreshToken(authentication.getName(), jwtToken.getRefreshToken());
+            String userId = authentication.getName();
+
+            RefreshToken refreshToken = new RefreshToken(userId, jwtToken.getRefreshToken());
             refreshTokenRepository.save(refreshToken);
             log.info("Refresh Token 저장 완료 : {})", authentication.getName());
 
-            User user = userRepository.findByEmail(
-                    localRepository.findById(loginDto.getId()).orElseThrow().getUser().getEmail());
 
+            LocalLogin local = localRepository.findById(loginDto.getId())
+                    .orElseThrow(() -> new UsernameNotFoundException("해당 아이디를 찾을 수 없습니다: " + authentication));
 
             LoginResponseDto.UserInfo userInfo = LoginResponseDto.UserInfo.builder()
                     .id(loginDto.getId())
-                    .username(user.getUsername())
+                    .username(local.getUser().getUsername())
                     .build();
 
             return new LoginResponseDto(
