@@ -18,7 +18,7 @@ import ssafy.i13e206.user.service.UserService;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/user")
+@RequestMapping("/api/user")
 public class UserController {
 
     private final UserService userService;
@@ -57,7 +57,7 @@ public class UserController {
         }
     }
 
-    @GetMapping("/signup/checkId")
+    @PostMapping("/signup/checkId")
     public ResponseEntity<ApiResponse<IdDuplicateResponse>> codeEmail(@RequestBody IdDuplicateRequest idDuplicateRequest) throws Exception {
         try {
             boolean isDuplicated = userService.isIdDuplicate(idDuplicateRequest.getId()); // 인증 코드 확인
