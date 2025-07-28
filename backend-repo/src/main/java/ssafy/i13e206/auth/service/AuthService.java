@@ -85,15 +85,16 @@ public class AuthService {
             throw new IllegalArgumentException("유효하지 않은 토큰입니다.");
         }
 
-        // 2. Access Token에서 사용자 정보(Subject) 가져오기
+        // Access Token에서 사용자 정보 가져오기
         Authentication authentication = jwtTokenProvider.getAuthentication(accessToken);
         String userId = authentication.getName(); // 토큰의 subject
 
-        // 3. Redis에 저장된 Refresh Token 삭제
+        // Redis에 저장된 Refresh Token 삭제
         refreshTokenRepository.deleteById(userId);
 
-        // 4. Access Token을 블랙리스트에 추가 (남은 유효 시간만큼)
+        // Access Token을 블랙리스트에 추가 (남은 유효 시간만큼)
         Long expiration = jwtTokenProvider.getRemainingExpiration(accessToken);
+
         if (expiration > 0) {
             redisTemplate.opsForValue()
                     .set(accessToken, "logout", expiration, TimeUnit.MILLISECONDS);

@@ -58,9 +58,10 @@ public class UserController {
     }
 
     @GetMapping("/signup/checkId")
-    public ResponseEntity<ApiResponse<IdDuplicateResponse>> codeEmail(@RequestBody IdDuplicateRequest idDuplicateRequest) throws Exception {
+    public ResponseEntity<ApiResponse<IdDuplicateResponse>> codeEmail(@RequestParam String id) throws Exception {
         try {
-            boolean isDuplicated = userService.isIdDuplicate(idDuplicateRequest.getId()); // 인증 코드 확인
+            System.out.println("중복검사 api");
+            boolean isDuplicated = userService.isIdDuplicate(id); // 인증 코드 확인
             IdDuplicateResponse idDuplicateResponse = new IdDuplicateResponse(isDuplicated);
             return ResponseEntity.ok(ApiResponse.success("아이디 중복 여부를 확인했습니다.", idDuplicateResponse));
         } catch (Exception e) {
