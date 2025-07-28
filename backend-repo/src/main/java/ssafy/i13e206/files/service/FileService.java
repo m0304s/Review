@@ -33,7 +33,6 @@ public class FileService {
     private final ResumeRepository resumeRepository;
     private final PortfolioRepository portfolioRepository;
     private final UserRepository userRepository;
-    private final LocalLoginRepository localLoginRepository;
     private final S3Uploader s3Uploader;
 
     @Transactional
@@ -55,12 +54,9 @@ public class FileService {
     }
 
     private User getUserFromUserDetails(UserDetails userDetails) {
-        return userRepository.findByEmail(
-                localLoginRepository.findById(userDetails.getUsername())
-                        .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 사용자입니다."))
-                        .getUser()
-                        .getEmail()
-        );
+        return userRepository.findById(userDetails.getUsername())
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 사용자입니다."));
+
     }
 
     private FileResponseDto saveFileMetadata(

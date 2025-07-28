@@ -18,6 +18,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -26,7 +27,6 @@ public class S3Uploader {
 
     private final AmazonS3 amazonS3;
     private final AwsS3Properties awsProps;
-    private final LocalLoginRepository localLoginRepository;
     private final UserRepository userRepository;
 
     public URL uploadFile(MultipartFile file,
@@ -36,8 +36,8 @@ public class S3Uploader {
                                 UserDetails userDetails) throws IOException {
 
         String bucket = awsProps.getS3().getBucket();
-        User user = userRepository.findByEmail(
-                localLoginRepository.findById(userDetails.getUsername()).orElseThrow().getUser().getEmail());
+        User user = userRepository.findById(userDetails.getUsername())
+                .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
         String originalFilename = file.getOriginalFilename();
         String fileExtension = "";
