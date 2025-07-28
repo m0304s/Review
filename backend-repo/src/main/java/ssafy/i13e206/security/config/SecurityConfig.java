@@ -89,7 +89,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         // 허용할 출처(프론트엔드 서버 주소)
-        configuration.setAllowedOrigins(List.of("http://localhost:3000","http://localhost:5173","http://localhost:8080"));
+        configuration.setAllowedOrigins(List.of("http://localhost:3000","http://localhost:5173","http://localhost:8080","https://i13e206.p.ssafy.io:8445","https://i13e206.p.ssafy.io"));
         // 허용할 HTTP 메서드
         configuration.setAllowedMethods(Arrays.asList("OPTIONS","GET", "POST", "PUT", "PATCH", "DELETE","FETCH"));
         // 허용할 헤더
