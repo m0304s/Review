@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import lombok.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.user.dto.request.EmailVerificationRequest;

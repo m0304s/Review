@@ -14,6 +14,7 @@ import ssafy.i13e206.user.entity.SocialLogin;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -32,14 +33,13 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         User user = userRepository.findByEmail(email);
 
         //이미 가입된 사용자라면 기존 정보 사용
-        if (user != null) {
-            // 이 경우에는 이미 user 변수에 기존 사용자 정보가 담겨 있으므로
-            // 별도의 처리 없이 넘어갑니다.
-        } else {
+        if (user == null) {
             // 가입되지 않은 사용자라면(user가 null이라면), DB에 새로 저장 (자동 회원가입)
             user = User.builder()
                     .email(email)
                     .username(name)
+                    .createdAt(LocalDateTime.now())
+                    .updatedAt(LocalDateTime.now())
                     .build();
 
             SocialLogin social = SocialLogin.builder()
@@ -47,6 +47,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                     .user(user)
                     .build();
 
+            user.getSocials().add(social);
             userRepository.save(user);
         }
         return new CustomUserDetails(user, oAuth2User.getAttributes());

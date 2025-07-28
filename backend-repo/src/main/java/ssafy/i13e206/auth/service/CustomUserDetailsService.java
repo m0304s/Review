@@ -15,18 +15,14 @@ import ssafy.i13e206.user.repository.UserRepository;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final LocalLoginRepository localRepository;
-    private final UserRepository userRepository;
 
     @Override
     public UserDetails loadUserByUsername(String loginId) throws UsernameNotFoundException {
         LocalLogin local = localRepository.findById(loginId)
                 .orElseThrow(() -> new UsernameNotFoundException("해당 아이디를 찾을 수 없습니다: " + loginId));
 
-        User user = userRepository.findById(local.getUser().getUserUuid())
-                .orElseThrow(() -> new UsernameNotFoundException("해당 유저를 찾을 수 없습니다: " + local.getUser().getUserUuid()));
-
         return org.springframework.security.core.userdetails.User.builder()
-                .username(user.getEmail())
+                .username(local.getUser().getUserUuid())
                 .password(local.getPassword())
                 .build();
     }
