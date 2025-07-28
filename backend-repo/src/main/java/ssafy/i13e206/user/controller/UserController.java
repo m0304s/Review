@@ -71,15 +71,5 @@ public class UserController {
                     .body(ApiResponse.error(500, "server error!"));
         }
     }
-
-    @GetMapping("/test")
-    public ResponseEntity<ApiResponse<?>> codeEmail(@AuthenticationPrincipal UserDetails userDetails) throws Exception {
-        try {
-            return ResponseEntity.ok(ApiResponse.success("테스트", userDetails.getUsername()));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ApiResponse.error(500, "server error!"));
-        }
-    }
 }
 
