@@ -96,11 +96,17 @@ public class JwtTokenProvider {
     }
 
     // JWT 토큰을 파싱하여 클레임 정보를 반환하는 메서드
-    private Claims parseClaims(String accessToken) {
+    public Claims parseClaims(String accessToken) {
         try {
             return Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(accessToken).getBody(); // 토큰 파싱하여 클레임 정보 반환
         } catch (ExpiredJwtException e) {
             return e.getClaims(); // 만료된 토큰의 경우 클레임 정보 반환
         }
+    }
+    public Long getRemainingExpiration(String accessToken) {
+        Claims claims = parseClaims(accessToken);
+        long now = new Date().getTime();
+        long expiration = claims.getExpiration().getTime();
+        return expiration - now;
     }
 }

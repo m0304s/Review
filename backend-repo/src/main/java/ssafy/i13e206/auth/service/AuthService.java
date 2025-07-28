@@ -1,8 +1,10 @@
 package ssafy.i13e206.auth.service;
 
+import io.jsonwebtoken.Claims;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -18,6 +20,9 @@ import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
 
+import java.util.Date;
+import java.util.concurrent.TimeUnit;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -29,6 +34,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final LocalLoginRepository localRepository;
+    private final RedisTemplate<String, String> redisTemplate;
 
     public LoginResponseDto login(LoginRequestDto loginDto) {
         // Authentication 객체 생성
@@ -71,4 +77,26 @@ public class AuthService {
         }
     }
 
+
+    @Transactional
+    public void logout(String accessToken) {
+
+        if (!jwtTokenProvider.validateToken(accessToken)) {
+            throw new IllegalArgumentException("유효하지 않은 토큰입니다.");
+        }
+
+        // 2. Access Token에서 사용자 정보(Subject) 가져오기
+        Authentication authentication = jwtTokenProvider.getAuthentication(accessToken);
+        String userId = authentication.getName(); // 토큰의 subject
+
+        // 3. Redis에 저장된 Refresh Token 삭제
+        refreshTokenRepository.deleteById(userId);
+
+        // 4. Access Token을 블랙리스트에 추가 (남은 유효 시간만큼)
+        Long expiration = jwtTokenProvider.getRemainingExpiration(accessToken);
+        if (expiration > 0) {
+            redisTemplate.opsForValue()
+                    .set(accessToken, "logout", expiration, TimeUnit.MILLISECONDS);
+        }
+    }
 }
