@@ -64,7 +64,7 @@ public class SecurityConfig {
                         // CORS preflight (OPTIONS)
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         // 회원가입 엔드포인트 허용
-                        .requestMatchers(HttpMethod.POST, "/api/user/signup").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/user/**").permitAll()
                         // 녹화 조회 등 API 허용
                         .requestMatchers("/api/recordings/**").permitAll()
                         // Swagger UI, OpenAPI 스펙
