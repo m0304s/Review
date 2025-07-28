@@ -42,7 +42,7 @@ pipeline {
           sh '''
             # 리소스 폴더가 없으면 생성
             mkdir -p backend-repo/src/main/resources
-
+            chmod -R u+w backend-repo/src/main/resources
             # application.yml 덮어쓰기
             cp "$APP_YML" backend-repo/src/main/resources/application.yml
           '''
