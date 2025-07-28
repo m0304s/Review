@@ -1,0 +1,72 @@
+package ssafy.i13e206.user.controller;
+
+
+import jakarta.validation.Valid;
+import lombok.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import ssafy.i13e206.global.dto.ApiResponse;
+import ssafy.i13e206.user.dto.request.EmailVerificationRequest;
+import ssafy.i13e206.user.dto.request.IdDuplicateRequest;
+import ssafy.i13e206.user.dto.request.SignupRequest;
+import ssafy.i13e206.user.dto.request.VerifyRequest;
+import ssafy.i13e206.user.dto.response.EmailSendResponse;
+import ssafy.i13e206.user.dto.response.EmailVerificationResponse;
+import ssafy.i13e206.user.dto.response.IdDuplicateResponse;
+import ssafy.i13e206.user.service.UserService;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/user")
+public class UserController {
+
+    private final UserService userService;
+
+    @PostMapping("/signup")
+    public ResponseEntity<ApiResponse<?>> signup(@RequestBody @Valid SignupRequest signupRequest) {
+        try {
+            userService.signup(signupRequest);
+            return ResponseEntity.ok(ApiResponse.success("회원가입에 성공하였습니다.", null));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
+
+    @PostMapping("/signup/verify")
+    public ResponseEntity<ApiResponse<EmailSendResponse>> verifyEmail(@Valid @RequestBody VerifyRequest verifyRequest) throws Exception {
+        try {
+            EmailSendResponse emailVerificationResponse = userService.sendSimpleMessage(verifyRequest);
+            return ResponseEntity.ok(ApiResponse.success("인증 코드가 이메일로 전송되었습니다.", emailVerificationResponse));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
+
+    @PostMapping("/signup/code")
+    public ResponseEntity<ApiResponse<EmailVerificationResponse>> codeEmail(@RequestBody EmailVerificationRequest emailVerificationRequest) throws Exception {
+        try {
+            boolean isVerified = userService.verifyCode(emailVerificationRequest.getCode()); // 인증 코드 확인
+            EmailVerificationResponse emailVerificationResponse = new EmailVerificationResponse(emailVerificationRequest.getEmail(), isVerified);
+            return ResponseEntity.ok(ApiResponse.success("인증 코드가 확인되었습니다.", emailVerificationResponse));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
+
+    @GetMapping("/signup/checkId")
+    public ResponseEntity<ApiResponse<IdDuplicateResponse>> codeEmail(@RequestBody IdDuplicateRequest idDuplicateRequest) throws Exception {
+        try {
+            boolean isDuplicated = userService.isIdDuplicate(idDuplicateRequest.getId()); // 인증 코드 확인
+            IdDuplicateResponse idDuplicateResponse = new IdDuplicateResponse(isDuplicated);
+            return ResponseEntity.ok(ApiResponse.success("아이디 중복 여부를 확인했습니다.", idDuplicateResponse));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
+}
+
