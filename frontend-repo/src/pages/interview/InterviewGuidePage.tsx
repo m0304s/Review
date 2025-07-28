@@ -1,13 +1,12 @@
 'use client';
 
+import PageLayout from '@/components/layout/PageLayout';
 import InterviewGuideContent from '@/components/interview/guide/InterviewGuideContent';
-import Header from '@/components/layout/Header';
 
 export default function InterviewGuidePage() {
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
+    <PageLayout bg="bg-gray-50">
       <InterviewGuideContent />
-    </div>
+    </PageLayout>
   );
 }

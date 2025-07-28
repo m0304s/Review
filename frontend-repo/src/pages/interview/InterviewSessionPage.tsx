@@ -1,7 +1,7 @@
 'use client';
 
+import PageLayout from '@/components/layout/PageLayout';
 import InterviewSession from '@/components/interview/session/InterviewSession';
-import Header from '@/components/layout/Header';
 import { useSearchParams } from 'react-router-dom';
 
 export default function InterviewSessionPage() {
@@ -9,9 +9,8 @@ export default function InterviewSessionPage() {
   const interviewType = searchParams.get('type') || 'general';
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <Header />
+    <PageLayout bg="bg-gray-900 text-white">
       <InterviewSession interviewType={interviewType} />
-    </div>
+    </PageLayout>
   );
 }
