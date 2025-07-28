@@ -1,4 +1,4 @@
-package ssafy.i13e206.config;
+package ssafy.i13e206.global.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
