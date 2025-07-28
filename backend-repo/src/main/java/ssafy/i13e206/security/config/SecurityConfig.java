@@ -61,7 +61,7 @@ public class SecurityConfig {
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/swagger-ui/**").permitAll()
-                        .requestMatchers("/user", "/auth/**", "/user/verify", "/user/code", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
+                        .requestMatchers("/user/signup/**", "/auth/**", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )

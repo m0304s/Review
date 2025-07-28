@@ -15,7 +15,7 @@ import ssafy.i13e206.security.jwt.JwtTokenProvider;
 import ssafy.i13e206.security.jwt.RefreshToken;
 import ssafy.i13e206.security.jwt.RefreshTokenRepository;
 import ssafy.i13e206.user.entity.User;
-import ssafy.i13e206.user.repository.LocalRepository;
+import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
 
 @Slf4j
@@ -28,7 +28,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
-    private final LocalRepository localRepository;
+    private final LocalLoginRepository localRepository;
 
     public LoginResponseDto login(LoginRequestDto loginDto) {
         // Authentication 객체 생성
@@ -49,8 +49,7 @@ public class AuthService {
             log.info("Refresh Token 저장 완료 : {})", authentication.getName());
 
             User user = userRepository.findByEmail(
-                    localRepository.findByLoginId(loginDto.getId()).orElseThrow().getUser().getEmail()
-            ).orElseThrow(() -> new UsernameNotFoundException("유저를 찾을 수 없습니다."));
+                    localRepository.findById(loginDto.getId()).orElseThrow().getUser().getEmail());
 
 
             LoginResponseDto.UserInfo userInfo = LoginResponseDto.UserInfo.builder()

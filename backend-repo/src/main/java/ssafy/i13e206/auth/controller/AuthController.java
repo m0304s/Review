@@ -25,8 +25,8 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponseDto>> login(@RequestBody LoginRequestDto loginRequestDto) {
         try {
-            LoginResponseDto token = authService.login(loginRequestDto);
-            return ResponseEntity.ok(ApiResponse.success("로그인 성공", token));
+            LoginResponseDto LoginResponse = authService.login(loginRequestDto);
+            return ResponseEntity.ok(ApiResponse.success("로그인 성공", LoginResponse));
 
         } catch (BadCredentialsException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)

@@ -9,7 +9,8 @@ import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.oauth2.CustomUserDetails;
 import ssafy.i13e206.auth.oauth2.info.GoogleUserInfo;
 import ssafy.i13e206.auth.oauth2.info.OAuth2UserInfo;
-import ssafy.i13e206.user.entity.Social;
+import ssafy.i13e206.user.constant.loginType;
+import ssafy.i13e206.user.entity.SocialLogin;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
@@ -25,31 +26,27 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         OAuth2User oAuth2User = super.loadUser(userRequest);
 
         OAuth2UserInfo oAuth2UserInfo = new GoogleUserInfo(oAuth2User.getAttributes());
-        String provider = oAuth2UserInfo.getProvider();
-        String providerId = oAuth2UserInfo.getProviderId();
         String email = oAuth2UserInfo.getEmail();
         String name = oAuth2UserInfo.getName();
 
-        Optional<User> userOptional = userRepository.findByEmail(email);
-        User user;
+        User user = userRepository.findByEmail(email);
 
         //이미 가입된 사용자라면 기존 정보 사용
-        if (userOptional.isPresent()) {
-            user = userOptional.get();
+        if (user != null) {
+            // 이 경우에는 이미 user 변수에 기존 사용자 정보가 담겨 있으므로
+            // 별도의 처리 없이 넘어갑니다.
         } else {
-            // 가입되지 않은 사용자라면, DB에 새로 저장 (자동 회원가입)
+            // 가입되지 않은 사용자라면(user가 null이라면), DB에 새로 저장 (자동 회원가입)
             user = User.builder()
                     .email(email)
                     .username(name)
                     .build();
 
-            Social social = Social.builder()
-                    .provider(provider)
-                    .providerId(providerId)
+            SocialLogin social = SocialLogin.builder()
+                    .provider(loginType.GOOGLE)
                     .user(user)
                     .build();
 
-            user.getSocials().add(social);
             userRepository.save(user);
         }
         return new CustomUserDetails(user, oAuth2User.getAttributes());
