@@ -70,7 +70,7 @@ public class SecurityConfig {
                         // Swagger UI, OpenAPI 스펙
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/swagger-ui.html").permitAll()
                         // 인가/토큰, 비밀번호 찾기, OAuth2
-                        .requestMatchers("api/user/signup/**", "/auth/**", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
+                        .requestMatchers("/api/user/signup/**", "/api/auth/**", "/api/user/password/verify", "/api/user/password/code", "/api/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
