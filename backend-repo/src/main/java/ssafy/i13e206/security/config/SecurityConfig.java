@@ -72,6 +72,7 @@ public class SecurityConfig {
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
 
                 .oauth2Login(oauth2 -> oauth2
+
                     // 로그인 성공 후 사용자 정보 처리
                     .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
                     // 로그인 성공
