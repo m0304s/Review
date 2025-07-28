@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import ssafy.i13e206.user.constant.loginType;
 import ssafy.i13e206.user.dto.request.SignupRequest;
 import ssafy.i13e206.user.dto.request.VerifyRequest;
+import ssafy.i13e206.user.dto.response.EmailSendResponse;
 import ssafy.i13e206.user.entity.LocalLogin;
 import ssafy.i13e206.user.entity.SocialLogin;
 import ssafy.i13e206.user.entity.User;
@@ -73,16 +74,16 @@ public class UserService {
         return userUuid;
     }
 
-    public String sendSimpleMessage(VerifyRequest verifyRequest) throws Exception {
+    public EmailSendResponse sendSimpleMessage(VerifyRequest verifyRequest) throws Exception {
         code = createKey();
         MimeMessage message = createMessage(verifyRequest.getEmail());
         try{
             mailSender.send(message);
+            return new EmailSendResponse(verifyRequest.getEmail(), LocalDateTime.now());
         }catch(MailException e){
             e.printStackTrace();
             throw new IllegalArgumentException();
         }
-        return code;
     }
 
     public MimeMessage createMessage(String to) throws MessagingException, UnsupportedEncodingException {
@@ -125,5 +126,10 @@ public class UserService {
 
     public boolean verifyCode(String inputCode) {
         return code != null && code.equals(inputCode);
+    }
+
+    public boolean isIdDuplicate (String id) {
+        boolean isDuplicate = localLoginRepository.existsById(id);
+        return isDuplicate;
     }
 }
