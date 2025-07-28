@@ -1,0 +1,135 @@
+package ssafy.i13e206.user.service;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.mail.MailException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import ssafy.i13e206.user.constant.loginType;
+import ssafy.i13e206.user.dto.request.SignupRequest;
+import ssafy.i13e206.user.dto.request.VerifyRequest;
+import ssafy.i13e206.user.dto.response.EmailSendResponse;
+import ssafy.i13e206.user.entity.LocalLogin;
+import ssafy.i13e206.user.entity.SocialLogin;
+import ssafy.i13e206.user.entity.User;
+import ssafy.i13e206.user.repository.LocalLoginRepository;
+import ssafy.i13e206.user.repository.SocialLoginRepository;
+import ssafy.i13e206.user.repository.UserRepository;
+
+import java.io.UnsupportedEncodingException;
+import java.time.LocalDateTime;
+import java.util.Random;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final UserRepository userRepository;
+    private final LocalLoginRepository localLoginRepository;
+    private final SocialLoginRepository socialLoginRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JavaMailSender mailSender;
+
+    private String code;
+
+    @Transactional
+    public String signup(SignupRequest signupRequest) {
+
+        User user = User.builder()
+                .username(signupRequest.getUsername())
+                .email(signupRequest.getEmail())
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        String userUuid = userRepository.save(user).getUserUuid();
+
+        if (signupRequest.getLoginType() == loginType.LOCAL ) {
+            if (localLoginRepository.existsById((signupRequest.getId()))){
+                throw new IllegalArgumentException("이미 존재하는 아이디입니다.");
+            }
+
+            String encodedPassword = passwordEncoder.encode(signupRequest.getPassword());
+
+            LocalLogin local = LocalLogin.builder()
+                    .id(signupRequest.getId())
+                    .password(encodedPassword)
+                    .user(user)
+                    .build();
+
+            localLoginRepository.save(local);
+        } else {
+            SocialLogin social = SocialLogin.builder()
+                    .provider(signupRequest.getLoginType())
+                    .user(user)
+                    .build();
+
+            socialLoginRepository.save(social);
+        }
+
+        return userUuid;
+    }
+
+    public EmailSendResponse sendSimpleMessage(VerifyRequest verifyRequest) throws Exception {
+        code = createKey();
+        MimeMessage message = createMessage(verifyRequest.getEmail());
+        try{
+            mailSender.send(message);
+            return new EmailSendResponse(verifyRequest.getEmail(), LocalDateTime.now());
+        }catch(MailException e){
+            e.printStackTrace();
+            throw new IllegalArgumentException();
+        }
+    }
+
+    public MimeMessage createMessage(String to) throws MessagingException, UnsupportedEncodingException {
+        MimeMessage message = mailSender.createMimeMessage();
+
+        message.addRecipients(MimeMessage.RecipientType.TO, to);
+        message.setSubject("회원가입 인증번호");
+
+        String msg = "";
+        msg += "<div style='margin: 50px; font-family: Arial, sans-serif;'>";
+        msg += "    <div style='text-align: center;'>";
+        msg += "        <h1 style='color: #4CAF50;'>안녕하세요!</h1>";
+        msg += "        <p style='font-size: 18px; color: #333;'>회원가입을 위한 인증 코드를 아래에 입력해주세요.</p>";
+        msg += "        <hr style='border: 1px solid #ddd; width: 80%; margin: 30px auto;'>";
+        msg += "    </div>";
+        msg += "    <div style='background-color: #f9f9f9; border-radius: 8px; padding: 40px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); text-align: center;'>";
+        msg += "        <h3 style='color: #FF5722; font-size: 24px;'>회원가입 인증 코드</h3>";
+        msg += "        <p style='font-size: 22px; font-weight: bold; color: #333;'>CODE: <span style='color: #FF9800;'>" + code + "</span></p>";
+        msg += "        <div style='font-size: 16px; color: #555; margin-top: 20px;'>";
+        msg += "            <p>위 코드를 회원가입 페이지에 입력해 주세요.</p>";
+        msg += "        </div>";
+        msg += "    </div>";
+        msg += "    <div style='margin-top: 30px; text-align: center; font-size: 14px; color: #888;'>";
+        msg += "        <p>본 이메일은 자동으로 발송된 메시지입니다. 답변을 보내지 마십시오.</p>";
+        msg += "    </div>";
+        msg += "</div>";
+
+
+        message.setText(msg, "utf-8", "html");
+        message.setFrom(new InternetAddress("heesan6615@naver.com", "AI 면접 서비스"));
+
+        return message;
+    }
+
+    public String createKey() {
+        Random random = new Random();
+        int key = 100000 + random.nextInt(900000);
+        return String.valueOf(key);
+    }
+
+    public boolean verifyCode(String inputCode) {
+        return code != null && code.equals(inputCode);
+    }
+
+    public boolean isIdDuplicate (String id) {
+        boolean isDuplicate = localLoginRepository.existsById(id);
+        return isDuplicate;
+    }
+}
