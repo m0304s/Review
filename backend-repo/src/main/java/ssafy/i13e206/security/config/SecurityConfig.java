@@ -89,7 +89,7 @@ public class SecurityConfig {
         // 허용할 출처(프론트엔드 서버 주소)
         configuration.setAllowedOrigins(List.of("http://localhost:3000","http://localhost:5173","http://localhost:8080"));
         // 허용할 HTTP 메서드
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE","FETCH"));
+        configuration.setAllowedMethods(Arrays.asList("OPTIONS","GET", "POST", "PUT", "PATCH", "DELETE","FETCH"));
         // 허용할 헤더
         configuration.setAllowedHeaders(List.of("*"));
         // 자격 증명(쿠키 등) 허용 여부
