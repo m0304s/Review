@@ -22,6 +22,7 @@ public class RecordingController {
      */
     @PostMapping("/start")
     public ResponseEntity<RecordingResponse> startRecording(@RequestBody StartRecordingRequest request) {
+        System.out.println("request = " + request.toString());
         RecordingResponse response = recordingService.startRecording(request.getSessionId());
         System.out.println(request.getSessionId() + " 세션의 녹화를 시작합니다. Recording ID: " + response.getId());
         return ResponseEntity.ok(response);
