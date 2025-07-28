@@ -1,4 +1,4 @@
-package ssafy.i13e206.openvidu.dto;
+package ssafy.i13e206.interview.dto;
 
 import lombok.Getter;
 import lombok.Setter;

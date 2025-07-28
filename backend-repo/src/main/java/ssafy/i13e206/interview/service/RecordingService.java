@@ -1,10 +1,10 @@
-package ssafy.i13e206.openvidu.service;
+package ssafy.i13e206.interview.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
-import ssafy.i13e206.openvidu.dto.RecordingResponse;
+import ssafy.i13e206.interview.dto.RecordingResponse;
 
 import java.util.Map;
 
