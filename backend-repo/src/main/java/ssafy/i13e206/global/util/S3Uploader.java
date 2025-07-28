@@ -1,6 +1,7 @@
 package ssafy.i13e206.global.util;
 
 import com.amazonaws.services.s3.AmazonS3;
+import com.amazonaws.services.s3.model.DeleteObjectRequest;
 import com.amazonaws.services.s3.model.ObjectMetadata;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -15,6 +16,7 @@ import ssafy.i13e206.user.repository.UserRepository;
 
 import java.io.IOException;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.Objects;
@@ -59,6 +61,26 @@ public class S3Uploader {
         amazonS3.putObject(bucket, cleanName, file.getInputStream(), meta);
 
         return amazonS3.getUrl(bucket, cleanName);
+    }
+
+    public void deleteFile(String fileUrl) {
+        try {
+            String baseUrl = String.format("https://%s.s3.%s.amazonaws.com/",
+                    awsProps.getS3().getBucket(), awsProps.getRegion().getStaticRegion());
+            String key;
+
+            if (fileUrl.startsWith(baseUrl)) {
+                key = fileUrl.substring(baseUrl.length());
+            } else {
+                key = fileUrl.substring(fileUrl.indexOf(".com/") + 5);
+            }
+            key = URLDecoder.decode(key, StandardCharsets.UTF_8.toString());
+
+            amazonS3.deleteObject(new DeleteObjectRequest(awsProps.getS3().getBucket(), key));
+
+        } catch (Exception e) {
+            throw new RuntimeException("S3 파일 삭제 중 오류가 발생했습니다: " + e.getMessage(), e);
+        }
     }
 
 
