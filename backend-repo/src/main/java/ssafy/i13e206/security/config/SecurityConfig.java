@@ -61,6 +61,7 @@ public class SecurityConfig {
 
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/recordings/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/user/signup/**", "/auth/**", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
@@ -71,13 +72,13 @@ public class SecurityConfig {
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
 
                 .oauth2Login(oauth2 -> oauth2
-                    // 로그인 성공 후 사용자 정보 처리
-                    .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
-                    // 로그인 성공
-                    .successHandler(oAuth2AuthenticationSuccessHandler)
-                    // 로그인 실패
-                    .failureHandler(oAuth2AuthenticationFailureHandler)
-        );
+                        // 로그인 성공 후 사용자 정보 처리
+                        .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+                        // 로그인 성공
+                        .successHandler(oAuth2AuthenticationSuccessHandler)
+                        // 로그인 실패
+                        .failureHandler(oAuth2AuthenticationFailureHandler)
+                );
 
         return http.build();
     }
