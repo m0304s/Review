@@ -1,10 +1,11 @@
 // src/data/mockResultsData.ts
 import type { Result } from '@/types/result';
+import { mockUser } from './mockUserData';
 
 export const mockResultsData: Result[] = [
   {
     id: '1',
-    userId: 'user-123',
+    userId: String(mockUser.id),
     interviewType: '기술 면접',
     interviewDate: '2024년 7월 25일',
     time: '오후 2:00',
@@ -94,7 +95,7 @@ export const mockResultsData: Result[] = [
   // --- PT 면접 결과 목업 데이터 추가 ---
   {
     id: 'pt-1',
-    userId: 'user-123',
+    userId: String(mockUser.id),
     interviewType: 'PT 면접',
     interviewDate: '2024년 7월 28일',
     time: '오전 11:00',

@@ -14,11 +14,6 @@ export default function InterviewMainContent() {
         </div>
 
         <InterviewTypeSelector />
-        <div>
-          <p></p>
-          <p></p>
-          <p></p>
-        </div>
       </div>
     </main>
   );
