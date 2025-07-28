@@ -1,12 +1,8 @@
 package ssafy.i13e206.security.config;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.BeanIds;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -16,10 +12,12 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import ssafy.i13e206.auth.oauth2.service.CustomOAuth2UserService;
+import ssafy.i13e206.auth.oauth2.handler.OAuth2AuthenticationFailureHandler;
+import ssafy.i13e206.auth.oauth2.handler.OAuth2AuthenticationSuccessHandler;
 import ssafy.i13e206.security.jwt.JwtAuthenticationFilter;
 import ssafy.i13e206.security.jwt.JwtTokenProvider;
 
@@ -35,6 +33,9 @@ import static org.springframework.security.config.Customizer.withDefaults;
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final CustomOAuth2UserService customOAuth2UserService;
+    private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+    private final OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -60,13 +61,22 @@ public class SecurityConfig {
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/swagger-ui/**").permitAll()
-                        .requestMatchers("/user", "/auth/**", "/user/verify", "/user/code", "/user/password/verify", "/user/password/code").permitAll()
+                        .requestMatchers("/user", "/auth/**", "/user/verify", "/user/code", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
 
                 // JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 추가
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
+
+                .oauth2Login(oauth2 -> oauth2
+                    // 로그인 성공 후 사용자 정보 처리
+                    .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+                    // 로그인 성공
+                    .successHandler(oAuth2AuthenticationSuccessHandler)
+                    // 로그인 실패
+                    .failureHandler(oAuth2AuthenticationFailureHandler)
+        );
 
         return http.build();
     }
