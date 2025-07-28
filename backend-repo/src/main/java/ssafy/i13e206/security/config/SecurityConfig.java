@@ -44,7 +44,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    protected SecurityFilterChain filterChain (HttpSecurity http) throws Exception {
+    protected SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 // CSRF 비활성화 (Stateless 서버에서는 불필요)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -61,9 +61,16 @@ public class SecurityConfig {
 
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
+                        // CORS preflight (OPTIONS)
+                        .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
+                        // 회원가입 엔드포인트 허용
+                        .requestMatchers(HttpMethod.POST, "/api/user/signup").permitAll()
+                        // 녹화 조회 등 API 허용
                         .requestMatchers("/api/recordings/**").permitAll()
+                        // Swagger UI, OpenAPI 스펙
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/user/signup/**", "/auth/**", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
+                        // 인가/토큰, 비밀번호 찾기, OAuth2
+                        .requestMatchers("/auth/**", "/user/password/verify", "/user/password/code", "/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
@@ -71,13 +78,10 @@ public class SecurityConfig {
                 // JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 추가
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
 
+                // OAuth2 로그인 설정
                 .oauth2Login(oauth2 -> oauth2
-
-                        // 로그인 성공 후 사용자 정보 처리
                         .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
-                        // 로그인 성공
                         .successHandler(oAuth2AuthenticationSuccessHandler)
-                        // 로그인 실패
                         .failureHandler(oAuth2AuthenticationFailureHandler)
                 );
 
@@ -88,10 +92,18 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // 허용할 출처(프론트엔드 서버 주소)
-        configuration.setAllowedOrigins(List.of("http://localhost:3000","http://localhost:5173","http://localhost:8080","https://i13e206.p.ssafy.io:8445","https://i13e206.p.ssafy.io"));
+        // 허용할 출처 (프론트엔드 주소)
+        configuration.setAllowedOrigins(List.of(
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "http://localhost:8080",
+                "https://i13e206.p.ssafy.io:8445",
+                "https://i13e206.p.ssafy.io"
+        ));
         // 허용할 HTTP 메서드
-        configuration.setAllowedMethods(Arrays.asList("OPTIONS","GET", "POST", "PUT", "PATCH", "DELETE","FETCH"));
+        configuration.setAllowedMethods(Arrays.asList(
+                "OPTIONS", "GET", "POST", "PUT", "PATCH", "DELETE"
+        ));
         // 허용할 헤더
         configuration.setAllowedHeaders(List.of("*"));
         // 자격 증명(쿠키 등) 허용 여부
@@ -101,5 +113,4 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
-
 }
