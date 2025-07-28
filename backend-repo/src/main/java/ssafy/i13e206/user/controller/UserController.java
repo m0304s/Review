@@ -57,7 +57,7 @@ public class UserController {
         }
     }
 
-    @GetMapping("/signup/checkId")
+    @PostMapping("/signup/checkId")
     public ResponseEntity<ApiResponse<IdDuplicateResponse>> codeEmail(@RequestBody IdDuplicateRequest idDuplicateRequest) throws Exception {
         try {
             boolean isDuplicated = userService.isIdDuplicate(idDuplicateRequest.getId()); // 인증 코드 확인
