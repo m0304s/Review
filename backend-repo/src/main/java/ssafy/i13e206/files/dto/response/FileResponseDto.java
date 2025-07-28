@@ -1,0 +1,12 @@
+package ssafy.i13e206.files.dto.response;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@Getter
+@AllArgsConstructor
+public class FileResponseDto {
+    private final String fileUuid;
+    private final String fileUrl;
+    private final String uploadedAt;
+}
