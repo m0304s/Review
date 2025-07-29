@@ -1,15 +1,9 @@
-// import { useAuthStore } from '@/store/authStore';
+import { useAuthStore } from '@/store/authStore';
 import { Link, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 
 const Header = () => {
-  // const { isLoggedIn, logout } = useAuthStore();
-
-  // 임시
-  const isLoggedIn = false; // Placeholder for authentication state 
-  const logout = () => {};
-  //
-
+  const { isLoggedIn, logout } = useAuthStore();
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
   const isLandingPage = location.pathname === '/';
