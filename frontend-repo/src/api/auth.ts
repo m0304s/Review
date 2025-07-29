@@ -21,6 +21,8 @@ export const loginAPI = async ({
 }) => {
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/auth/login', { id, password });
+  console.log('로그인 응답:', response);
+  console.log('로그인 응답 데이터:', response.data);
   return response;
 };
 // 아이디 중복확인 API
