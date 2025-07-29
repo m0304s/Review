@@ -1,18 +1,18 @@
-// import Header from '@/components/layout/Header';
-// import Footer from '@/components/layout/Footer';
+import Header from '@/layout/Header';
+import Footer from '@/layout/Footer';
 // import LandingPageContent from '@/components/landing/LandingPageContent';
 
 const LandingPage = () => {
   return (
-    // <div className="bg-white">
-    //   <Header />
-    //   <main>
-    //     <LandingPageContent />
-    //   </main>
-    //   <Footer />
-    // </div>
-    <div>
-      랜딩 페이지가 정상적으로 출력됩니다.
+    <div className="bg-white">
+      <Header />
+      <main>
+        {/* <LandingPageContent /> */}
+        <div>
+          test 중
+        </div>
+      </main>
+      <Footer />
     </div>
   );
 };
