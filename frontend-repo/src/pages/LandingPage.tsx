@@ -6,12 +6,9 @@ const LandingPage = () => {
   return (
     <div className="bg-white">
       <Header />
-      <main>
-        <LandingPageContent />
-        <div>
-          test 중
-        </div>
-      </main>
+        <main>
+          <LandingPageContent />
+        </main>
       <Footer />
     </div>
   );
