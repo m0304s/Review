@@ -1,12 +1,14 @@
 package ssafy.i13e206.user.controller;
 
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.user.dto.request.EmailVerificationRequest;
@@ -24,6 +26,7 @@ import ssafy.i13e206.user.service.UserService;
 public class UserController {
 
     private final UserService userService;
+
 
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<?>> signup(@RequestBody @Valid SignupRequest signupRequest) {
@@ -62,7 +65,6 @@ public class UserController {
     @GetMapping("/signup/checkId")
     public ResponseEntity<ApiResponse<IdDuplicateResponse>> codeEmail(@RequestParam String id) throws Exception {
         try {
-            System.out.println("중복검사 api");
             boolean isDuplicated = userService.isIdDuplicate(id); // 인증 코드 확인
             IdDuplicateResponse idDuplicateResponse = new IdDuplicateResponse(isDuplicated);
             return ResponseEntity.ok(ApiResponse.success("아이디 중복 여부를 확인했습니다.", idDuplicateResponse));
@@ -73,14 +75,28 @@ public class UserController {
     }
 
     @DeleteMapping("/mypage")
-    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails) {
+    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails, HttpServletRequest request) {
         try {
-            userService.deleteUser(userDetails.getUsername());
+            String accessToken = resolveToken(request);
+            if (accessToken == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(ApiResponse.error(401, "인증 토큰이 존재하지 않습니다."));
+            }
+
+            userService.deleteUser(userDetails.getUsername(), accessToken);
             return ResponseEntity.ok(ApiResponse.success("회원 탈퇴가 정상적으로 처리되었습니다.", null));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error(500, "server error!"));
         }
+    }
+
+    private String resolveToken(HttpServletRequest request) {
+        String bearerToken = request.getHeader("Authorization");
+        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
+            return bearerToken.substring(7);
+        }
+        return null;
     }
 }
 

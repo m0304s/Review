@@ -9,6 +9,7 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import ssafy.i13e206.auth.service.AuthService;
 import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.dto.request.SignupRequest;
 import ssafy.i13e206.user.dto.request.VerifyRequest;
@@ -30,9 +31,9 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final LocalLoginRepository localLoginRepository;
-    private final SocialLoginRepository socialLoginRepository;
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
+    private final AuthService authService;
 
     private String code;
 
@@ -135,9 +136,13 @@ public class UserService {
         return isDuplicate;
     }
 
-    public void deleteUser(String username) {
+    @Transactional
+    public void deleteUser(String username, String accessToken) {
+
         User user = userRepository.findById(username)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
         userRepository.delete(user);
+        authService.logout(accessToken);
     }
 }
