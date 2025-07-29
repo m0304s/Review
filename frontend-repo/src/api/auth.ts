@@ -114,3 +114,11 @@ export const changePasswordAPI = async ({
   });
   return response;
 };
+
+// 토큰 갱신 API
+export const refreshTokenAPI = async (refreshToken: string) => {
+  const response = await apiClient.post('/api/auth/refresh', {
+    refreshToken,
+  });
+  return response;
+};

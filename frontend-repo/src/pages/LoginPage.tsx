@@ -8,8 +8,8 @@ import AuthLayout from '@/layout/AuthLayout';
 import SocialLoginButtons from '@/components/auth/SocialLoginButtons';
 
 const LoginPage = () => {
-  const [id, setId] = useState('testuser');
-  const [password, setPassword] = useState('123456');
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
 
