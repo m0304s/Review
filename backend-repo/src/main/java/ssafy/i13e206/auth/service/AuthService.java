@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.dto.FindPasswordEmailResponseDto;
 import ssafy.i13e206.auth.dto.LoginRequestDto;
 import ssafy.i13e206.auth.dto.LoginResponseDto;
+import ssafy.i13e206.auth.dto.PasswordVerifyCodeResponseDto;
 import ssafy.i13e206.security.jwt.JwtToken;
 import ssafy.i13e206.security.jwt.JwtTokenProvider;
 import ssafy.i13e206.security.jwt.RefreshToken;
@@ -46,6 +47,8 @@ public class AuthService {
     private final RedisTemplate<String, String> redisTemplate;
     private final JavaMailSender mailSender;
     private final UserRepository userRepository;
+
+    private static final long CODE_EXPIRATION_SECONDS = 600;
 
     public LoginResponseDto login(LoginRequestDto loginDto) {
         // Authentication 객체 생성
@@ -122,15 +125,17 @@ public class AuthService {
         String code = createKey();
         MimeMessage message = createMessage(email, code);
         try{
+            String redisKey = "findPassword:" + email; // 키 충돌을 방지하기 위해 접두사 사용
+            redisTemplate.opsForValue().set(redisKey, code, CODE_EXPIRATION_SECONDS, TimeUnit.SECONDS);
+
             mailSender.send(message);
             LocalDateTime now = LocalDateTime.now();
-            new EmailSendResponse(email, now);
             return FindPasswordEmailResponseDto.builder()
                     .email(email)
                     .sentAt(now)
                     .build();
         }catch(MailException e){
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("이메일 발송에 실패했습니다.");
         }
     }
 
@@ -170,5 +175,31 @@ public class AuthService {
         message.setFrom(new InternetAddress("heesan6615@naver.com", "AI 면접 서비스"));
 
         return message;
+    }
+    public PasswordVerifyCodeResponseDto verifyPasswordResetCode(String email, String inputCode) {
+        String redisKey = "findPassword:" + email;
+        String storedCode = redisTemplate.opsForValue().get(redisKey);
+
+        if (storedCode == null) {
+            throw new IllegalArgumentException("인증 코드가 만료되었거나 유효하지 않습니다.");
+        }
+
+        PasswordVerifyCodeResponseDto passwordVerifyCodeResponseDto;
+        if (!storedCode.equals(inputCode)) {
+            passwordVerifyCodeResponseDto = PasswordVerifyCodeResponseDto.builder()
+                    .email(email)
+                    .isVerified(false)
+                    .build();
+        } else {
+            passwordVerifyCodeResponseDto = PasswordVerifyCodeResponseDto.builder()
+                    .email(email)
+                    .isVerified(true)
+                    .build();
+        }
+
+
+        // 검증 성공 시, 재사용을 막기 위해 Redis에서 코드 삭제
+        redisTemplate.delete(redisKey);
+        return passwordVerifyCodeResponseDto;
     }
 }

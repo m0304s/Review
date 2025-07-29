@@ -10,10 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import ssafy.i13e206.auth.dto.FindPasswordEmailRequestDto;
-import ssafy.i13e206.auth.dto.FindPasswordEmailResponseDto;
-import ssafy.i13e206.auth.dto.LoginRequestDto;
-import ssafy.i13e206.auth.dto.LoginResponseDto;
+import ssafy.i13e206.auth.dto.*;
 import ssafy.i13e206.auth.service.AuthService;
 import ssafy.i13e206.global.dto.ApiResponse;
 
@@ -90,6 +87,17 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error(500, "서버 오류가 발생했습니다."));
 
+        }
+    }
+
+    @PostMapping("/password/code")
+    public ResponseEntity<ApiResponse<PasswordVerifyCodeResponseDto>> verifyPasswordCode(@RequestBody PasswordVerifyCodeRequestDto requestDto) {
+        try {
+            PasswordVerifyCodeResponseDto passwordVerifyCodeResponseDto = authService.verifyPasswordResetCode(requestDto.getEmail(), requestDto.getCode());
+            return ResponseEntity.ok(ApiResponse.success("인증 코드가 확인되었습니다.", passwordVerifyCodeResponseDto));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, e.getMessage()));
         }
     }
 }
