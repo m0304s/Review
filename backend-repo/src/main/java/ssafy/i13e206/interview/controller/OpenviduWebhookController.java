@@ -33,6 +33,8 @@ public class OpenviduWebhookController {
         String event  = payload.path("event").asText();
         String status = payload.path("status").asText();
 
+        log.info("Event : {}, Status : {}",event, status);
+
         if ("recordingStatusChanged".equals(event) && "ready".equals(status)) {
             String sessionId   = payload.path("sessionId").asText();
             String recordingId = payload.path("id").asText();
