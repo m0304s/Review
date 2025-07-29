@@ -31,6 +31,19 @@ pipeline {
                 checkout scm
             }
         }
+        
+        stage('Inject application.yml') {
+            when { expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } }
+            steps {
+                withCredentials([file(credentialsId: 'MONGO_DB_ENV_FILE', variable: 'ENV_FILE')]) {
+                    echo "📄 Copying secret .env into resources"
+                    sh '''
+                    chmod -R u+w ai-repo
+                    cp "$ENV_FILE" ai-repo/.env
+                '''
+            }
+        }
+    }
 
         stage('Build Docker Image') {
             when { expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } }
