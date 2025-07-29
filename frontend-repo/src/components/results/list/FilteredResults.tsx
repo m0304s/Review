@@ -21,7 +21,7 @@ export default function FilteredResults({ results }: FilteredResultsProps) {
   const filteredResults = useMemo(() => {
     return results
       .filter(result => 
-        searchTerm === '' || result.title.toLowerCase().includes(searchTerm.toLowerCase())
+        searchTerm === '' || (result.title && result.title.toLowerCase().includes(searchTerm.toLowerCase()))
       )
       .filter(result => 
         selectedTypes.length === 0 || selectedTypes.includes(result.interviewType)
