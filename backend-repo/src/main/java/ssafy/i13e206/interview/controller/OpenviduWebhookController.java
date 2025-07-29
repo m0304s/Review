@@ -28,7 +28,7 @@ public class OpenviduWebhookController {
     @Value("${openvidu.recording.base-dir}")
     private String openviduRecordingBaseDir;
 
-    @PostMapping("/openvidu-webhook")
+    @PostMapping
     public ResponseEntity<Void> handleWebhook(@RequestBody JsonNode payload) {
         String event  = payload.path("event").asText();
         String status = payload.path("status").asText();
