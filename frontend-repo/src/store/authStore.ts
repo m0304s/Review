@@ -126,7 +126,7 @@ export const useAuthStore = create<AuthState>()(
           formData: { ...state.register.formData, ...data }
         }
       })),
-      resetRegister: () => set((state) => ({
+      resetRegister: () => set(() => ({
         register: initialRegisterState
       })),
       
@@ -137,7 +137,7 @@ export const useAuthStore = create<AuthState>()(
       setForgotPasswordEmail: (email) => set((state) => ({
         forgotPassword: { ...state.forgotPassword, email }
       })),
-      resetForgotPassword: () => set((state) => ({
+      resetForgotPassword: () => set(() => ({
         forgotPassword: initialForgotPasswordState
       })),
       
