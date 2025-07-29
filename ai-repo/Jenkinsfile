@@ -117,7 +117,7 @@ pipeline {
                         docker run -d \
                           --name ${inactive_container_name} \
                           -p ${PROD_PORT}:8000 \
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \  # << 녹화 디렉토리 마운트
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
                           --network ${PROD_NETWORK} --network-alias video-analysis \
                           ${IMAGE_TAG}
                     '''
@@ -126,7 +126,6 @@ pipeline {
                     sh '''\
                         for i in {1..10}; do
                             sleep 2
-                            # curl -f 는 HTTP 상태 코드가 200번대가 아니면 실패 처리
                             curl -f http://localhost:${PROD_PORT}/docs && break
                             if [ $i -eq 10 ]; then
                                 echo '❌ Health check failed'; exit 1
