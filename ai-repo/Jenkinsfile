@@ -2,26 +2,19 @@ pipeline {
     agent any
 
     parameters {
-        // Webhook으로부터 refs/heads/<branch> 를 전달받습니다.
         string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch>')
     }
 
     environment {
-        // FastAPI Docker 이미지 이름
         DOCKER_IMAGE_NAME    = "ai-app"
-
-        // 네트워크 분리
         TEST_NETWORK         = "test-net"
         PROD_NETWORK         = "prod-net"
-
-        // 호스트 포트
         TEST_PORT            = "8001"
         PROD_PORT            = "8002"
-
-        // 컨테이너 이름
         TEST_CONTAINER       = "review-AI-test"
         PROD_BLUE_CONTAINER  = "review-AI-prod-blue"
         PROD_GREEN_CONTAINER = "review-AI-prod-green"
+        RECORDINGS_HOST_PATH = "/home/ubuntu/openvidu_recordings"
     }
 
     stages {
@@ -36,7 +29,6 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                // 소스코드와 Dockerfile 체크아웃
                 checkout scm
             }
         }
@@ -47,7 +39,6 @@ pipeline {
                 script {
                     def tag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
                     echo "🐳 Building image ${tag}"
-                    // ai-repo 디렉토리로 이동하여 Dockerfile 적용
                     dir('ai-repo') {
                         sh "docker build -t ${tag} -f Dockerfile ."
                     }
@@ -58,7 +49,6 @@ pipeline {
 
         stage('Prepare Networks') {
             steps {
-                // 네트워크가 없으면 생성
                 sh "docker network create ${TEST_NETWORK} || true"
                 sh "docker network create ${PROD_NETWORK} || true"
             }
@@ -69,14 +59,15 @@ pipeline {
             steps {
                 script {
                     echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
-                    sh '''\
+                    sh """
                         docker rm -f ${TEST_CONTAINER} || true
-                        docker run -d \
-                          --name ${TEST_CONTAINER} \
-                          --network ${TEST_NETWORK} --network-alias video-analysis \
-                          -p ${TEST_PORT}:8000 \
+                        docker run -d \\
+                          --name ${TEST_CONTAINER} \\
+                          -p ${TEST_PORT}:8000 \\
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
+                          --network ${TEST_NETWORK} --network-alias video-analysis \\
                           ${IMAGE_TAG}
-                    '''
+                    """
                 }
             }
         }
@@ -85,21 +76,37 @@ pipeline {
             when { expression { env.ACTUAL_BRANCH == 'main-ai' } }
             steps {
                 script {
-                    def active   = sh(script: "docker ps -q --filter name=${PROD_BLUE_CONTAINER}", returnStdout: true).trim() ? PROD_BLUE_CONTAINER : PROD_GREEN_CONTAINER
-                    def inactive = (active == PROD_BLUE_CONTAINER) ? PROD_GREEN_CONTAINER : PROD_BLUE_CONTAINER
+                    def blue_active = sh(script: "docker ps -q --filter name=${PROD_BLUE_CONTAINER} | wc -l", returnStdout: true).trim()
+                    def green_active = sh(script: "docker ps -q --filter name=${PROD_GREEN_CONTAINER} | wc -l", returnStdout: true).trim()
 
-                    echo "🚀 Deploying PROD container (${inactive}) on port ${PROD_PORT}"
-                    sh '''\
-                        docker rm -f ${inactive} || true
-                        docker run -d \
-                          --name ${inactive} \
+                    def active_container_name
+                    def inactive_container_name
+
+                    if (blue_active == '1') {
+                        active_container_name = PROD_BLUE_CONTAINER
+                        inactive_container_name = PROD_GREEN_CONTAINER
+                    } else if (green_active == '1') {
+                        active_container_name = PROD_GREEN_CONTAINER
+                        inactive_container_name = PROD_BLUE_CONTAINER
+                    } else {
+                        echo "Warning: No active production container found. Deploying ${PROD_BLUE_CONTAINER} as the initial container."
+                        active_container_name = ""
+                        inactive_container_name = PROD_BLUE_CONTAINER
+                    }
+
+                    echo "🚀 Deploying PROD container (${inactive_container_name}) on port ${PROD_PORT}"
+                    sh """
+                        docker rm -f ${inactive_container_name} || true
+                        docker run -d \\
+                          --name ${inactive_container_name} \\
+                          -p ${PROD_PORT}:8000 \\
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
                           --network ${PROD_NETWORK} --network-alias video-analysis \
-                          -p ${PROD_PORT}:8000 \
                           ${IMAGE_TAG}
-                    '''
+                    """
 
                     echo "🔍 Health check on http://localhost:${PROD_PORT}/docs"
-                    sh '''\
+                    sh """
                         for i in {1..10}; do
                             sleep 2
                             curl -f http://localhost:${PROD_PORT}/docs && break
@@ -107,11 +114,12 @@ pipeline {
                                 echo '❌ Health check failed'; exit 1
                             fi
                         done
-                    '''
-
-                    echo "🛑 Stopping old active container: ${active}"
-                    sh "docker stop ${active} || true"
-                    echo "✅ Production switched to ${inactive}"
+                    """
+                    if (active_container_name) {
+                        echo "🛑 Stopping old active container: ${active_container_name}"
+                        sh "docker stop ${active_container_name} || true"
+                    }
+                    echo "✅ Production switched to ${inactive_container_name}"
                 }
             }
         }
