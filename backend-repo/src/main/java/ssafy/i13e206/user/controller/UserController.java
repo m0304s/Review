@@ -15,6 +15,7 @@ import ssafy.i13e206.user.dto.request.*;
 import ssafy.i13e206.user.dto.response.EmailSendResponse;
 import ssafy.i13e206.user.dto.response.EmailVerificationResponse;
 import ssafy.i13e206.user.dto.response.IdDuplicateResponse;
+import ssafy.i13e206.user.dto.response.MyPageResponseDto;
 import ssafy.i13e206.user.service.UserService;
 
 @RestController
@@ -96,6 +97,18 @@ public class UserController {
         return null;
     }
 
+    @GetMapping("/mypage")
+    public ResponseEntity<ApiResponse<?>> getMyPage(@AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            MyPageResponseDto myPageResponseDto = userService.getMyPageData(userDetails.getUsername()
+            );
+            return ResponseEntity.ok(ApiResponse.success("성공적으로 프로필 및 파일 목록을 조회했습니다.", myPageResponseDto));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
+
     @PutMapping("/mypage")
     public ResponseEntity<ApiResponse<?>> updatePassword(@AuthenticationPrincipal UserDetails userDetails, @RequestBody PwdUpdateRequestDto pwdUpdateRequestDto) {
         try {
@@ -103,7 +116,7 @@ public class UserController {
             return ResponseEntity.ok(ApiResponse.success("비밀번호가 성공적으로 수정되었습니다.", null));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST) 
+                    .status(HttpStatus.BAD_REQUEST)
                     .body(ApiResponse.error(400, e.getMessage()));
 
         } catch (Exception e) {
