@@ -5,6 +5,9 @@ import ProfilePage from "./pages/ProfilePage";
 import LoginPage from "@/pages/LoginPage";
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import RegisterPage from "@/pages/RegisterPage"; // 추후 구현
+// 결과 페이지 import
+import ResultsListPage from "@/pages/ResultsListPage";
+import ResultDetailPage from "@/pages/ResultDetailPage";
 
 function App() {
   return (
@@ -13,6 +16,10 @@ function App() {
         {/* 메인 및 프로필 */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+
+        {/* 결과 페이지 */}
+        <Route path="/results" element={<ResultsListPage />} />
+        <Route path="/results/:id" element={<ResultDetailPage />} />
 
         {/* 인증(회원가입/로그인/비번찾기 등) */}
         <Route path="/auth/login" element={<LoginPage />} />
