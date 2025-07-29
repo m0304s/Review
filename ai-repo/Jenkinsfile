@@ -10,6 +10,7 @@ pipeline {
         DOCKER_IMAGE_NAME    = "ai-app"
         TEST_NETWORK         = "test-net"
         PROD_NETWORK         = "prod-net"
+        MONGO_CONTAINER_NAME = "my-mongodb"
         TEST_PORT            = "8001"
         PROD_PORT            = "8002"
         TEST_CONTAINER       = "review-AI-test"
@@ -34,8 +35,8 @@ pipeline {
         }
 
         stage('Inject application.yml') {
-            when { 
-                expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } 
+            when {
+                expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] }
             }
             steps {
                 withCredentials([file(credentialsId: 'MONGO_DB_ENV_FILE', variable: 'ENV_FILE')]) {
@@ -67,6 +68,7 @@ pipeline {
 
         stage('Prepare Networks') {
             steps {
+                // ✅ 배포에 필요한 네트워크가 없으면 생성 (안전장치)
                 sh "docker network create ${TEST_NETWORK} || true"
                 sh "docker network create ${PROD_NETWORK} || true"
             }
@@ -78,16 +80,15 @@ pipeline {
                 script {
                     echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
                     sh "docker rm -f ${TEST_CONTAINER} || true"
-                    sh '''
-                      docker run -d \
-                        --name ${TEST_CONTAINER} \
-                        -p ${TEST_PORT}:8000 \
-                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
-                        --network ${TEST_NETWORK} \
-                        --add-host=host.docker.internal:host-gateway \
-                        -e MONGO_HOST=host.docker.internal \
+                    sh """
+                      docker run -d \\
+                        --name ${TEST_CONTAINER} \\
+                        -p ${TEST_PORT}:8000 \\
+                        --network ${TEST_NETWORK} \\
+                        -e MONGO_HOST=${MONGO_CONTAINER_NAME} \\
+                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
                         ${IMAGE_TAG}
-                    '''
+                    """
                     echo "🔍 Health check on http://localhost:${TEST_PORT}/docs"
                     sh '''
                       for i in {1..10}; do
@@ -109,17 +110,15 @@ pipeline {
                 script {
                     echo "🚀 Deploying PROD container (${PROD_CONTAINER}) on port ${PROD_PORT}"
                     sh "docker rm -f ${PROD_CONTAINER} || true"
-                    sh '''
-                      docker run -d \
-                        --name ${PROD_CONTAINER} \
-                        -p ${PROD_PORT}:8000 \
-                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
-                        --network ${PROD_NETWORK} \
-                        --add-host=host.docker.internal:host-gateway \
-                        -e MONGO_HOST=host.docker.internal \
+                    sh """
+                      docker run -d \\
+                        --name ${PROD_CONTAINER} \\
+                        -p ${PROD_PORT}:8000 \\
+                        --network ${PROD_NETWORK} \\
+                        -e MONGO_HOST=${MONGO_CONTAINER_NAME} \\
+                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
                         ${IMAGE_TAG}
-                    '''
-
+                    """
                     echo "🔍 Health check on http://localhost:${PROD_PORT}/docs"
                     sh '''
                       for i in {1..10}; do
