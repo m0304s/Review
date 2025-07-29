@@ -6,7 +6,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.user.entity.LocalLogin;
+import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.LocalLoginRepository;
+import ssafy.i13e206.user.repository.UserRepository;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +22,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("해당 아이디를 찾을 수 없습니다: " + loginId));
 
         return org.springframework.security.core.userdetails.User.builder()
-                .username(local.getId())
+                .username(local.getUser().getUserUuid())
                 .password(local.getPassword())
                 .build();
     }

@@ -9,7 +9,8 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import ssafy.i13e206.user.constant.loginType;
+import ssafy.i13e206.auth.service.AuthService;
+import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.dto.request.SignupRequest;
 import ssafy.i13e206.user.dto.request.VerifyRequest;
 import ssafy.i13e206.user.dto.response.EmailSendResponse;
@@ -30,14 +31,20 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final LocalLoginRepository localLoginRepository;
-    private final SocialLoginRepository socialLoginRepository;
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
+    private final AuthService authService;
 
     private String code;
 
     @Transactional
     public String signup(SignupRequest signupRequest) {
+
+        if (signupRequest.getLoginType() == LoginType.LOCAL) {
+            if (localLoginRepository.existsById(signupRequest.getId())) {
+                throw new IllegalArgumentException("이미 존재하는 아이디입니다.");
+            }
+        }
 
         User user = User.builder()
                 .username(signupRequest.getUsername())
@@ -46,32 +53,28 @@ public class UserService {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        String userUuid = userRepository.save(user).getUserUuid();
-
-        if (signupRequest.getLoginType() == loginType.LOCAL ) {
-            if (localLoginRepository.existsById((signupRequest.getId()))){
-                throw new IllegalArgumentException("이미 존재하는 아이디입니다.");
-            }
-
+        if (signupRequest.getLoginType() == LoginType.LOCAL) {
             String encodedPassword = passwordEncoder.encode(signupRequest.getPassword());
 
-            LocalLogin local = LocalLogin.builder()
+            LocalLogin localLogin = LocalLogin.builder()
                     .id(signupRequest.getId())
                     .password(encodedPassword)
-                    .user(user)
                     .build();
 
-            localLoginRepository.save(local);
+            user.setLocalLogin(localLogin);
+
         } else {
-            SocialLogin social = SocialLogin.builder()
+            SocialLogin socialLogin = SocialLogin.builder()
                     .provider(signupRequest.getLoginType())
-                    .user(user)
                     .build();
 
-            socialLoginRepository.save(social);
+            user.addSocialLogin(socialLogin);
         }
 
-        return userUuid;
+        // 4. 부모 엔티티인 User만 저장합니다. Cascade 설정에 따라 자식들도 함께 저장됩니다.
+        userRepository.save(user);
+
+        return user.getUserUuid();
     }
 
     public EmailSendResponse sendSimpleMessage(VerifyRequest verifyRequest) throws Exception {
@@ -131,5 +134,15 @@ public class UserService {
     public boolean isIdDuplicate (String id) {
         boolean isDuplicate = localLoginRepository.existsById(id);
         return isDuplicate;
+    }
+
+    @Transactional
+    public void deleteUser(String username, String accessToken) {
+
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        userRepository.delete(user);
+        authService.logout(accessToken);
     }
 }

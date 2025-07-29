@@ -38,7 +38,26 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private LocalLogin localLogin;
+
     @Builder.Default
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SocialLogin> socials = new ArrayList<>();
+
+    /**
+     * LocalLogin과의 연관관계를 설정하는 편의 메서드
+     */
+    public void setLocalLogin(LocalLogin localLogin) {
+        this.localLogin = localLogin;
+        localLogin.setUser(this);
+    }
+
+    /**
+     * SocialLogin과의 연관관계를 설정하는 편의 메서드
+     */
+    public void addSocialLogin(SocialLogin socialLogin) {
+        this.socials.add(socialLogin);
+        socialLogin.setUser(this);
+    }
 }

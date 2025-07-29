@@ -38,17 +38,17 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
         CustomUserDetails oAuth2User = (CustomUserDetails) authentication.getPrincipal();
         JwtToken jwtToken = jwtTokenProvider.generateToken(authentication);
-        log.info("JWT 토큰 생성 완료: {}", oAuth2User.getEmail());
+        log.info("JWT 토큰 생성 완료: {}", oAuth2User.getName());
 
-        RefreshToken refreshToken = new RefreshToken(oAuth2User.getEmail(), jwtToken.getRefreshToken());
+        RefreshToken refreshToken = new RefreshToken(oAuth2User.getName(), jwtToken.getRefreshToken());
         refreshTokenRepository.save(refreshToken);
-        log.info("Refresh Token 저장 완료: {}", oAuth2User.getEmail());
+        log.info("Refresh Token 저장 완료: {}", oAuth2User.getName());
 
         OAuth2AuthenticationToken oauthToken = (OAuth2AuthenticationToken) authentication;
         String provider = oauthToken.getAuthorizedClientRegistrationId();
 
         LoginResponseDto.UserInfo userInfo = LoginResponseDto.UserInfo.builder()
-                .id(oAuth2User.getEmail()) //oauth2에는 아이디를 이메일로 대체
+                .id(oAuth2User.getEmail())
                 .username(oAuth2User.getUser().getUsername())
                 .build();
 
