@@ -24,6 +24,9 @@ pipeline {
         script {
           env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\/heads\//, '')
           echo "▶ Branch = ${env.ACTUAL_BRANCH}"
+
+          // 🔥 추가: Jenkins Global 환경변수 확인
+          echo "▶ API URL from Jenkins Global: ${env.VITE_API_BASE_URL}"
         }
       }
     }
@@ -44,7 +47,14 @@ pipeline {
           script {
             def tag = "${DOCKER_IMAGE_NAME}:test-${BUILD_NUMBER}"
             echo "🐳 Building TEST image ${tag}"
-            sh "docker build --build-arg ENV=test -t ${tag} ."
+
+            // 🔥 수정: Jenkins Global 환경변수를 Docker 빌드에 전달
+            sh """
+              docker build \\
+                --build-arg ENV=test \\
+                --build-arg VITE_API_BASE_URL="${env.VITE_API_BASE_URL}" \\
+                -t ${tag} .
+            """
 
             echo "🚀 Running TEST container ${TEST_CONTAINER}"
             sh """
@@ -70,7 +80,14 @@ pipeline {
           script {
             def tag = "${DOCKER_IMAGE_NAME}:prod-${BUILD_NUMBER}"
             echo "🐳 Building PROD image ${tag}"
-            sh "docker build --build-arg ENV=prod -t ${tag} ."
+
+            // 🔥 수정: Jenkins Global 환경변수를 Docker 빌드에 전달
+            sh """
+              docker build \\
+                --build-arg ENV=prod \\
+                --build-arg VITE_API_BASE_URL="${env.VITE_API_BASE_URL}" \\
+                -t ${tag} .
+            """
 
             echo "🚀 Running PROD container ${PROD_CONTAINER}"
             sh """
