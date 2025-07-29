@@ -145,4 +145,31 @@ public class UserService {
         userRepository.delete(user);
         authService.logout(accessToken);
     }
+
+    public void updatePwd(String username, String currentPassword, String newPassword) {
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        LocalLogin localLogin = user.getLocalLogin();
+        if (localLogin == null) {
+            throw new IllegalStateException("소셜 로그인 사용자는 비밀번호를 변경할 수 없습니다.");
+        }
+
+        // 현재 비밀번호 검증
+        if (!passwordEncoder.matches(currentPassword, localLogin.getPassword())) {
+            throw new IllegalArgumentException("현재 비밀번호가 일치하지 않습니다.");
+        }
+
+        if (newPassword.length() < 8) {
+            throw new IllegalArgumentException("비밀번호는 최소 8자 이상이어야 합니다.");
+        }
+
+        String encodedNewPassword = passwordEncoder.encode(newPassword);
+        localLogin.changePassword(encodedNewPassword);
+
+        user.updateLastModifiedDate();
+
+        localLoginRepository.save(localLogin);
+        userRepository.save(user);
+    }
 }
