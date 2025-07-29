@@ -77,7 +77,7 @@ pipeline {
                         docker run -d \
                           --name ${TEST_CONTAINER} \
                           -p ${TEST_PORT}:8000 \
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \  # << 녹화 디렉토리 마운트
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \ 
                           --network ${TEST_NETWORK} --network-alias video-analysis \
                           ${IMAGE_TAG}
                     '''
