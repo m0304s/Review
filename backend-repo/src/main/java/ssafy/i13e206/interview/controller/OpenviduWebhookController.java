@@ -23,20 +23,27 @@ import java.time.LocalDateTime;
 public class OpenviduWebhookController {
 
     private final VideoAnalysisService videoAnalysisService;
-    private final ObjectMapper objectMapper;
+//    private final ObjectMapper objectMapper;
 
     @Value("${openvidu.recording.base-dir}")
     private String openviduRecordingBaseDir;
 
-    @PostMapping("/openvidu-webhook")
+    @PostMapping
     public ResponseEntity<Void> handleWebhook(@RequestBody JsonNode payload) {
         String event  = payload.path("event").asText();
         String status = payload.path("status").asText();
 
+        log.info("Event : {}, Status : {}",event, status);
+
         if ("recordingStatusChanged".equals(event) && "ready".equals(status)) {
             String sessionId   = payload.path("sessionId").asText();
             String recordingId = payload.path("id").asText();
-            log.info("세션 {} 녹화 완료 ({}). 파일 다운로드 가능 상태입니다.", sessionId, recordingId);
+
+            String recordingFileName = recordingId + ".mp4";
+            String recordingFilePath = Paths.get(openviduRecordingBaseDir, recordingId, recordingFileName).toAbsolutePath().toString();
+            log.info("녹화 완료. 비디오 분석 요청 시작: {}", recordingFilePath);
+
+            videoAnalysisService.requestAnalysis(recordingId, sessionId, recordingFilePath);
         }
         return ResponseEntity.ok().build();
     }
