@@ -34,13 +34,23 @@ pipeline {
             }
         }
 
+        stage('Checkout') {
+            steps {
+                // 소스코드와 Dockerfile 체크아웃
+                checkout scm
+            }
+        }
+
         stage('Build Docker Image') {
             when { expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } }
             steps {
                 script {
                     def tag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
                     echo "🐳 Building image ${tag}"
-                    sh "docker build -t ${tag} ."
+                    // ai-repo 디렉토리로 이동하여 Dockerfile 적용
+                    dir('ai-repo') {
+                        sh "docker build -t ${tag} -f Dockerfile ."
+                    }
                     env.IMAGE_TAG = tag
                 }
             }
@@ -113,4 +123,3 @@ pipeline {
         }
     }
 }
-
