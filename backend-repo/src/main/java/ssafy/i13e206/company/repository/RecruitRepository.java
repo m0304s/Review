@@ -5,6 +5,6 @@ import ssafy.i13e206.company.entity.Recruit;
 
 import java.util.List;
 
-public interface RecruitRepository extends JpaRepository<Recruit, Integer> {
+public interface RecruitRepository extends JpaRepository<Recruit, String> {
     List<Recruit> findByEnterprise_EnterpriseUuid(String enterpriseUuid);
 }
