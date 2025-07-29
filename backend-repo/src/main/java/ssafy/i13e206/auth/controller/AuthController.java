@@ -5,19 +5,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import ssafy.i13e206.auth.dto.LoginRequestDto;
-import ssafy.i13e206.auth.dto.LoginResponseDto;
+import ssafy.i13e206.auth.dto.*;
 import ssafy.i13e206.auth.service.AuthService;
 import ssafy.i13e206.global.dto.ApiResponse;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -74,5 +72,43 @@ public class AuthController {
             return bearerToken.substring(7);
         }
         return null;
+    }
+
+    @PostMapping("/password/verify")
+    public ResponseEntity<ApiResponse<FindPasswordEmailResponseDto>> findPasswordEmail(@RequestBody FindPasswordEmailRequestDto findPasswordRequestDto) {
+        try {
+            FindPasswordEmailResponseDto findPasswordEmailResponseDto = authService.sendFindPasswordEmail(findPasswordRequestDto.getEmail());
+
+            return ResponseEntity.ok(ApiResponse.success("인증 코드가 이메일로 전송되었습니다.", findPasswordEmailResponseDto));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "서버 오류가 발생했습니다."));
+
+        }
+    }
+
+    @PostMapping("/password/code")
+    public ResponseEntity<ApiResponse<PasswordVerifyCodeResponseDto>> verifyPasswordCode(@RequestBody PasswordVerifyCodeRequestDto requestDto) {
+        try {
+            PasswordVerifyCodeResponseDto passwordVerifyCodeResponseDto = authService.verifyPasswordResetCode(requestDto.getEmail(), requestDto.getCode());
+            return ResponseEntity.ok(ApiResponse.success("인증 코드가 확인되었습니다.", passwordVerifyCodeResponseDto));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/password/reset")
+    public ResponseEntity<ApiResponse<?>> verifyPasswordCode(@RequestBody RenewPasswordRequestDto renewPasswordRequestDto) {
+        try {
+            authService.resetPassword(renewPasswordRequestDto.getEmail(), renewPasswordRequestDto.getNewPassword(), renewPasswordRequestDto.getConfirmPassword());
+            return ResponseEntity.ok(ApiResponse.success("비밀번호가 성공적으로 변경되었습니다.", null));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, e.getMessage()));
+        }
     }
 }
