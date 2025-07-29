@@ -61,6 +61,7 @@ public class SecurityConfig {
 
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/auth/password/verify").permitAll()
                         // CORS preflight (OPTIONS)
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         // 회원가입 엔드포인트 허용
@@ -71,7 +72,7 @@ public class SecurityConfig {
                         // Swagger UI, OpenAPI 스펙
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/swagger-ui.html").permitAll()
                         // 인가/토큰, 비밀번호 찾기, OAuth2
-                        .requestMatchers("/api/user/signup/**", "/api/auth/**", "/api/user/password/verify", "/api/user/password/code", "/api/oauth2/**").permitAll()
+                        .requestMatchers("/api/user/signup/**", "/api/auth/**", "/api/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
