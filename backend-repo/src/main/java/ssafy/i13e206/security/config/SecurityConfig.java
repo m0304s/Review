@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/user/**").permitAll()
                         // 녹화 조회 등 API 허용
                         .requestMatchers("/api/recordings/**").permitAll()
+                        .requestMatchers("/openvidu-webhook/**").permitAll()
                         // Swagger UI, OpenAPI 스펙
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/swagger-ui.html").permitAll()
                         // 인가/토큰, 비밀번호 찾기, OAuth2
