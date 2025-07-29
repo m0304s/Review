@@ -30,4 +30,8 @@ public class LocalLogin {
     public void setUser(User user) {
         this.user = user;
     }
+
+    public void changePassword(String newPassword) {
+        this.password = newPassword;
+    }
 }
