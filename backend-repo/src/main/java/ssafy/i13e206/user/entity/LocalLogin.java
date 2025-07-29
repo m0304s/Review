@@ -1,9 +1,8 @@
 package ssafy.i13e206.user.entity;
 
-
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.GenericGenerator;
+// import org.hibernate.annotations.GenericGenerator; // 더 이상 필요 없음
 
 @Entity
 @Table(name = "local")
@@ -12,9 +11,7 @@ import org.hibernate.annotations.GenericGenerator;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class LocalLogin {
 
-    @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @Id // 이 필드가 기본 키인 것은 동일합니다.
     @Column(name = "local_uuid", length = 36)
     private String localUuid;
 
@@ -24,7 +21,13 @@ public class LocalLogin {
     @Column(nullable = false, length = 255)
     private String password;
 
-    @ManyToOne
-    @JoinColumn(name = "user_uuid", referencedColumnName = "user_uuid", nullable = false)
+    @OneToOne
+    // ▼▼▼ @JoinColumn을 @MapsId로 변경합니다. ▼▼▼
+    @MapsId
+    @JoinColumn(name = "local_uuid")
     private User user;
+
+    public void setUser(User user) {
+        this.user = user;
+    }
 }

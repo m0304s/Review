@@ -38,13 +38,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if ("logout".equals(isLoggedOut)) {
                 setErrorResponse(response, HttpStatus.UNAUTHORIZED, "이미 로그아웃된 토큰입니다.");
-                return;
-            }
 
-            Authentication authentication = jwtTokenProvider.getAuthentication(token);
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+                return;
+            } else {
+                Authentication authentication = jwtTokenProvider.getAuthentication(token);
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            }
         }
         filterChain.doFilter(request, response);
+    }
+
+    // ▼▼▼ 이 메서드를 확인하고 아래와 같이 수정해주세요. ▼▼▼
+    private String resolveToken(HttpServletRequest request) {
+        String bearerToken = request.getHeader("Authorization");
+        // 헤더가 존재하고 "Bearer "로 시작하는지 확인 후, 순수 토큰 반환
+        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
+            return bearerToken.substring(7);
+        }
+        return null;
     }
 
     private void setErrorResponse(HttpServletResponse response, HttpStatus status, String message) throws IOException {
@@ -57,12 +68,4 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         response.getWriter().write(jsonResponse);
     }
 
-    // 요청 헤더에서 토큰 정보 추출
-    private String resolveToken(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
-        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
-        }
-        return null;
-    }
 }

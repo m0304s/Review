@@ -2,7 +2,7 @@ package ssafy.i13e206.user.dto.request;
 
 
 import lombok.Data;
-import ssafy.i13e206.user.constant.loginType;
+import ssafy.i13e206.user.constant.LoginType;
 
 @Data
 public class SignupRequest {
@@ -10,5 +10,5 @@ public class SignupRequest {
     private String password;
     private String email;
     private String username;
-    private loginType loginType;
+    private LoginType loginType;
 }

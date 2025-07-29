@@ -71,5 +71,16 @@ public class UserController {
                     .body(ApiResponse.error(500, "server error!"));
         }
     }
+
+    @DeleteMapping("/mypage")
+    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            userService.deleteUser(userDetails.getUsername());
+            return ResponseEntity.ok(ApiResponse.success("회원 탈퇴가 정상적으로 처리되었습니다.", null));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
 }
 

@@ -9,13 +9,12 @@ import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.oauth2.CustomUserDetails;
 import ssafy.i13e206.auth.oauth2.info.GoogleUserInfo;
 import ssafy.i13e206.auth.oauth2.info.OAuth2UserInfo;
-import ssafy.i13e206.user.constant.loginType;
+import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.entity.SocialLogin;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
 import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -43,7 +42,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                     .build();
 
             SocialLogin social = SocialLogin.builder()
-                    .provider(loginType.GOOGLE)
+                    .provider(LoginType.GOOGLE)
                     .user(user)
                     .build();
 
