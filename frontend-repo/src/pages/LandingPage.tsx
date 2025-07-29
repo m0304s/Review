@@ -1,13 +1,13 @@
 import Header from '@/layout/Header';
 import Footer from '@/layout/Footer';
-// import LandingPageContent from '@/components/landing/LandingPageContent';
+import LandingPageContent from '@/components/landing/LandingPageContent';
 
 const LandingPage = () => {
   return (
     <div className="bg-white">
       <Header />
       <main>
-        {/* <LandingPageContent /> */}
+        <LandingPageContent />
         <div>
           test 중
         </div>
