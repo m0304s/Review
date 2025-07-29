@@ -13,6 +13,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.dto.FindPasswordEmailResponseDto;
 import ssafy.i13e206.auth.dto.LoginRequestDto;
@@ -24,12 +25,14 @@ import ssafy.i13e206.security.jwt.RefreshToken;
 import ssafy.i13e206.security.jwt.RefreshTokenRepository;
 import ssafy.i13e206.user.dto.response.EmailSendResponse;
 import ssafy.i13e206.user.entity.LocalLogin;
+import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
 
 import java.io.UnsupportedEncodingException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -47,6 +50,8 @@ public class AuthService {
     private final RedisTemplate<String, String> redisTemplate;
     private final JavaMailSender mailSender;
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
 
     private static final long CODE_EXPIRATION_SECONDS = 600;
 
@@ -201,5 +206,30 @@ public class AuthService {
         // 검증 성공 시, 재사용을 막기 위해 Redis에서 코드 삭제
         redisTemplate.delete(redisKey);
         return passwordVerifyCodeResponseDto;
+    }
+
+    @Transactional
+    public void resetPassword(String email, String newPassword, String confirmPassword) {
+        if (!newPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("새 비밀번호와 확인용 비밀번호가 일치하지 않습니다.");
+        }
+
+        User user = userRepository.findByEmail(email);
+
+        if (user == null) {
+            throw new IllegalArgumentException("가입되지 않은 이메일입니다.");
+        }
+
+        // 3. 로컬 로그인 사용자인지 확인
+        LocalLogin localLogin = user.getLocalLogin();
+        if (localLogin == null) {
+            throw new IllegalStateException("소셜 로그인 사용자는 비밀번호를 재설정할 수 없습니다.");
+        }
+
+        String encodedNewPassword = passwordEncoder.encode(newPassword);
+
+        localLogin.changePassword(encodedNewPassword);
+
+        user.updateLastModifiedDate();
     }
 }

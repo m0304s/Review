@@ -100,4 +100,15 @@ public class AuthController {
                     .body(ApiResponse.error(400, e.getMessage()));
         }
     }
+
+    @PostMapping("/password/reset")
+    public ResponseEntity<ApiResponse<?>> verifyPasswordCode(@RequestBody RenewPasswordRequestDto renewPasswordRequestDto) {
+        try {
+            authService.resetPassword(renewPasswordRequestDto.getEmail(), renewPasswordRequestDto.getNewPassword(), renewPasswordRequestDto.getConfirmPassword());
+            return ResponseEntity.ok(ApiResponse.success("비밀번호가 성공적으로 변경되었습니다.", null));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, e.getMessage()));
+        }
+    }
 }
