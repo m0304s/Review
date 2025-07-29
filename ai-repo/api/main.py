@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
+
 import os
 import asyncio
+
 from .expression_model import expression_analyzer
 from .video_processor import extract_frames_per_second
 
@@ -13,30 +15,30 @@ app = FastAPI(
 )
 
 class VideoAnalysisRequest(BaseModel):
+    recording_id: str
     video_path: str
 
 class FrameExpression(BaseModel):
     second: int
     expression: str
     score: float
-    message: Optional[str] = None
 
 class VideoAnalysisResponse(BaseModel):
+    recording_id: str
     video_filename: str
     total_frames_analyzed: int
     analysis_results: List[FrameExpression]
     error_message: Optional[str] = None
 
-# API 엔드포인트 경로 변경
-@app.post("/api/analyze/video_expressions_by_path", response_model=VideoAnalysisResponse)
+@app.post("/api/analyze/video", response_model=VideoAnalysisResponse)
 async def analyze_video_expressions_by_path(
     request: VideoAnalysisRequest
 ):
+    recording_id = request.recording_id # 요청에서 녹화 ID 추출
     video_path = request.video_path
     output_filename = os.path.basename(video_path)
 
-    print(video_path)
-    return
+    print(f"녹화 ID: {recording_id}, 비디오 경로: {video_path}") # 디버깅을 위한 로그 추가
 
     if not os.path.exists(video_path):
         raise HTTPException(status_code=404, detail=f"지정된 비디오 파일 '{video_path}'을(를) 찾을 수 없습니다. 파일 경로 또는 접근 권한을 확인해주세요.")
@@ -54,7 +56,7 @@ async def analyze_video_expressions_by_path(
         
         try:
             frames_bytes = await extract_frames_per_second(video_path)
-            print(f"총 {len(frames_bytes)}개의 프레임이 비디오 '{output_filename}'에서 추출되었습니다.")
+            print(f"총 {len(frames_bytes)}개의 프레임이 비디오 '{output_filename}'에서 추출되었습니다. (녹화 ID: {recording_id})")
             
             for i, frame_bytes in enumerate(frames_bytes):
                 result = expression_analyzer.analyze_expression(frame_bytes)
@@ -76,12 +78,13 @@ async def analyze_video_expressions_by_path(
     except Exception as e:
         overall_error_message = (overall_error_message or "") + f"미디어 처리 중 예기치 않은 오류: {e}. "
         print(f"미디어 처리 중 예기치 않은 오류: {e}")
-
+    
     return VideoAnalysisResponse(
-        video_filename=output_filename,
-        total_frames_analyzed=total_frames_analyzed,
+        recording_id=recording_id,
+        video_filename=video_path,
+        total_frames_analyzed=total_frames_analyzed if total_frames_analyzed is not None else 0,
         analysis_results=analysis_results,
-        error_message=overall_error_message if overall_error_message else None
+        error_message=overall_error_message
     )
 
 @app.get("/")
