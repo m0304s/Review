@@ -117,7 +117,7 @@ pipeline {
                         docker run -d \
                           --name ${inactive_container_name} \
                           -p ${PROD_PORT}:8000 \
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \  # << 녹화 디렉토리 마운트
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
                           --network ${PROD_NETWORK} --network-alias video-analysis \
                           ${IMAGE_TAG}
                     '''
