@@ -6,23 +6,14 @@ pipeline {
     }
 
     environment {
-        // FastAPI Docker 이미지 이름
         DOCKER_IMAGE_NAME    = "ai-app"
-
-        // 네트워크 분리
         TEST_NETWORK         = "test-net"
         PROD_NETWORK         = "prod-net"
-
-        // 호스트 포트
         TEST_PORT            = "8001"
         PROD_PORT            = "8002"
-
-        // 컨테이너 이름
         TEST_CONTAINER       = "review-AI-test"
         PROD_BLUE_CONTAINER  = "review-AI-prod-blue"
         PROD_GREEN_CONTAINER = "review-AI-prod-green"
-
-        // OpenVidu 녹화 파일 공유를 위한 호스트 경로 (FastAPI 컨테이너에 마운트될 경로)
         RECORDINGS_HOST_PATH = "/home/ubuntu/openvidu_recordings"
     }
 
@@ -38,7 +29,6 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                // 소스코드와 Dockerfile 체크아웃
                 checkout scm
             }
         }
@@ -49,7 +39,6 @@ pipeline {
                 script {
                     def tag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
                     echo "🐳 Building image ${tag}"
-                    // ai-repo 디렉토리로 이동하여 Dockerfile 적용
                     dir('ai-repo') {
                         sh "docker build -t ${tag} -f Dockerfile ."
                     }
@@ -60,7 +49,6 @@ pipeline {
 
         stage('Prepare Networks') {
             steps {
-                // 네트워크가 없으면 생성
                 sh "docker network create ${TEST_NETWORK} || true"
                 sh "docker network create ${PROD_NETWORK} || true"
             }
@@ -71,16 +59,15 @@ pipeline {
             steps {
                 script {
                     echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
-                    sh '''\
-                        # 기존 컨테이너가 없으면 docker rm이 실패하므로 || true를 붙여 오류 무시
+                    sh """
                         docker rm -f ${TEST_CONTAINER} || true
-                        docker run -d \
-                          --name ${TEST_CONTAINER} \
-                          -p ${TEST_PORT}:8000 \
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \ 
-                          --network ${TEST_NETWORK} --network-alias video-analysis \
+                        docker run -d \\
+                          --name ${TEST_CONTAINER} \\
+                          -p ${TEST_PORT}:8000 \\
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
+                          --network ${TEST_NETWORK} --network-alias video-analysis \\
                           ${IMAGE_TAG}
-                    '''
+                    """
                 }
             }
         }
@@ -89,7 +76,6 @@ pipeline {
             when { expression { env.ACTUAL_BRANCH == 'main-ai' } }
             steps {
                 script {
-                    // 현재 활성화된 컨테이너 파악 (없으면 빈 문자열)
                     def blue_active = sh(script: "docker ps -q --filter name=${PROD_BLUE_CONTAINER} | wc -l", returnStdout: true).trim()
                     def green_active = sh(script: "docker ps -q --filter name=${PROD_GREEN_CONTAINER} | wc -l", returnStdout: true).trim()
 
@@ -103,27 +89,24 @@ pipeline {
                         active_container_name = PROD_GREEN_CONTAINER
                         inactive_container_name = PROD_BLUE_CONTAINER
                     } else {
-                        // 둘 다 없거나 둘 다 있는 비정상 상황.
-                        // 처음 배포 시 또는 이전 배포가 실패한 경우를 대비하여 inactive를 PROD_BLUE로 설정
-                        // 또는 더 견고한 로직 필요 (예: 어떤 컨테이너도 없으면 새로 시작)
                         echo "Warning: No active production container found. Deploying ${PROD_BLUE_CONTAINER} as the initial container."
-                        active_container_name = "" // 활성화된 컨테이너가 없음을 명시
+                        active_container_name = ""
                         inactive_container_name = PROD_BLUE_CONTAINER
                     }
 
                     echo "🚀 Deploying PROD container (${inactive_container_name}) on port ${PROD_PORT}"
-                    sh '''\
+                    sh """
                         docker rm -f ${inactive_container_name} || true
-                        docker run -d \
-                          --name ${inactive_container_name} \
-                          -p ${PROD_PORT}:8000 \
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
+                        docker run -d \\
+                          --name ${inactive_container_name} \\
+                          -p ${PROD_PORT}:8000 \\
+                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
                           --network ${PROD_NETWORK} --network-alias video-analysis \
                           ${IMAGE_TAG}
-                    '''
+                    """
 
                     echo "🔍 Health check on http://localhost:${PROD_PORT}/docs"
-                    sh '''\
+                    sh """
                         for i in {1..10}; do
                             sleep 2
                             curl -f http://localhost:${PROD_PORT}/docs && break
@@ -131,8 +114,7 @@ pipeline {
                                 echo '❌ Health check failed'; exit 1
                             fi
                         done
-                    '''
-                    // 이전 active_container_name이 존재할 경우에만 중지
+                    """
                     if (active_container_name) {
                         echo "🛑 Stopping old active container: ${active_container_name}"
                         sh "docker stop ${active_container_name} || true"
