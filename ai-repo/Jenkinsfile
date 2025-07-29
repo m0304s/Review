@@ -3,6 +3,7 @@ pipeline {
 
     parameters {
         string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch>')
+        string(name: 'MONGO_ENV_FILE', defaultValue: 'mongo.env', description: '.env 파일명 또는 경로')
     }
 
     environment {
@@ -31,20 +32,15 @@ pipeline {
                 checkout scm
             }
         }
-        
-        stage('Inject application.yml') {
-            when { 
-                expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } 
-            }
-            steps {
-                withCredentials([file(credentialsId: 'MONGO_DB_ENV_FILE', variable: 'ENV_FILE')]) {
-                    echo "📄 Copying secret .env into ai-repo"
-                    sh '''
-                    # 쓰기 권한 보장
-                    chmod -R u+w ai-repo
 
-                    # 실제 복사
-                    cp "$ENV_FILE" ai-repo/.env
+        stage('Inject .env') {
+            when { expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } }
+            steps {
+                script {
+                    echo "📄 Copying ${params.MONGO_ENV_FILE} into ai-repo"
+                    sh '''
+                      chmod -R u+w ai-repo
+                      cp "${WORKSPACE}/${params.MONGO_ENV_FILE}" "${WORKSPACE}/ai-repo/.env"
                     '''
                 }
             }
@@ -78,24 +74,26 @@ pipeline {
                 script {
                     echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
                     sh "docker rm -f ${TEST_CONTAINER} || true"
-                    sh """
-                        docker run -d \\
-                          --name ${TEST_CONTAINER} \\
-                          -p ${TEST_PORT}:8000 \\
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
-                          --network ${TEST_NETWORK} --network-alias video-analysis \\
-                          ${IMAGE_TAG}
-                    """
+                    sh '''
+                      docker run -d \
+                        --name ${TEST_CONTAINER} \
+                        -p ${TEST_PORT}:8000 \
+                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
+                        --network ${TEST_NETWORK} \
+                        --add-host=host.docker.internal:host-gateway \
+                        -e MONGO_HOST=host.docker.internal \
+                        ${IMAGE_TAG}
+                    '''
                     echo "🔍 Health check on http://localhost:${TEST_PORT}/docs"
-                    sh """
-                        for i in {1..10}; do
-                            sleep 2
-                            curl -f http://localhost:${TEST_PORT}/docs && break
-                            if [ \$i -eq 10 ]; then
-                                echo '❌ Health check failed'; exit 1
-                            fi
-                        done
-                    """
+                    sh '''
+                      for i in {1..10}; do
+                        sleep 2
+                        curl -f http://localhost:${TEST_PORT}/docs && break
+                        if [ $i -eq 10 ]; then
+                          echo "❌ Health check failed"; exit 1
+                        fi
+                      done
+                    '''
                     echo "✅ Test environment updated."
                 }
             }
@@ -107,25 +105,27 @@ pipeline {
                 script {
                     echo "🚀 Deploying PROD container (${PROD_CONTAINER}) on port ${PROD_PORT}"
                     sh "docker rm -f ${PROD_CONTAINER} || true"
-                    sh """
-                        docker run -d \\
-                          --name ${PROD_CONTAINER} \\
-                          -p ${PROD_PORT}:8000 \\
-                          -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
-                          --network ${PROD_NETWORK} --network-alias video-analysis \\
-                          ${IMAGE_TAG}
-                    """
+                    sh '''
+                      docker run -d \
+                        --name ${PROD_CONTAINER} \
+                        -p ${PROD_PORT}:8000 \
+                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \
+                        --network ${PROD_NETWORK} \
+                        --add-host=host.docker.internal:host-gateway \
+                        -e MONGO_HOST=host.docker.internal \
+                        ${IMAGE_TAG}
+                    '''
 
                     echo "🔍 Health check on http://localhost:${PROD_PORT}/docs"
-                    sh """
-                        for i in {1..10}; do
-                            sleep 2
-                            curl -f http://localhost:${PROD_PORT}/docs && break
-                            if [ \$i -eq 10 ]; then
-                                echo '❌ Health check failed'; exit 1
-                            fi
-                        done
-                    """
+                    sh '''
+                      for i in {1..10}; do
+                        sleep 2
+                        curl -f http://localhost:${PROD_PORT}/docs && break
+                        if [ $i -eq 10 ]; then
+                          echo "❌ Health check failed"; exit 1
+                        fi
+                      done
+                    '''
                     echo "✅ Production environment updated."
                 }
             }
