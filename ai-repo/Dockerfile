@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 앱 소스 복사
 COPY api    ./api
 COPY models ./models
-# COPY .env   ./
+COPY .env   .env
 
 EXPOSE 8000
 
