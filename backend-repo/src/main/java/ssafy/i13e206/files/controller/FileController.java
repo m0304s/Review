@@ -14,6 +14,7 @@ import ssafy.i13e206.files.service.FileService;
 import ssafy.i13e206.global.dto.ApiResponse;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -23,65 +24,48 @@ public class FileController {
 
     private final FileService fileService;
 
-    @PostMapping("/script")
-    public ResponseEntity<ApiResponse<FileResponseDto>> uploadScriptFile(
+    @PostMapping("")
+    public ResponseEntity<ApiResponse<List<FileResponseDto>>> uploadFiles(
             @AuthenticationPrincipal UserDetails userDetails,
             @ModelAttribute FileRequestDto req
     ) throws IOException {
-        MultipartFile file = req.getFile();
+        List<MultipartFile> files = req.getFile();
+        List<String> fileTypes = req.getFileType();
 
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.equals("application/pdf")) {
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error(400, "지원하지 않는 파일 형식입니다. PDF 파일만 업로드 가능합니다."));
+        boolean hasResume = false;
+        List<FileResponseDto> uploadedFiles = new ArrayList<>();
+
+        for (int i = 0; i < files.size(); i++) {
+            MultipartFile file = files.get(i);
+            String typeStr = fileTypes.get(i);
+
+            if (file == null || file.isEmpty()) continue;
+
+            if (file.getContentType() == null || !file.getContentType().equals("application/pdf")) {
+                return ResponseEntity
+                        .status(HttpStatus.BAD_REQUEST)
+                        .body(ApiResponse.error(400, "지원하지 않는 파일 형식입니다. PDF 파일만 업로드 가능합니다."));
+            }
+
+            FileType fileType = FileType.valueOf(typeStr.toUpperCase());
+
+            if (fileType == FileType.RESUME) {
+                hasResume = true;
+            }
+
+            FileResponseDto uploaded = fileService.uploadAndSaveFile(file, req, fileType, userDetails);
+            uploadedFiles.add(uploaded);
         }
 
-        FileResponseDto responseDto = fileService.uploadAndSaveFile(file, req, FileType.SCRIPT, userDetails);
-
-        return ResponseEntity
-                .ok(ApiResponse.success("스크립트 파일이 성공적으로 업로드되었습니다.", responseDto));
-    }
-
-    @PostMapping("/resume")
-    public ResponseEntity<ApiResponse<FileResponseDto>> uploadResumeFile(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @ModelAttribute FileRequestDto req
-    ) throws IOException {
-        MultipartFile file = req.getFile();
-
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.equals("application/pdf")) {
+        if (!hasResume) {
             return ResponseEntity
                     .status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error(400, "지원하지 않는 파일 형식입니다. PDF 파일만 업로드 가능합니다."));
+                    .body(ApiResponse.error(400, "이력서 파일은 필수입니다."));
         }
 
-        FileResponseDto responseDto = fileService.uploadAndSaveFile(file, req, FileType.RESUME, userDetails);
-
-        return ResponseEntity
-                .ok(ApiResponse.success("이력서 파일이 성공적으로 업로드되었습니다.", responseDto));
+        return ResponseEntity.ok(ApiResponse.success("파일이 성공적으로 업로드되었습니다.", uploadedFiles));
     }
 
-    @PostMapping("/portfolio")
-    public ResponseEntity<ApiResponse<FileResponseDto>> uploadPortfolioFile(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @ModelAttribute FileRequestDto req
-    ) throws IOException {
-        MultipartFile file = req.getFile();
-
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.equals("application/pdf")) {
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error(400, "지원하지 않는 파일 형식입니다. PDF 파일만 업로드 가능합니다."));
-        }
-
-        FileResponseDto responseDto = fileService.uploadAndSaveFile(file, req, FileType.PORTFOLIO, userDetails);
-
-        return ResponseEntity
-                .ok(ApiResponse.success("포트폴리오 파일이 성공적으로 업로드되었습니다.", responseDto));
-    }
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<FileListResponseDto>>> getFiles(
