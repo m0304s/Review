@@ -12,8 +12,7 @@ pipeline {
         TEST_PORT            = "8001"
         PROD_PORT            = "8002"
         TEST_CONTAINER       = "review-AI-test"
-        PROD_BLUE_CONTAINER  = "review-AI-prod-blue"
-        PROD_GREEN_CONTAINER = "review-AI-prod-green"
+        PROD_CONTAINER       = "review-AI-prod"
         RECORDINGS_HOST_PATH = "/home/ubuntu/openvidu_recordings"
     }
 
@@ -59,8 +58,8 @@ pipeline {
             steps {
                 script {
                     echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
+                    sh "docker rm -f ${TEST_CONTAINER} || true"
                     sh """
-                        docker rm -f ${TEST_CONTAINER} || true
                         docker run -d \\
                           --name ${TEST_CONTAINER} \\
                           -p ${TEST_PORT}:8000 \\
@@ -68,37 +67,30 @@ pipeline {
                           --network ${TEST_NETWORK} --network-alias video-analysis \\
                           ${IMAGE_TAG}
                     """
+                    echo "🔍 Health check on http://localhost:${TEST_PORT}/docs"
+                    sh """
+                        for i in {1..10}; do
+                            sleep 2
+                            curl -f http://localhost:${TEST_PORT}/docs && break
+                            if [ \$i -eq 10 ]; then
+                                echo '❌ Health check failed'; exit 1
+                            fi
+                        done
+                    """
+                    echo "✅ Test environment updated."
                 }
             }
         }
 
-        stage('Blue/Green Deploy to Prod') {
+        stage('Deploy to Prod Env') {
             when { expression { env.ACTUAL_BRANCH == 'main-ai' } }
             steps {
                 script {
-                    def blue_active = sh(script: "docker ps -q --filter name=${PROD_BLUE_CONTAINER} | wc -l", returnStdout: true).trim()
-                    def green_active = sh(script: "docker ps -q --filter name=${PROD_GREEN_CONTAINER} | wc -l", returnStdout: true).trim()
-
-                    def active_container_name
-                    def inactive_container_name
-
-                    if (blue_active == '1') {
-                        active_container_name = PROD_BLUE_CONTAINER
-                        inactive_container_name = PROD_GREEN_CONTAINER
-                    } else if (green_active == '1') {
-                        active_container_name = PROD_GREEN_CONTAINER
-                        inactive_container_name = PROD_BLUE_CONTAINER
-                    } else {
-                        echo "Warning: No active production container found. Deploying ${PROD_BLUE_CONTAINER} as the initial container."
-                        active_container_name = ""
-                        inactive_container_name = PROD_BLUE_CONTAINER
-                    }
-
-                    echo "🚀 Deploying PROD container (${inactive_container_name}) on port ${PROD_PORT}"
+                    echo "🚀 Deploying PROD container (${PROD_CONTAINER}) on port ${PROD_PORT}"
+                    sh "docker rm -f ${PROD_CONTAINER} || true"
                     sh """
-                        docker rm -f ${inactive_container_name} || true
                         docker run -d \\
-                          --name ${inactive_container_name} \\
+                          --name ${PROD_CONTAINER} \\
                           -p ${PROD_PORT}:8000 \\
                           -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
                           --network ${PROD_NETWORK} --network-alias video-analysis \\
@@ -115,11 +107,7 @@ pipeline {
                             fi
                         done
                     """
-                    if (active_container_name) {
-                        echo "🛑 Stopping old active container: ${active_container_name}"
-                        sh "docker stop ${active_container_name} || true"
-                    }
-                    echo "✅ Production switched to ${inactive_container_name}"
+                    echo "✅ Production environment updated."
                 }
             }
         }
