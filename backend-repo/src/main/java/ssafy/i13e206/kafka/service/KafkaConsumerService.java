@@ -7,6 +7,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.interview.service.InterviewContinuationService;
 import ssafy.i13e206.kafka.dto.AnalysisResult;
+import ssafy.i13e206.kafka.dto.TranscriptMessage;
 
 @Service
 @RequiredArgsConstructor
@@ -21,12 +22,24 @@ public class KafkaConsumerService {
         try {
             log.info("KAFKA >> 분석 결과 수신: {}", message);
             AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
-
-            // 결과 처리 및 다음 단계 진행 로직을 별도 서비스로 분리하여 호출
             interviewContinuationService.processAnalysisAndContinue(result);
-
         } catch (Exception e) {
             log.error("Failed to process message from Kafka", e);
+        }
+    }
+
+    @KafkaListener(topics = "transcript-topic", groupId = "interview-group")
+    public void consumeTranscript(String message) {
+        try {
+            log.info("KAFKA >> 전사 결과 수신: {}", message);
+            TranscriptMessage transcriptMsg = objectMapper.readValue(message, TranscriptMessage.class);
+            log.info("전사 결과 : {}", transcriptMsg);
+//            interviewContinuationService.pushTranscriptToUser(
+//                    transcriptMsg.recordingId(),
+//                    transcriptMsg.transcript()
+//            );
+        } catch (Exception e) {
+            log.error("Failed to process transcript message from Kafka", e);
         }
     }
 }
