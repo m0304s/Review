@@ -8,6 +8,13 @@ const apiClient = axios.create({
   timeout: 10000,
 });
 
+// 토큰 갱신 중복 요청 방지
+let isRefreshing = false;
+let failedQueue: Array<{
+  resolve: (value: any) => void;
+  reject: (error: any) => void;
+}> = [];
+
 // 요청 인터셉터: 모든 요청이 보내지기 전에 실행
 apiClient.interceptors.request.use(
   (config) => {
@@ -25,19 +32,96 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// 응답 인터셉터 (옵션)
+// 대기 중인 요청들을 처리하는 함수
+const processQueue = (error: any, token: string | null = null) => {
+  failedQueue.forEach(({ resolve, reject }) => {
+    if (error) {
+      reject(error);
+    } else {
+      resolve(token);
+    }
+  });
+  
+  failedQueue = [];
+};
+
+// 응답 인터셉터 - 토큰 갱신 로직 포함
 apiClient.interceptors.response.use(
   (response) => {
     // 성공적인 응답 데이터만 반환
     return response.data;
   },
-  (error) => {
-    // 401 Unauthorized 에러 발생 시 자동 로그아웃 처리
-    if (error.response && error.response.status === 401) {
-      useAuthStore.getState().logout();
-      // 로그인 페이지로 리디렉션
-      window.location.href = '/auth/login';
+  async (error) => {
+    const originalRequest = error.config;
+
+    // 401 에러이고 토큰 갱신을 시도하지 않은 요청인 경우
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      const { refreshToken } = useAuthStore.getState();
+      
+      // refreshToken이 없으면 로그아웃
+      if (!refreshToken) {
+        useAuthStore.getState().logout();
+        window.location.href = '/auth/login';
+        return Promise.reject(error);
+      }
+
+      // 이미 토큰 갱신 중이면 대기열에 추가
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        }).then((token) => {
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          return apiClient(originalRequest);
+        }).catch((err) => {
+          return Promise.reject(err);
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        // 토큰 갱신 요청 (refreshTokenAPI를 직접 import하면 순환 참조 발생)
+        const response = await axios.post(
+          `${apiClient.defaults.baseURL}/api/auth/refresh`,
+          { refreshToken }
+        );
+
+        const { result } = response.data;
+        const newAccessToken = result.accessToken;
+
+        // AccessToken만 업데이트 (간소화된 처리)
+        const authStore = useAuthStore.getState();
+        authStore.refreshAccessToken(newAccessToken);
+
+        // 대기 중인 요청들 처리
+        processQueue(null, newAccessToken);
+
+        // 원래 요청 재시도
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        return apiClient(originalRequest);
+
+      } catch (refreshError) {
+        // 토큰 갱신 실패 시 세부적인 에러 처리
+        const errorMessage = refreshError.response?.data?.message;
+        
+        console.error('토큰 갱신 실패:', errorMessage || refreshError.message);
+        
+        // 로그아웃된 사용자이거나 유효하지 않은 refreshToken인 경우
+        if (errorMessage === '로그아웃된 사용자입니다.' || 
+            errorMessage === '유효하지 않은 refreshToken 토큰입니다.') {
+          console.log('RefreshToken 무효화 - 로그아웃 처리');
+        }
+        
+        processQueue(refreshError, null);
+        useAuthStore.getState().logout();
+        window.location.href = '/auth/login';
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
     }
+
     return Promise.reject(error);
   },
 );
