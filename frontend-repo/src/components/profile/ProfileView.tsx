@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore';
 // import type { Document } from '@/types/document';
 // import { getMyDocumentsAPI } from '@/api/profile';
 
-import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiEdit, FiFileText } from 'react-icons/fi';
+import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiFileText } from 'react-icons/fi';
 
 import DocumentsList from '@/components/profile/DocumentsList';
 import WithdrawalModal from './modal/WithdrawalModal';
@@ -60,7 +60,6 @@ const ProfileHeaderContent = () => {
 const ProfileInfoContent = () => {
   const { user } = useAuthStore();
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   return (
@@ -71,13 +70,6 @@ const ProfileInfoContent = () => {
             <h2 className="text-2xl font-bold text-gray-900">회원 정보</h2>
             <p className="text-gray-600 mt-1">면접에 필요한 기본 정보를 관리하세요</p>
           </div>
-          <button 
-            onClick={() => setIsEditModalOpen(true)}
-            className="bg-white text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 border flex items-center"
-          >
-            <FiEdit className="w-4 h-4 mr-2" />
-            정보 수정
-          </button>
         </div>
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
