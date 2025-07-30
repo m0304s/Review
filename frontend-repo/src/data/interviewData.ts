@@ -1,6 +1,7 @@
 // src/data/interviewData.ts
 import type { InterviewData } from '@/types/interview';
 
+// 공통 질문 (원한다면 계속 확장 가능)
 const commonQuestions = {
   tech: [
     {
@@ -33,13 +34,31 @@ const commonQuestions = {
       modelAnswer: 'jQuery 코드 이커머스 플랫폼을 React로...',
       followUpQuestions: [],
     },
+    // ... 추가 질문
+  ],
+  pt: [
+    {
+      id: 5,
+      question: '주제 발표 PT를 준비할 때 가장 중요한 점은 무엇이라고 생각하나요?',
+      userAnswer: '청중의 눈높이에 맞추어 자료를 준비하는 것이 중요하다고 생각합니다.',
+      feedback: '청중 분석 관점이 명확함.',
+      improvements: [
+        '실제 경험을 들어 구체적으로 설명',
+        'PT의 흐름 관리에 대한 본인만의 방법 언급'
+      ],
+      intent: 'PT 발표 준비와 전달력 평가',
+      modelAnswer: '청중 분석, 핵심 메시지 선정, 효과적인 시각 자료 활용...',
+      followUpQuestions: [],
+    },
+    // ... 추가 PT 면접 질문
   ]
 };
 
+// [각 면접 타입별 목업 데이터 생성]
 export const mockTechInterview: InterviewData = {
   company: 'TechCorp',
   position: '프론트엔드 개발자',
-  type: '기술 면접',
+  type: '직무 면접',
   date: '2024-07-26',
   time: '14:00',
   duration: '30분',
@@ -56,8 +75,19 @@ export const mockBehavioralInterview: InterviewData = {
   questions: commonQuestions.behavioral,
 };
 
+export const mockPtInterview: InterviewData = {
+  company: 'PT Masters',
+  position: '프레젠터',
+  type: 'PT 면접',
+  date: '2024-07-24',
+  time: '16:00',
+  duration: '15분',
+  questions: commonQuestions.pt,
+};
+
+// 인터뷰 타입별 데이터 맵 (타입 안전 보장)
 export const interviewDataMap = {
-  tech: mockTechInterview,
-  behavioral: mockBehavioralInterview,
-  general: mockTechInterview,
+  job: mockTechInterview,
+  personality: mockBehavioralInterview,
+  pt: mockPtInterview,
 };
