@@ -1,5 +1,5 @@
 // src/components/profile/ChangePasswordModal.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { changePasswordAPI } from '@/api/auth';
 import Modal from '@/ui/Modal';
@@ -16,6 +16,14 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const handleClose = useCallback(() => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError(null);
+    onClose();
+  }, [onClose]);
+
   const { mutate, isPending } = useMutation({
     mutationFn: changePasswordAPI,
     onSuccess: () => {
@@ -23,23 +31,21 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
       handleClose();
     },
     onError: (err) => {
-      setError(err.message);
+      // API 에러 타입이 지정되어 있다면 더 구체적으로 타입을 지정할 수 있습니다.
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('알 수 없는 오류가 발생했습니다.');
+      }
     }
   });
 
-  const handleClose = () => {
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setError(null);
-    onClose();
-  };
-
   useEffect(() => {
     if (!isOpen) {
+      // 모달이 닫힐 때 상태를 초기화합니다.
       handleClose();
     }
-  }, [isOpen]);
+  }, [isOpen, handleClose]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,23 +65,27 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="비밀번호 변경">
-      <form onSubmit={handleSubmit}>
-        {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {error && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-md">
+            <p className="text-sm text-red-700">{error}</p>
+          </div>
+        )}
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700">현재 비밀번호</label>
-            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" required />
+            <label className="block text-sm font-medium text-gray-700 mb-1">현재 비밀번호</label>
+            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" required />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700">새 비밀번호</label>
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" required />
+            <label className="block text-sm font-medium text-gray-700 mb-1">새 비밀번호</label>
+            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" required />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700">새 비밀번호 확인</label>
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" required />
+            <label className="block text-sm font-medium text-gray-700 mb-1">새 비밀번호 확인</label>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" required />
           </div>
         </div>
-        <div className="flex justify-end space-x-3 mt-6">
+        <div className="flex justify-end space-x-3 pt-2">
           <Button type="button" variant="outline" onClick={handleClose} disabled={isPending}>취소</Button>
           <Button type="submit" disabled={isPending}>
             {isPending ? '변경 중...' : '변경하기'}

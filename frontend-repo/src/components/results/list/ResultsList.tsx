@@ -1,5 +1,4 @@
 // src/components/results/list/ResultsList.tsx
-import React from 'react';
 import { format } from 'date-fns';
 import Card from '@/ui/Card';
 import Button from '@/ui/Button';

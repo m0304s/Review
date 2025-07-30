@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/layout/Header';
 import Footer from '@/layout/Footer';
@@ -11,9 +11,7 @@ import ResultDetailSkeleton from '@/components/results/detail/ResultDetailSkelet
 import { getResultDetailAPI } from '@/api/results';
 
 export default function ResultDetailPage() {
-  const { id: interviewUuid } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
-  const interviewType = searchParams.get('type') as 'PT' | '직무' | '인성' | null;
+  const { id: interviewUuid } = useParams<{ id:string }>();
 
   const { 
     data: currentResult, 
@@ -21,9 +19,9 @@ export default function ResultDetailPage() {
     isError,
     error 
   } = useQuery({
-    queryKey: ['resultDetail', interviewUuid, interviewType],
-    queryFn: () => getResultDetailAPI(interviewUuid!, interviewType!),
-    enabled: !!interviewUuid && !!interviewType, // uuid와 type이 모두 있을 때만 쿼리 실행
+    queryKey: ['resultDetail', interviewUuid],
+    queryFn: () => getResultDetailAPI(interviewUuid!),
+    enabled: !!interviewUuid, // uuid가 있을 때만 쿼리 실행
   });
 
   if (isLoading) {

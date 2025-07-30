@@ -8,9 +8,16 @@ const IS_MOCKING_ENABLED = import.meta.env.VITE_API_MOCKING === 'enabled';
 // 목업 데이터를 가공하여 반환하는 헬퍼 함수
 const getProcessedMockData = (): InterviewResultResponse[] => {
   return mockResultsData.map((result, index) => {
-    let correctedType: InterviewType = result.interviewType as InterviewType;
-    if (result.interviewType === 'behavioral' || result.interviewType === 'tech') {
-      correctedType = '직무'; // 'behavioral'과 'tech'를 '직무'로 통일 (혹은 다른 규칙 적용)
+    let correctedType: InterviewType;
+
+    // 목 데이터의 영문 타입을 한글 타입으로 변환
+    if (result.interviewType === 'behavioral') {
+      correctedType = '인성';
+    } else if (result.interviewType === 'tech') {
+      correctedType = '직무';
+    } else {
+      // 'PT', '인성', '직무'는 그대로 사용
+      correctedType = result.interviewType as InterviewType;
     }
 
     const hasAverageScore = 'averageScore' in result && typeof result.averageScore === 'number';
@@ -19,7 +26,7 @@ const getProcessedMockData = (): InterviewResultResponse[] => {
       ...result,
       interviewType: correctedType,
       averageScore: hasAverageScore ? result.averageScore : 80 + (index % 15), // 점수가 없으면 임의 부여
-    };
+    } as InterviewResultResponse;
   });
 };
 
@@ -37,7 +44,7 @@ export const getResultsAPI = async (): Promise<InterviewResultResponse[]> => {
   }
 
   const response = await apiClient.get('/interview/history');
-  return response.result;
+  return response.data; // 'result' -> 'data'
 };
 
 /**
@@ -57,5 +64,5 @@ export const getResultDetailAPI = async (
   
   // 실제 API 호출 시에는 interviewType이 필요할 수 있으나, 현재 목업 로직과의 통일성을 위해 uuid만 사용
   const response = await apiClient.get(`/interview/history/${interviewUuid}`);
-  return response.result;
+  return response.data; // 'result' -> 'data'
 };

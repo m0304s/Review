@@ -20,10 +20,14 @@ export interface Question {
   children: Question[];
 }
 
+// interviewType을 위한 타입 정의
+export type InterviewType = '직무' | '인성' | 'PT';
+
 // 기본 면접 결과 타입 (직무, 인성)
 export interface InterviewResult {
   interviewUuid: string;
-  interviewType: '직무' | '인성' | 'PT';
+  // 목업 데이터의 영문 타입을 임시로 허용
+  interviewType: InterviewType | 'tech' | 'behavioral';
   createdAt: string;
   finishedAt: string;
   enterpriseName: string;
@@ -46,10 +50,14 @@ export type InterviewResultResponse = InterviewResult | PTInterviewResult;
 // 목록 조회를 위한 요약 정보 타입 (이제 전체 데이터를 사용하므로 주석 처리 또는 삭제 가능)
 export interface InterviewResultSummary {
   interviewUuid: string;
-  interviewType: '직무' | '인성' | 'PT';
+  interviewType: InterviewType;
   enterpriseName: string;
   position: string;
   createdAt: string;
   averageScore: number;
   title?: string; // PT 면접에만 존재하므로 선택적 속성
 }
+
+
+// 필터링을 위한 타입
+export type FilterType = 'all' | 'tech' | 'behavioral' | 'pt';

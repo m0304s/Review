@@ -1,15 +1,20 @@
-import type { QuestionAnalysis } from '@/types/result';
 import { FiBarChart2 } from 'react-icons/fi';
 
 // Chart.js와 같은 라이브러리를 사용하면 더 동적인 그래프를 만들 수 있습니다.
 // 여기서는 간단한 SVG로 구현합니다.
 
+interface EmotionData {
+  labels: string[];
+  data: number[];
+}
+
 interface EmotionGraphProps {
-  emotionAnalysis: QuestionAnalysis['emotionAnalysis'];
+  emotionAnalysis: EmotionData;
 }
 
 export default function EmotionGraph({ emotionAnalysis }: EmotionGraphProps) {
-  const { labels, data } = emotionAnalysis;
+  // emotionAnalysis가 undefined일 경우를 대비하여 기본값 설정
+  const { labels = [], data = [] } = emotionAnalysis || {};
   const width = 300;
   const height = 150;
   const padding = 20;
@@ -54,7 +59,7 @@ export default function EmotionGraph({ emotionAnalysis }: EmotionGraphProps) {
               </g>
             ))}
             {/* X축 레이블 */}
-            {labels.map((label, i) => (
+            {labels.map((label: string, i: number) => (
                <text key={i} x={padding + i * ((width - padding*2) / (labels.length - 1 || 1))} y={height - 5} fontSize="8" fill="#9ca3af" textAnchor="middle">{label}</text>
             ))}
             

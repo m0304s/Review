@@ -1,5 +1,5 @@
 // src/data/mockResultsData.ts
-import type { InterviewResult, PTInterviewResult, InterviewResultResponse } from '@/types/result';
+import type { InterviewResultResponse, PTInterviewResult } from '@/types/result';
 
 // 모든 면접 유형의 목업 데이터를 하나의 배열로 통합 관리합니다.
 export const mockResultsData: InterviewResultResponse[] = [
@@ -11,6 +11,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-28T10:15:00Z',
     enterpriseName: 'FutureTech',
     position: '프론트엔드 개발자',
+    averageScore: 85,
     questions: [
       {
         question: 'React의 상태 관리에 대해 설명해주세요.',
@@ -44,6 +45,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-28T11:15:00Z',
     enterpriseName: 'Global Tech',
     position: '백엔드 개발자',
+    averageScore: 92,
     questions: [
       {
         question: '데이터베이스 인덱스에 대해 설명하고, 어떤 경우에 사용하는 것이 좋은가요?',
@@ -65,6 +67,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-28T12:10:00Z',
     enterpriseName: 'Innovative Solutions',
     position: '모바일 앱 개발자',
+    averageScore: 88,
     questions: [
       {
         question: '모바일 앱 개발에서 UI/UX를 고려할 때 가장 중요하다고 생각하는 것은 무엇인가요?',
@@ -87,6 +90,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-27T14:45:00Z',
     enterpriseName: 'PeopleFirst Corp.',
     position: '인사팀',
+    averageScore: 78,
     questions: [
       {
         question: '우리 회사에 지원한 동기는 무엇인가요?',
@@ -108,6 +112,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-27T15:15:00Z',
     enterpriseName: 'Harmony Solutions',
     position: '마케팅 매니저',
+    averageScore: 82,
     questions: [
       {
         question: '팀워크에서 가장 중요하다고 생각하는 가치는 무엇이며, 그 이유는 무엇인가요?',
@@ -129,6 +134,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-27T16:10:00Z',
     enterpriseName: 'Growth Partners',
     position: '영업 관리',
+    averageScore: 75,
     questions: [
       {
         question: '스트레스 상황을 어떻게 관리하시나요?',
@@ -151,6 +157,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T11:20:00Z',
     enterpriseName: 'InnovateX',
     position: '프로덕트 매니저',
+    averageScore: 95,
     title: '신규 O2O 서비스 런칭 전략',
     situation: '최근 배달 시장의 경쟁이 심화됨에 따라, 새로운 O2O 서비스를 런칭하여 시장 점유율을 높여야 하는 상황입니다.',
     whiteboardContent: '{"objects":[],"background":"#ffffff"}',
@@ -175,6 +182,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T12:25:00Z',
     enterpriseName: 'Data Insights',
     position: '데이터 과학자',
+    averageScore: 91,
     title: '빅데이터 기반 맞춤형 광고 시스템 제안',
     situation: '기존 광고 시스템의 효율성 저하로 인해, 빅데이터를 활용한 개인화된 광고 시스템 도입이 시급한 상황입니다.',
     whiteboardContent: '{"objects":[],"background":"#ffffff"}',
@@ -199,6 +207,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T13:15:00Z',
     enterpriseName: 'EduTech Innovators',
     position: '교육 콘텐츠 개발자',
+    averageScore: 89,
     title: 'AI 기반 개인 맞춤형 학습 플랫폼 개발 제안',
     situation: '획일적인 교육 방식의 한계로 인해, 학생 개개인의 학습 수준과 흥미에 맞는 맞춤형 학습 플랫폼 개발이 필요한 상황입니다.',
     whiteboardContent: '{"objects":[],"background":"#ffffff"}',
@@ -224,6 +233,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T15:10:00Z',
     enterpriseName: 'Global Solutions',
     position: '소프트웨어 엔지니어',
+    averageScore: 88,
     questions: [
       {
         question: '팀 프로젝트에서 갈등을 해결했던 경험에 대해 이야기해주세요.',
@@ -256,6 +266,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T17:15:00Z',
     enterpriseName: 'Creative Minds',
     position: 'UX 디자이너',
+    averageScore: 81,
     questions: [
       {
         question: '본인의 강점과 약점에 대해 이야기해주세요.',
@@ -277,6 +288,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T18:10:00Z',
     enterpriseName: 'Future Innovations',
     position: '프로젝트 매니저',
+    averageScore: 90,
     questions: [
       {
         question: '가장 성공적이었던 프로젝트 경험에 대해 설명해주세요.',
@@ -299,6 +311,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T16:20:00Z',
     enterpriseName: 'Tech Innovators',
     position: '백엔드 개발자',
+    averageScore: 93,
     questions: [
       {
         question: 'RESTful API 설계 원칙에 대해 설명해주세요.',
@@ -331,6 +344,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T19:25:00Z',
     enterpriseName: 'Software Solutions',
     position: '프론트엔드 개발자',
+    averageScore: 87,
     questions: [
       {
         question: '프론트엔드 성능 최적화를 위해 어떤 노력을 해보았나요?',
@@ -352,6 +366,7 @@ export const mockResultsData: InterviewResultResponse[] = [
     finishedAt: '2025-07-29T20:15:00Z',
     enterpriseName: 'Cloud Innovations',
     position: '클라우드 엔지니어',
+    averageScore: 94,
     questions: [
       {
         question: '클라우드 환경에서 보안을 강화하기 위한 방법에는 어떤 것들이 있나요?',

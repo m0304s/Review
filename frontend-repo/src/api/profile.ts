@@ -1,7 +1,7 @@
 // src/api/profile.ts
 import apiClient from './client';
 import { mockDocumentsData } from '@/data/mockDocumentsData';
-import type { ApiDocument, MyPageData } from '@/types/document';
+import type { MyPageData } from '@/types/document';
 import { mockUser } from '@/data/mockUserData';
 
 // .env 파일의 VITE_API_MOCKING 값에 따라 목업 활성화 여부 결정
@@ -28,15 +28,17 @@ export const getMyPageData = async (): Promise<MyPageData> => {
       file: mockDocumentsData,
     });
   }
-  const response = await apiClient.get<{ result: MyPageData }>('/profile'); // API 엔드포인트는 '/profile'로 가정
-  return response.data.result;
+  // 서버 응답이 { result: MyPageData } 형태일 경우 response.data.result,
+  // MyPageData 형태일 경우 response.data를 사용합니다.
+  const response = await apiClient.get<MyPageData>('/profile'); // API 엔드포인트는 '/profile'로 가정
+  return response.data;
 };
 
 /**
  * (API) 특정 파일을 삭제합니다.
  * @param {string} fileUuid - 삭제할 파일의 UUID
  */
-export const deleteFile = async (fileUuid: string): Promise<any> => {
+export const deleteFile = async (fileUuid: string): Promise<unknown> => {
   if (IS_MOCKING_ENABLED) {
     console.log(`✅ Mocking enabled: Deleting file with uuid "${fileUuid}".`);
     const index = mockDocumentsData.findIndex(doc => doc.fileUuid === fileUuid);
@@ -52,6 +54,7 @@ export const deleteFile = async (fileUuid: string): Promise<any> => {
       },
     });
   }
+  // axios.delete의 두 번째 인자는 config 객체이며, 본문(body)은 data 속성으로 전달합니다.
   const response = await apiClient.delete('/files', {
     data: { fileUuid },
   });
@@ -90,6 +93,7 @@ export const getPreviewUrl = async (
   }
 
   const response = await apiClient.get(endpoint);
+  // 서버 응답에서 'result' 객체 내에 URL이 있는지 확인합니다.
   const result = response.data.result;
   const url = result?.resumeUrl || result?.portfolioUrl || result?.scriptUrl;
 
