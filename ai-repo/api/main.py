@@ -9,11 +9,9 @@ import whisper
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 import re
-
 from expression_model import expression_analyzer
 from video_processor import extract_frames_per_second
 
-# --- 1. 설정 및 로깅 ---
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("analysis_service")
 
@@ -23,15 +21,12 @@ ANALYSIS_RESULT_TOPIC = "analysis-result-topic"
 TRANSCRIPT_TOPIC = "transcript-topic"
 ERROR_TOPIC = "analysis-error-topic"
 
-# --- 2. AI 모델 로드 ---
 logger.info("AI 모델 로딩 시작...")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 logger.info(f"사용 디바이스: {DEVICE}")
 
-# Whisper 모델 로드
 whisper_model = whisper.load_model("base")
 
-# KoBERT 모델 로드
 KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/kobert")
 logger.info(f"KoBERT 모델 로딩 경로: {KOBERT_MODEL_DIR}")
 tokenizer = AutoTokenizer.from_pretrained(KOBERT_MODEL_DIR, local_files_only=True)
@@ -121,12 +116,11 @@ async def process_analysis_request(request: dict):
             segment_intents.append({"start": s, "end": e, "text": sent, "intent": intent})
         logger.info(f"의도 분석 완료: {len(segment_intents)}개 세그먼트 ({vid})")
         
-        # --- 얼굴 표정 분석 ---
         logger.info(f"표정 분석 시작... ({vid})")
-        frames = extract_frames_per_second(path)
+        frames = await extract_frames_per_second(path)
         expressions = []
         for idx, frame in enumerate(frames):
-            res = expression_analyzer.analyze_expression(frame)
+            res = await expression_analyzer.analyze_expression(frame)
             expressions.append({
                 "second": idx + 1,
                 "expression": res.get("expression", "UNKNOWN"),
@@ -153,7 +147,6 @@ async def process_analysis_request(request: dict):
     finally:
         await producer.stop()
 
-# --- 4. 카프카 컨슈머 ---
 async def consume_messages():
     """'analysis-request-topic'을 구독하고 메시지를 처리하는 비동기 컨슈머"""
     consumer = AIOKafkaConsumer(
@@ -167,7 +160,6 @@ async def consume_messages():
     try:
         async for msg in consumer:
             try:
-                # 수신한 각 메시지에 대해 분석 작업을 백그라운드 태스크로 실행
                 asyncio.create_task(process_analysis_request(msg.value))
             except Exception as e:
                 logger.error(f"메시지 처리 루프에서 오류 발생: {e}", exc_info=True)
@@ -175,13 +167,10 @@ async def consume_messages():
         await consumer.stop()
         logger.info("카프카 컨슈머가 종료되었습니다.")
 
-# --- 5. FastAPI 앱 라이프사이클 관리 ---
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 앱 시작 시 카프카 컨슈머를 백그라운드 태스크로 실행
     consumer_task = asyncio.create_task(consume_messages())
     yield
-    # 앱 종료 시 컨슈머 태스크를 안전하게 취소
     consumer_task.cancel()
     try:
         await consumer_task
