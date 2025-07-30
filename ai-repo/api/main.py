@@ -183,6 +183,9 @@ async def process_analysis_request(request: dict):
         "segments": segment_intents,
         "expressions": expressions
     }
+
+    print(analysis_result)
+    
     producer.send("analysis-result-topic", analysis_result)
     producer.flush()
     logger.info("Analysis result published to analysis-result-topic")
