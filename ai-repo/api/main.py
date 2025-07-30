@@ -9,9 +9,12 @@ import whisper
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 import re
+
+# 실제 분석 모듈을 임포트합니다. 이 파일들이 프로젝트 내에 존재해야 합니다.
 from expression_model import expression_analyzer
 from video_processor import extract_frames_per_second
 
+# --- 1. 설정 및 로깅 ---
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("analysis_service")
 
@@ -21,12 +24,15 @@ ANALYSIS_RESULT_TOPIC = "analysis-result-topic"
 TRANSCRIPT_TOPIC = "transcript-topic"
 ERROR_TOPIC = "analysis-error-topic"
 
+# --- 2. AI 모델 로드 ---
 logger.info("AI 모델 로딩 시작...")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 logger.info(f"사용 디바이스: {DEVICE}")
 
+# Whisper 모델 로드
 whisper_model = whisper.load_model("base")
 
+# KoBERT 모델 로드
 KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/kobert")
 logger.info(f"KoBERT 모델 로딩 경로: {KOBERT_MODEL_DIR}")
 tokenizer = AutoTokenizer.from_pretrained(KOBERT_MODEL_DIR, local_files_only=True)
@@ -37,6 +43,7 @@ kobert_model = AutoModelForSequenceClassification.from_pretrained(
 
 logger.info("AI 모델 로딩 완료.")
 
+# label_map은 기존 코드와 동일하게 유지
 label_map = {
     0: '태도(창의성)', 1: '태도(표현력)', 2: '태도(감각/센스)', 3: '태도(성실성/꼼꼼함)',
     4: '태도(인내심)', 5: '태도(책임감)', 6: '태도(H/W, S/W 역량)', 7: '태도(보안 의식)',
@@ -71,6 +78,7 @@ def predict_intent(text: str) -> str:
     idx = torch.argmax(logits, dim=1).item()
     return label_map.get(idx, f"Unknown({idx})")
 
+# --- 3. 핵심 분석 로직 ---
 async def process_analysis_request(request: dict):
     """수신된 요청을 바탕으로 실제 영상/음성 분석을 수행하고 결과를 카프카로 발행합니다."""
     
@@ -116,11 +124,15 @@ async def process_analysis_request(request: dict):
             segment_intents.append({"start": s, "end": e, "text": sent, "intent": intent})
         logger.info(f"의도 분석 완료: {len(segment_intents)}개 세그먼트 ({vid})")
         
+        # --- 얼굴 표정 분석 ---
         logger.info(f"표정 분석 시작... ({vid})")
+        # ✅ 수정: extract_frames_per_second가 비동기 함수가 아니라면 await를 제거해야 합니다.
+        # 만약 비동기 함수가 맞다면 그대로 두세요. 이전 오류를 바탕으로 비동기 함수로 가정합니다.
         frames = await extract_frames_per_second(path)
         expressions = []
         for idx, frame in enumerate(frames):
-            res = await expression_analyzer.analyze_expression(frame)
+            # ✅ 수정: 'await'를 제거했습니다. 이 함수는 동기 함수입니다.
+            res = expression_analyzer.analyze_expression(frame)
             expressions.append({
                 "second": idx + 1,
                 "expression": res.get("expression", "UNKNOWN"),
@@ -147,6 +159,7 @@ async def process_analysis_request(request: dict):
     finally:
         await producer.stop()
 
+# --- 4. 카프카 컨슈머 ---
 async def consume_messages():
     """'analysis-request-topic'을 구독하고 메시지를 처리하는 비동기 컨슈머"""
     consumer = AIOKafkaConsumer(
@@ -160,6 +173,7 @@ async def consume_messages():
     try:
         async for msg in consumer:
             try:
+                # 수신한 각 메시지에 대해 분석 작업을 백그라운드 태스크로 실행
                 asyncio.create_task(process_analysis_request(msg.value))
             except Exception as e:
                 logger.error(f"메시지 처리 루프에서 오류 발생: {e}", exc_info=True)
@@ -167,10 +181,13 @@ async def consume_messages():
         await consumer.stop()
         logger.info("카프카 컨슈머가 종료되었습니다.")
 
+# --- 5. FastAPI 앱 라이프사이클 관리 ---
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 앱 시작 시 카프카 컨슈머를 백그라운드 태스크로 실행
     consumer_task = asyncio.create_task(consume_messages())
     yield
+    # 앱 종료 시 컨슈머 태스크를 안전하게 취소
     consumer_task.cancel()
     try:
         await consumer_task
