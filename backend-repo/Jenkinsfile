@@ -60,7 +60,7 @@ pipeline {
                 mkdir -p backend-repo/src/main/resources
                 chmod -R u+w backend-repo/src/main/resources
                 # application.yml 덮어쓰기
-                cp "$APP_YML_DOCKER"" backend-repo/src/main/resources/application-docker.yml
+                cp "$APP_YML_DOCKER" backend-repo/src/main/resources/application-docker.yml
               '''
             }
           }
