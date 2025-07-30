@@ -1,26 +1,43 @@
 import os
 import asyncio
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-
+import json
+from fastapi import FastAPI
+from kafka import KafkaConsumer, KafkaProducer
 import whisper
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from expression_model import expression_analyzer
 from video_processor import extract_frames_per_second
 
+# Kafka 설정
+KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
+# 분석 요청 구독(Consumer)
+consumer = KafkaConsumer(
+    'analysis-request-topic',
+    group_id='fastapi-analysis',
+    bootstrap_servers=KAFKA_BOOTSTRAP,
+    value_deserializer=lambda m: json.loads(m.decode('utf-8'))
+)
+# 결과 발행(Producer)
+producer = KafkaProducer(
+    bootstrap_servers=KAFKA_BOOTSTRAP,
+    value_serializer=lambda v: json.dumps(v, ensure_ascii=False).encode('utf-8')
+)
+
+# FastAPI 앱 생성
+app = FastAPI(title="Kafka-연동 비디오 분석 API", version="1.0")
+
 # Whisper 모델 로드
 whisper_model = whisper.load_model("base")
-
 # KoBERT 모델 로드
-KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/kobert")
+KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/intent_classifier_final")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 tokenizer = AutoTokenizer.from_pretrained(KOBERT_MODEL_DIR, local_files_only=True)
 kobert_model = AutoModelForSequenceClassification.from_pretrained(
     KOBERT_MODEL_DIR,
     local_files_only=True
 ).to(DEVICE).eval()
-# 라벨 맵 (필요시 수정)
+
 label_map = {
     # --- 태도 (Attitude) ---
     0: '태도(창의성)',
@@ -100,102 +117,77 @@ def predict_intent(text: str) -> str:
     idx = torch.argmax(logits, dim=1).item()
     return label_map.get(idx, f"Unknown({idx})")
 
-# Pydantic 스키마 정의
-class VideoAnalysisRequest(BaseModel):
-    recording_id: str
-    video_path: str
-
-class SegmentIntent(BaseModel):
-    start: float
-    end: float
-    text: str
-    intent: str
-
-class FrameExpression(BaseModel):
-    second: int
-    expression: str
-    score: float
-
-class VideoAnalysisResponse(BaseModel):
-    recording_id: str
-    video_path: str
-    transcript: str
-    segments: list[SegmentIntent]
-    expressions: list[FrameExpression]
-    error_message: str | None = None
-
-# FastAPI 앱 생성
-app = FastAPI(title="비디오 종합 분석 API", version="1.0")
-
-@app.post("/api/analyze/video", response_model=VideoAnalysisResponse)
-async def analyze_video(req: VideoAnalysisRequest):
-    vid, raw_path = req.recording_id, req.video_path
-    path = os.path.normpath(raw_path)
-
-    # 파일 유효성 검사
+async def process_analysis_request(request: dict):
+    vid = request.get("answerAttemptUuid")
+    path = request.get("videoPath")
     if not os.path.exists(path):
-        raise HTTPException(404, f"파일을 찾을 수 없습니다: {path}")
-    if not path.lower().endswith(".mp4"):
-        raise HTTPException(400, "MP4 형식만 지원됩니다.")
+        # 에러 토픽 발행
+        producer.send("analysis-error-topic", {"recording_id": vid, "error": f"파일 없음: {path}"})
+        producer.flush()
+        return
 
-    transcript = ""
-    segments: list[SegmentIntent] = []
-    expressions: list[FrameExpression] = []
-    error_msg = None
+    # 1) Whisper 전사
+    result = whisper_model.transcribe(path)
+    transcript = result.get("text", "")
+    # 전사 토픽 발행
+    producer.send("transcript-topic", {"recording_id": vid, "transcript": transcript})
+    producer.flush()
 
-    try:
-        # Whisper 전사와 프레임 추출 병렬 실행
-        task_trans = asyncio.to_thread(whisper_model.transcribe, path)
-        task_frames = asyncio.to_thread(extract_frames_per_second, path)
-        result, frames = await asyncio.gather(task_trans, task_frames)
+    # 2) 의도 분석
+    import re
+    sentences, curr, st = [], "", None
+    for seg in result.get("segments", []):
+        text = seg.get("text", "").strip()
+        if st is None:
+            st = seg.get("start", 0.0)
+        curr += text
+        if re.search(r"[\.\?\!\。\？\！]$", text):
+            sentences.append((st, seg.get("end", 0.0), curr))
+            curr, st = "", None
+    if curr:
+        last_end = result.get("segments")[-1].get("end", 0.0)
+        sentences.append((st or 0.0, last_end, curr))
 
-        # 전사 결과 파싱 및 문장 단위 분할
-        transcript = result.get("text", "")
-        import re
-        sentences, current_text, current_start = [], "", None
-        for seg in result.get("segments", []):
-            text = seg.get("text", "").strip()
-            if current_start is None:
-                current_start = seg.get("start", 0.0)
-            current_text += text
-            if re.search(r"[\.\?\!\。\？\！]$", text):
-                sentences.append((current_start, seg.get("end", 0.0), current_text))
-                current_text, current_start = "", None
-        if current_text:
-            last_end = result.get("segments", [])[-1].get("end", 0.0)
-            sentences.append((current_start or 0.0, last_end, current_text))
+    segment_intents = []
+    for s, e, sent in sentences:
+        intent = predict_intent(sent)
+        segment_intents.append({"start": s, "end": e, "text": sent, "intent": intent})
 
-        # 문장별 intent 및 segment 구성
-        for start, end, sentence in sentences:
-            intent = await asyncio.to_thread(predict_intent, sentence)
-            segments.append(SegmentIntent(
-                start=start,
-                end=end,
-                text=sentence,
-                intent=intent
-            ))
+    # 3) 얼굴 표정 분석
+    frames = extract_frames_per_second(path)
+    expressions = []
+    for idx, frame in enumerate(frames):
+        res = expression_analyzer.analyze_expression(frame)
+        expressions.append({
+            "second": idx + 1,
+            "expression": res.get("expression", "UNKNOWN"),
+            "score": res.get("score", 0.0)
+        })
 
-        # 프레임별 표정 분석
-        for idx, frame in enumerate(frames):
-            res = expression_analyzer.analyze_expression(frame)
-            expressions.append(FrameExpression(
-                second=idx + 1,
-                expression=res.get("expression", "UNKNOWN"),
-                score=res.get("score", 0.0)
-            ))
+    # 4) 분석 결과 토픽 발행
+    analysis_result = {
+        "recording_id": vid,
+        "transcript": transcript,
+        "segments": segment_intents,
+        "expressions": expressions
+    }
+    producer.send("analysis-result-topic", analysis_result)
+    producer.flush()
 
-    except Exception as e:
-        error_msg = str(e)
+@app.on_event("startup")
+async def startup_event():
+    # Kafka consumer 루프를 백그라운드로 실행
+    loop = asyncio.get_event_loop()
+    loop.create_task(consume_requests())
 
-    # 결과 반환
-    return VideoAnalysisResponse(
-        recording_id=vid,
-        video_path=raw_path,
-        transcript=transcript,
-        segments=segments,
-        expressions=expressions,
-        error_message=error_msg
-    )
+async def consume_requests():
+    for msg in consumer:
+        try:
+            req = msg.value
+            # 비동기 작업으로 처리
+            asyncio.create_task(process_analysis_request(req))
+        except Exception:
+            continue
 
 @app.get("/health")
 async def health():
