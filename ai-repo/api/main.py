@@ -1,6 +1,7 @@
 import os
 import asyncio
 import json
+import logging
 from fastapi import FastAPI
 from kafka import KafkaConsumer, KafkaProducer
 import whisper
@@ -9,16 +10,18 @@ from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from expression_model import expression_analyzer
 from video_processor import extract_frames_per_second
 
+# 로깅 설정
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("analysis_service")
+
 # Kafka 설정
-KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
-# 분석 요청 구독(Consumer)
+KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 consumer = KafkaConsumer(
     'analysis-request-topic',
     group_id='fastapi-analysis',
     bootstrap_servers=KAFKA_BOOTSTRAP,
     value_deserializer=lambda m: json.loads(m.decode('utf-8'))
 )
-# 결과 발행(Producer)
 producer = KafkaProducer(
     bootstrap_servers=KAFKA_BOOTSTRAP,
     value_serializer=lambda v: json.dumps(v, ensure_ascii=False).encode('utf-8')
@@ -28,16 +31,18 @@ producer = KafkaProducer(
 app = FastAPI(title="Kafka-연동 비디오 분석 API", version="1.0")
 
 # Whisper 모델 로드
+logger.info("Loading Whisper model...")
 whisper_model = whisper.load_model("base")
 # KoBERT 모델 로드
-KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/kobert")
+KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/intent_classifier_final")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+logger.info(f"Loading KoBERT model from {KOBERT_MODEL_DIR} on {DEVICE}")
 tokenizer = AutoTokenizer.from_pretrained(KOBERT_MODEL_DIR, local_files_only=True)
 kobert_model = AutoModelForSequenceClassification.from_pretrained(
     KOBERT_MODEL_DIR,
     local_files_only=True
 ).to(DEVICE).eval()
-# 라벨 맵 (생략)...
+
 label_map = {
     # --- 태도 (Attitude) ---
     0: '태도(창의성)',
@@ -101,6 +106,7 @@ label_map = {
     50: '기술/지식(브랜드 전략)',
     51: '기술/지식(영업 경험)'
 }
+
 def predict_intent(text: str) -> str:
     inputs = tokenizer(
         text,
@@ -119,20 +125,24 @@ def predict_intent(text: str) -> str:
 async def process_analysis_request(request: dict):
     vid = request.get("answerAttemptUuid")
     path = request.get("videoPath")
+    logger.info(f"Received analysis request: id={vid}, path={path}")
     if not os.path.exists(path):
-        # 에러 토픽 발행
-        producer.send("analysis-error-topic", {"recording_id": vid, "error": f"파일 없음: {path}"})
+        err = f"File not found: {path}"
+        logger.error(err)
+        producer.send("analysis-error-topic", {"recording_id": vid, "error": err})
         producer.flush()
         return
 
-    # 1) Whisper 전사
+    # Whisper 전사
+    logger.info("Starting transcription...")
     result = whisper_model.transcribe(path)
     transcript = result.get("text", "")
-    # 전사 토픽 발행
     producer.send("transcript-topic", {"recording_id": vid, "transcript": transcript})
     producer.flush()
+    logger.info("Transcript published to transcript-topic")
 
-    # 2) 의도 분석
+    # 의도 분석
+    logger.info("Starting intent analysis...")
     import re
     sentences, curr, st = [], "", None
     for seg in result.get("segments", []):
@@ -141,8 +151,7 @@ async def process_analysis_request(request: dict):
             st = seg.get("start", 0.0)
         curr += text
         if re.search(r"[\.\?\!\。\？\！]$", text):
-            sentences.append((st, seg.get("end", 0.0), curr))
-            curr, st = "", None
+            sentences.append((st, seg.get("end", 0.0), curr)); curr, st = "", None
     if curr:
         last_end = result.get("segments")[-1].get("end", 0.0)
         sentences.append((st or 0.0, last_end, curr))
@@ -151,8 +160,10 @@ async def process_analysis_request(request: dict):
     for s, e, sent in sentences:
         intent = predict_intent(sent)
         segment_intents.append({"start": s, "end": e, "text": sent, "intent": intent})
+    logger.info(f"Intent analysis completed: {len(segment_intents)} segments")
 
-    # 3) 얼굴 표정 분석
+    # 얼굴 표정 분석
+    logger.info("Starting expression analysis...")
     frames = extract_frames_per_second(path)
     expressions = []
     for idx, frame in enumerate(frames):
@@ -162,8 +173,9 @@ async def process_analysis_request(request: dict):
             "expression": res.get("expression", "UNKNOWN"),
             "score": res.get("score", 0.0)
         })
+    logger.info(f"Expression analysis completed: {len(expressions)} frames")
 
-    # 4) 분석 결과 토픽 발행
+    # 결과 발행
     analysis_result = {
         "recording_id": vid,
         "transcript": transcript,
@@ -172,23 +184,24 @@ async def process_analysis_request(request: dict):
     }
     producer.send("analysis-result-topic", analysis_result)
     producer.flush()
+    logger.info("Analysis result published to analysis-result-topic")
+
+import threading
 
 @app.on_event("startup")
 async def startup_event():
-    # Kafka consumer 루프를 백그라운드로 실행
+    logger.info("Starting Kafka consumer thread...")
     loop = asyncio.get_event_loop()
-    loop.create_task(consume_requests())
-
-async def consume_requests():
-    print("consume_requests 수신")
-    for msg in consumer:
-        try:
-            req = msg.value
-            # 비동기 작업으로 처리
-            asyncio.create_task(process_analysis_request(req))
-        except Exception:
-            continue
-
+    def _consume_loop():
+        for msg in consumer:
+            try:
+                req = msg.value
+                logger.info(f"Kafka message received: {req}")
+                asyncio.run_coroutine_threadsafe(process_analysis_request(req), loop)
+            except Exception as e:
+                logger.error(f"Error processing Kafka message: {e}")
+    thread = threading.Thread(target=_consume_loop, daemon=True)
+    thread.start()
 @app.get("/health")
 async def health():
     return {"status": "ok"}
