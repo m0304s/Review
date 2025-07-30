@@ -35,7 +35,7 @@ app = FastAPI(title="Kafka-연동 비디오 분석 API", version="1.0")
 logger.info("Loading Whisper model...")
 whisper_model = whisper.load_model("base")
 # KoBERT 모델 로드
-KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/intent_classifier_final")
+KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "./models/kobert")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 logger.info(f"Loading KoBERT model from {KOBERT_MODEL_DIR} on {DEVICE}")
 tokenizer = AutoTokenizer.from_pretrained(KOBERT_MODEL_DIR, local_files_only=True)
