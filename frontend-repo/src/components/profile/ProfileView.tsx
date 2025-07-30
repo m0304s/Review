@@ -10,7 +10,6 @@ import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiEdit, FiFil
 
 import DocumentsList from '@/components/profile/DocumentsList';
 import WithdrawalModal from './modal/WithdrawalModal';
-import EditProfileModal from './modal/EditProfileModal';
 import ChangePasswordModal from './modal/ChangePasswordModal';
 
 // =================================================================
@@ -136,7 +135,6 @@ const ProfileInfoContent = () => {
         </div>
       </div>
       <WithdrawalModal isOpen={isWithdrawModalOpen} onClose={() => setIsWithdrawModalOpen(false)} />
-      <EditProfileModal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} />
       <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={() => setIsPasswordModalOpen(false)} />
     </>
   );
