@@ -2,24 +2,25 @@
 
 export const featuresData = [
   {
-    imgSrc: "https://images.unsplash.com/photo-1573496774439-fe39279a1813?q=80&w=2069&auto=format&fit=crop",
+    imgSrc: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=800&q=80",
     alt: "실시간 면접",
     title: "실시간",
     description: "실시간 AI 면접관과의 대화를 통해 자연스럽고 실제적인 면접 경험을 제공합니다."
   },
   {
-    imgSrc: "https://images.unsplash.com/photo-1556742044-538a3c1a1a1e?q=80&w=2070&auto=format&fit=crop",
+    imgSrc: "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=800&q=80",
     alt: "반복 연습",
     title: "반복 연습",
     description: "언제든지 다시 연습 가능하여 지속적인 실력 향상과 자신감 증진을 도모할 수 있습니다."
   },
   {
-    imgSrc: "https://images.unsplash.com/photo-1620712943543-959636834a8a?q=80&w=1974&auto=format&fit=crop",
+    imgSrc: "https://images.unsplash.com/photo-1506765515384-028b60a970df?auto=format&fit=crop&w=800&q=80",
     alt: "AI 피드백",
     title: "AI 피드백",
     description: "상세한 분석과 개선점 제공을 통해 객관적이고 구체적인 면접 실력 향상을 지원합니다."
   }
 ];
+
 
 export const howToSectionsData = [
   {
