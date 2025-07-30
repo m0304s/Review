@@ -22,7 +22,7 @@ public class KafkaConsumerService {
         try {
             log.info("KAFKA >> 분석 결과 수신: {}", message);
             AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
-            interviewContinuationService.processAnalysisAndContinue(result);
+//            interviewContinuationService.processAnalysisAndContinue(result);
         } catch (Exception e) {
             log.error("Failed to process message from Kafka", e);
         }
