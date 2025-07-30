@@ -50,6 +50,22 @@ pipeline {
       }
     }
 
+    stage('Inject application-docker.yml') {
+          when { expression { env.ACTUAL_BRANCH in ['develop-be','main-be'] } }
+          steps {
+            withCredentials([file(credentialsId: 'application-docker.yml', variable: 'APP_YML_DOCKER')]) {
+              echo "📄 Copying secret application-docker.yml into resources"
+              sh '''
+                # 리소스 폴더가 없으면 생성
+                mkdir -p backend-repo/src/main/resources
+                chmod -R u+w backend-repo/src/main/resources
+                # application.yml 덮어쓰기
+                cp "$APP_YML_DOCKER"" backend-repo/src/main/resources/application-docker.yml
+              '''
+            }
+          }
+        }
+
     stage('Build') {
       when { expression { env.ACTUAL_BRANCH in ['develop-be','main-be'] } }
       steps {
@@ -97,6 +113,7 @@ pipeline {
             docker run -d \\
               --name ${TEST_CONTAINER} \\
               --network ${TEST_NETWORK} --network-alias backend-test \\
+              -e SPRING_PROFILES_ACTIVE=docker \\
               -p ${TEST_PORT}:8080 \\
               ${tag}
           """
@@ -128,6 +145,7 @@ pipeline {
             docker run -d \\
               --name ${inactive} \\
               --network ${PROD_NETWORK} --network-alias backend \\
+              -e SPRING_PROFILES_ACTIVE=docker \\
               -p ${PROD_PORT}:8080 \\
               ${tag}
           """
