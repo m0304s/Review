@@ -1,4 +1,4 @@
-package ssafy.i13e206.auth.dto;
+package ssafy.i13e206.auth.dto.response;
 
 
 import jakarta.validation.constraints.Email;
