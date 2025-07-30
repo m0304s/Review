@@ -86,8 +86,8 @@ export const resetPasswordAPI = async ({
 };
 
 // 회원 탈퇴 API
-export const withdrawAPI = async (password: string) => {
-  const response = await apiClient.post('/auth/withdraw', { password });
+export const withdrawAPI = async () => {
+  const response = await apiClient.post('/auth/withdraw');
   return response;
 };
 
