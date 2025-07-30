@@ -1,4 +1,4 @@
-package ssafy.i13e206.interview.service;
+package ssafy.i13e206.openvidu.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
