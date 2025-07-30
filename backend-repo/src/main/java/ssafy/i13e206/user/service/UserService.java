@@ -10,10 +10,19 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.service.AuthService;
+import ssafy.i13e206.files.entity.Portfolio;
+import ssafy.i13e206.files.entity.Resume;
+import ssafy.i13e206.files.entity.ScriptFile;
+import ssafy.i13e206.files.repository.PortfolioRepository;
+import ssafy.i13e206.files.repository.ResumeRepository;
+import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.dto.request.SignupRequest;
 import ssafy.i13e206.user.dto.request.VerifyRequest;
 import ssafy.i13e206.user.dto.response.EmailSendResponse;
+import ssafy.i13e206.user.dto.response.FileDto;
+import ssafy.i13e206.user.dto.response.MyPageResponseDto;
+import ssafy.i13e206.user.dto.response.ProfileDto;
 import ssafy.i13e206.user.entity.LocalLogin;
 import ssafy.i13e206.user.entity.SocialLogin;
 import ssafy.i13e206.user.entity.User;
@@ -23,7 +32,11 @@ import ssafy.i13e206.user.repository.UserRepository;
 
 import java.io.UnsupportedEncodingException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Random;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +47,9 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
     private final AuthService authService;
+    private final PortfolioRepository portfolioRepository;
+    private final ResumeRepository resumeRepository;
+    private final ScriptRepository scriptRepository;
 
     private String code;
 
@@ -144,5 +160,106 @@ public class UserService {
 
         userRepository.delete(user);
         authService.logout(accessToken);
+    }
+
+    public void updatePwd(String username, String currentPassword, String newPassword) {
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        LocalLogin localLogin = user.getLocalLogin();
+        if (localLogin == null) {
+            throw new IllegalStateException("소셜 로그인 사용자는 비밀번호를 변경할 수 없습니다.");
+        }
+
+        // 현재 비밀번호 검증
+        if (!passwordEncoder.matches(currentPassword, localLogin.getPassword())) {
+            throw new IllegalArgumentException("현재 비밀번호가 일치하지 않습니다.");
+        }
+
+        if (newPassword.length() < 8) {
+            throw new IllegalArgumentException("비밀번호는 최소 8자 이상이어야 합니다.");
+        }
+
+        String encodedNewPassword = passwordEncoder.encode(newPassword);
+        localLogin.changePassword(encodedNewPassword);
+
+        user.updateLastModifiedDate();
+
+        localLoginRepository.save(localLogin);
+        userRepository.save(user);
+    }
+
+    public MyPageResponseDto getMyPageData(String username) {
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        ProfileDto profileDto;
+
+        // 로컬 사용자
+        if (user.getLocalLogin() != null) {
+            profileDto = ProfileDto.builder()
+                    .id(user.getLocalLogin().getId())
+                    .email(user.getEmail())
+                    .username(user.getUsername())
+                    .loginType(LoginType.LOCAL)
+                    .build();
+        }
+        // 소셜 로그인 사용자
+        else {
+            profileDto = ProfileDto.builder()
+                    .id(null)
+                    .email(null)
+                    .username(user.getUsername())
+                    .loginType(LoginType.GOOGLE)
+                    .build();
+        }
+
+        List<Portfolio> portfolios = portfolioRepository.findByUser(user);
+        List<Resume> resumes = resumeRepository.findByUser(user);
+        List<ScriptFile> scriptFiles = scriptRepository.findByUser(user);
+
+        List<FileDto> portfolioDtos = portfolios.stream()
+                .map(portfolio -> FileDto.builder()
+                        .fileUuid(portfolio.getPortfolioUuid())
+                        .fileType("portfolio")
+                        .fileUrl(portfolio.getPortfolioUrl())
+                        .uploadedAt(portfolio.getPortfolioUploadedAt().toString())
+                        .build())
+                .toList();
+
+        List<FileDto> resumeDtos = resumes.stream()
+                .map(resume -> FileDto.builder()
+                        .fileUuid(resume.getResumeUuid())
+                        .fileType("resume")
+                        .fileUrl(resume.getResumeUrl())
+                        .uploadedAt(resume.getResumeUploadedAt().toString())
+                        .build())
+                .toList();
+
+        List<FileDto> scriptDtos = scriptFiles.stream()
+                .map(script -> FileDto.builder()
+                        .fileUuid(script.getScriptFileUuid())
+                        .fileType("script")
+                        .fileUrl(script.getScriptUrl())
+                        .uploadedAt(script.getScriptUploadedAt().toString())
+                        .build())
+                .toList();
+
+        List<FileDto> allFiles = new ArrayList<>();
+        allFiles.addAll(portfolioDtos);
+        allFiles.addAll(resumeDtos);
+        allFiles.addAll(scriptDtos);
+
+        // 최신순으로 정렬
+        allFiles.sort(Comparator.comparing(FileDto::getUploadedAt).reversed());
+
+        MyPageResponseDto myPageResponseDto = MyPageResponseDto.builder()
+                .profile(profileDto)
+                .summary(null)
+                .file(allFiles) // 통합된 파일 리스트를 전달
+                .build();
+
+        return myPageResponseDto;
+
     }
 }

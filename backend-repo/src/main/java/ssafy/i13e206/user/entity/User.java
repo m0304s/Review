@@ -60,4 +60,8 @@ public class User {
         this.socials.add(socialLogin);
         socialLogin.setUser(this);
     }
+
+    public void updateLastModifiedDate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }
