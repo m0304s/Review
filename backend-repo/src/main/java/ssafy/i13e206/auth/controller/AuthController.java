@@ -111,4 +111,19 @@ public class AuthController {
                     .body(ApiResponse.error(400, e.getMessage()));
         }
     }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<TokenRefreshResponseDto>> refreshAccessToken(
+            @RequestBody TokenRefreshRequestDto tokenRefreshRequestDto) {
+
+        try {
+            TokenRefreshResponseDto tokenRefreshResponseDto = authService.refreshAccessToken(tokenRefreshRequestDto.getRefreshToken());
+            return ResponseEntity.ok(ApiResponse.success("Access Token이 성공적으로 재발급되었습니다.", tokenRefreshResponseDto));
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error(400, e.getMessage()));
+        }
+
+    }
 }
