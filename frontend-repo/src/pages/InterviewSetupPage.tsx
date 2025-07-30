@@ -3,7 +3,7 @@
 
 import { useEffect } from 'react';
 import Header from '@/layout/Header';
-import InterviewSetup from '@/components/interview/InterviewSetup';
+import InterviewSetup from '@/components/interview/setup/InterviewSetup';
 import { useInterviewSetupStore } from '@/store/interviewSetupStore';
 
 export default function InterviewSetupPage() {

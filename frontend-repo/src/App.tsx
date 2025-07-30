@@ -7,6 +7,8 @@ import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import RegisterPage from "@/pages/RegisterPage"; // 추후 구현
 // 면접 준비 플로우 페이지 import
 import InterviewSetupPage from "@/pages/InterviewSetupPage";
+import InterviewSessionPage from "@/pages/InterviewSessionPage";
+import InterviewGuidePage from "./pages/InterviewGuidePage";
 //  404 NotFound 페이지 import
 import NotFoundPage from "@/pages/NotFoundPage";
 
@@ -25,6 +27,8 @@ function App() {
 
         {/* 면접 준비 (면접 유형/서류 업로드 등) */}
         <Route path="/interview" element={<InterviewSetupPage />} />
+        <Route path="/interview/guide" element={<InterviewGuidePage />} />
+        <Route path="/interview/session" element={<InterviewSessionPage />} />
         
         {/* 필요시 404 NotFound 등 추가 */}
         <Route path="*" element={<NotFoundPage />} />

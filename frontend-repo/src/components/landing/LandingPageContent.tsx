@@ -1,30 +1,6 @@
 // src/components/landing/LandingPageContent.tsx
 import { useNavigate } from 'react-router-dom';
-// import { featuresData, howToSectionsData } from '@/data/landingPageData';
-
-// 임시 더미 데이터 (빌드 통과용)
-const featuresData = [
-  { imgSrc: '', alt: '', title: 'AI 평가', description: 'AI가 실시간으로 면접을 평가합니다.' },
-  { imgSrc: '', alt: '', title: '맞춤 피드백', description: '내 약점과 강점을 분석해줍니다.' },
-  { imgSrc: '', alt: '', title: '결과 리포트', description: '면접 결과를 보기 쉽게 제공합니다.' },
-];
-
-const howToSectionsData = [
-  {
-    title: 'AI 면접 준비',
-    subtitle: '시작하기',
-    description: '간단하게 가입하고 면접을 시작하세요.',
-    imageUrl: '',
-    imageAlt: '시작 이미지',
-  },
-  {
-    title: 'AI 분석',
-    subtitle: '실시간 분석',
-    description: '답변을 실시간으로 분석해줍니다.',
-    imageUrl: '',
-    imageAlt: '분석 이미지',
-  },
-];
+import { featuresData, howToSectionsData } from '@/data/landingPageData';
 
 // HeroSection의 내용을 여기에 통합합니다.
 const HeroSection = () => {
