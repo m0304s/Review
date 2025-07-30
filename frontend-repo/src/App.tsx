@@ -5,6 +5,10 @@ import ProfilePage from "./pages/ProfilePage";
 import LoginPage from "@/pages/LoginPage";
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import RegisterPage from "@/pages/RegisterPage"; // 추후 구현
+// 면접 준비 플로우 페이지 import
+import InterviewSetupPage from "@/pages/InterviewSetupPage";
+//  404 NotFound 페이지 import
+import NotFoundPage from "@/pages/NotFoundPage";
 
 function App() {
   return (
@@ -18,8 +22,12 @@ function App() {
         <Route path="/auth/login" element={<LoginPage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/register" element={<RegisterPage />} /> {/* 추후 파일 연결 */}
+
+        {/* 면접 준비 (면접 유형/서류 업로드 등) */}
+        <Route path="/interview" element={<InterviewSetupPage />} />
         
         {/* 필요시 404 NotFound 등 추가 */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
