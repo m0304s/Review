@@ -9,6 +9,9 @@ import RegisterPage from "@/pages/RegisterPage"; // 추후 구현
 import InterviewSetupPage from "@/pages/InterviewSetupPage";
 import InterviewSessionPage from "@/pages/InterviewSessionPage";
 import InterviewGuidePage from "./pages/InterviewGuidePage";
+// 결과 관련 페이지 import
+import ResultsListPage from "@/pages/ResultsListPage"; // 결과 목록 페이지
+import ResultDetailPage from "@/pages/ResultDetailPage"; // 결과 상세 페이지
 //  404 NotFound 페이지 import
 import NotFoundPage from "@/pages/NotFoundPage";
 
@@ -30,6 +33,10 @@ function App() {
         <Route path="/interview/guide" element={<InterviewGuidePage />} />
         <Route path="/interview/session" element={<InterviewSessionPage />} />
         
+        {/* 결과(Results) 관련 라우트 */}
+        <Route path="/results" element={<ResultsListPage />} />
+        <Route path="/results/:id" element={<ResultDetailPage />} />
+
         {/* 필요시 404 NotFound 등 추가 */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
