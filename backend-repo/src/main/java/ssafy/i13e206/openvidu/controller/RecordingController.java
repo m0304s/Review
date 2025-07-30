@@ -1,4 +1,4 @@
-package ssafy.i13e206.interview.controller;
+package ssafy.i13e206.openvidu.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -6,10 +6,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import ssafy.i13e206.interview.dto.RecordingResponse;
-import ssafy.i13e206.interview.dto.StartRecordingRequest;
-import ssafy.i13e206.interview.dto.StopRecordingRequest;
-import ssafy.i13e206.interview.service.RecordingService;
+import ssafy.i13e206.openvidu.dto.RecordingResponse;
+import ssafy.i13e206.openvidu.dto.StartRecordingRequest;
+import ssafy.i13e206.openvidu.dto.StopRecordingRequest;
+import ssafy.i13e206.openvidu.service.RecordingService;
 
 @RestController
 @RequiredArgsConstructor

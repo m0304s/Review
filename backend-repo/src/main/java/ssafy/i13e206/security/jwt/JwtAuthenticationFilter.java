@@ -48,7 +48,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    // ▼▼▼ 이 메서드를 확인하고 아래와 같이 수정해주세요. ▼▼▼
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         // 헤더가 존재하고 "Bearer "로 시작하는지 확인 후, 순수 토큰 반환
