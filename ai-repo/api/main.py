@@ -116,11 +116,12 @@ async def process_analysis_request(request: dict):
             segment_intents.append({"start": s, "end": e, "text": sent, "intent": intent})
         logger.info(f"의도 분석 완료: {len(segment_intents)}개 세그먼트 ({vid})")
         
+        # --- 얼굴 표정 분석 ---
         logger.info(f"표정 분석 시작... ({vid})")
         frames = await extract_frames_per_second(path)
         expressions = []
         for idx, frame in enumerate(frames):
-            res = await expression_analyzer.analyze_expression(frame)
+            res = expression_analyzer.analyze_expression(frame)
             expressions.append({
                 "second": idx + 1,
                 "expression": res.get("expression", "UNKNOWN"),
