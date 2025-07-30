@@ -1,24 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { useAuthStore } from '@/store/authStore';
-// import { useQuery } from '@tanstack/react-query';
-// import type { Document } from '@/types/document';
-// import { getMyDocumentsAPI } from '@/api/profile';
+import { useQuery } from '@tanstack/react-query';
+import { getMyPageData } from '@/api/profile';
+import type { MyPageData } from '@/types/document';
 
-import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiEdit, FiFileText } from 'react-icons/fi';
+import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiFileText } from 'react-icons/fi';
 
 import DocumentsList from '@/components/profile/DocumentsList';
 import WithdrawalModal from './modal/WithdrawalModal';
-import EditProfileModal from './modal/EditProfileModal';
 import ChangePasswordModal from './modal/ChangePasswordModal';
 
 // =================================================================
 // 1. ProfileHeader의 UI
 // =================================================================
-const ProfileHeaderContent = () => {
-  const { user } = useAuthStore();
-  const userStats = { completedInterviews: 12, totalPracticeTime: '4시간' };
+const ProfileHeaderContent = ({ profile, summary }: { profile?: MyPageData['profile']; summary?: MyPageData['summary'] }) => {
+  const totalPracticeHours = summary ? (summary.totalPracticeSeconds / 3600).toFixed(1) : 0;
 
   return (
     <div className="bg-gradient-to-r from-gray-600 to-gray-800 rounded-2xl p-8 mb-8 text-white">
@@ -27,7 +24,7 @@ const ProfileHeaderContent = () => {
           <FiUser className="text-2xl" />
         </div>
         <div>
-          <h1 className="text-3xl font-bold">{user?.name || '사용자'}</h1>
+          <h1 className="text-3xl font-bold">{profile?.username || '사용자'}</h1>
           <p className="text-gray-100 text-lg">AI 면접 코칭과 함께 성장하세요</p>
         </div>
       </div>
@@ -36,7 +33,7 @@ const ProfileHeaderContent = () => {
           <div className="flex items-center space-x-3">
             <FiCalendar className="text-2xl text-gray-300" />
             <div>
-              <div className="text-2xl font-bold">{userStats.completedInterviews}회</div>
+              <div className="text-2xl font-bold">{summary?.completedInterviewCount || 0}회</div>
               <div className="text-sm text-gray-100">완료한 면접</div>
             </div>
           </div>
@@ -45,7 +42,7 @@ const ProfileHeaderContent = () => {
           <div className="flex items-center space-x-3">
             <FiClock className="text-2xl text-gray-300" />
             <div>
-              <div className="text-2xl font-bold">{userStats.totalPracticeTime}</div>
+              <div className="text-2xl font-bold">{totalPracticeHours}시간</div>
               <div className="text-sm text-gray-100">총 연습 시간</div>
             </div>
           </div>
@@ -58,10 +55,8 @@ const ProfileHeaderContent = () => {
 // =================================================================
 // 2. ProfileInfo의 UI와 Modal 상태 관리
 // =================================================================
-const ProfileInfoContent = () => {
-  const { user } = useAuthStore();
+const ProfileInfoContent = ({ profile }: { profile?: MyPageData['profile'] }) => {
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   return (
@@ -72,13 +67,7 @@ const ProfileInfoContent = () => {
             <h2 className="text-2xl font-bold text-gray-900">회원 정보</h2>
             <p className="text-gray-600 mt-1">면접에 필요한 기본 정보를 관리하세요</p>
           </div>
-          <button 
-            onClick={() => setIsEditModalOpen(true)}
-            className="bg-white text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 border flex items-center"
-          >
-            <FiEdit className="w-4 h-4 mr-2" />
-            정보 수정
-          </button>
+
         </div>
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
@@ -88,15 +77,15 @@ const ProfileInfoContent = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">이름</label>
-              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{user?.name || '정보 없음'}</p>
+              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.username || '정보 없음'}</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">이메일</label>
-              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{user?.email || '정보 없음'}</p>
+              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.email || '정보 없음'}</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">아이디</label>
-              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{user?.email?.split('@')[0] || '정보 없음'}</p>
+              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.id || '정보 없음'}</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
@@ -136,7 +125,6 @@ const ProfileInfoContent = () => {
         </div>
       </div>
       <WithdrawalModal isOpen={isWithdrawModalOpen} onClose={() => setIsWithdrawModalOpen(false)} />
-      <EditProfileModal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} />
       <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={() => setIsPasswordModalOpen(false)} />
     </>
   );
@@ -180,20 +168,31 @@ const ProfileTabsContent = ({ activeTab, setActiveTab }: ProfileTabsProps) => {
 
 // =================================================================
 // 4. 최종 통합 컴포넌트: ProfileView
-//    - ProfilePage의 상태 관리 로직(activeTab, useQuery)을 가져옴
-//    - 위에서 정의한 Content 컴포넌트들을 조합
 // =================================================================
 export default function ProfileView() {
   const [activeTab, setActiveTab] = useState('profile');
 
+  const { data, isLoading, isError, error } = useQuery<MyPageData, Error>({
+    queryKey: ['myPageData'],
+    queryFn: getMyPageData,
+  });
+
+  if (isLoading) {
+    return <div className="text-center p-10">로딩 중...</div>;
+  }
+
+  if (isError) {
+    return <div className="text-center p-10 text-red-500">오류 발생: {error.message}</div>;
+  }
+
   return (
     <div className="max-w-6xl mx-auto">
-      <ProfileHeaderContent />
+      <ProfileHeaderContent profile={data?.profile} summary={data?.summary} />
       <div className="bg-white rounded-2xl shadow-sm mb-8 overflow-hidden">
         <ProfileTabsContent activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="p-8">
-          {activeTab === 'profile' && <ProfileInfoContent />}
-          {activeTab === 'documents' && <DocumentsList />}
+          {activeTab === 'profile' && <ProfileInfoContent profile={data?.profile} />}
+          {activeTab === 'documents' && <DocumentsList initialDocuments={data?.file || []} />}
         </div>
       </div>
     </div>

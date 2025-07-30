@@ -1,27 +1,37 @@
 // src/data/mockDocumentsData.ts
-import type { Document } from '@/types/document';
-  
-  export const mockDocumentsData: Document[] = [
-    {
-      id: 'doc1',
-      fileName: '박현준_프론트엔드_이력서.pdf',
-      fileType: 'resume',
-      uploadDate: '2024년 7월 20일',
-      fileUrl: '/path/to/fake/resume.pdf',
-    },
-    {
-      id: 'doc2',
-      fileName: '포트폴리오_웹사이트_링크.url',
-      fileType: 'portfolio',
-      uploadDate: '2024년 7월 18일',
-      fileUrl: 'https://my-portfolio-site.com',
-    },
-    {
-      id: 'doc3',
-      fileName: '정보처리기사_자격증.jpg',
-      fileType: 'script',
-      uploadDate: '2024년 6월 1일',
-      fileUrl: '/path/to/fake/certificate.jpg',
-    },
-  ];
-  
+import type { ApiDocument } from '@/types/document';
+
+export const mockDocumentsData: ApiDocument[] = [
+  {
+    fileUuid: 'mock-uuid-resume-01',
+    fileType: 'resume',
+    company: '카카오',
+    job: '프론트엔드 개발자',
+    fileUrl: 'https://example.com/mock-resume-kakao.pdf',
+    uploadedAt: '2025-07-28T10:00:00.000Z',
+  },
+  {
+    fileUuid: 'mock-uuid-portfolio-01',
+    fileType: 'portfolio',
+    company: '네이버',
+    job: '백엔드 개발자',
+    fileUrl: 'https://example.com/mock-portfolio-naver.pdf',
+    uploadedAt: '2025-07-27T14:30:00.000Z',
+  },
+  {
+    fileUuid: 'mock-uuid-script-01',
+    fileType: 'script',
+    company: '토스',
+    job: '데브옵스 엔지니어',
+    fileUrl: 'https://example.com/mock-script-toss.pdf',
+    uploadedAt: '2025-07-26T18:45:00.000Z',
+  },
+  {
+    fileUuid: 'mock-uuid-resume-02',
+    fileType: 'resume',
+    company: '배달의민족',
+    job: 'iOS 개발자',
+    fileUrl: 'https://example.com/mock-resume-baemin.pdf',
+    uploadedAt: '2025-07-25T09:15:00.000Z',
+  },
+];

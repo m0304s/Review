@@ -40,10 +40,9 @@ export default function Statistics({ results }: StatisticsProps) {
 
   return (
     <Card>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <StatCard label="총 면접" value={stats.total} />
         <StatCard label="이번 달 면접" value={stats.thisMonth} />
-        <StatCard label="평균 점수" value={stats.averageScore} />
       </div>
     </Card>
   );
