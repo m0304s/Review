@@ -37,7 +37,7 @@ kobert_model = AutoModelForSequenceClassification.from_pretrained(
     KOBERT_MODEL_DIR,
     local_files_only=True
 ).to(DEVICE).eval()
-
+# 라벨 맵 (생략)...
 label_map = {
     # --- 태도 (Attitude) ---
     0: '태도(창의성)',
@@ -101,7 +101,6 @@ label_map = {
     50: '기술/지식(브랜드 전략)',
     51: '기술/지식(영업 경험)'
 }
-
 def predict_intent(text: str) -> str:
     inputs = tokenizer(
         text,
@@ -181,6 +180,7 @@ async def startup_event():
     loop.create_task(consume_requests())
 
 async def consume_requests():
+    print("consume_requests 수신")
     for msg in consumer:
         try:
             req = msg.value
