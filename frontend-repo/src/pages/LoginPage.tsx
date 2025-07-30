@@ -8,8 +8,8 @@ import AuthLayout from '@/layout/AuthLayout';
 import SocialLoginButtons from '@/components/auth/SocialLoginButtons';
 
 const LoginPage = () => {
-  const [id, setId] = useState('testuser');
-  const [password, setPassword] = useState('123456');
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
 
@@ -20,6 +20,13 @@ const LoginPage = () => {
       login(data);
       // 로그인 성공 후, 사용자를 랜딩 페이지로 이동시킵니다.
       navigate('/');
+    },
+    onError: (error) => {
+      // 로그인 실패 시 전체 응답 출력
+      console.error('로그인 실패 - 전체 응답:', error);
+      console.error('에러 응답 데이터:', error.response?.data);
+      console.error('에러 상태 코드:', error.response?.status);
+      console.error('에러 헤더:', error.response?.headers);
     },
   });
 
@@ -36,7 +43,7 @@ const LoginPage = () => {
             className="p-4 mb-4 text-sm text-red-700 bg-red-100 rounded-lg"
             role="alert"
           >
-            <span className="font-medium">로그인 실패:</span> {error.message}
+            <span className="font-medium">로그인 실패:</span> {error.response?.data?.message || error.message}
           </div>
         )}
         <div>

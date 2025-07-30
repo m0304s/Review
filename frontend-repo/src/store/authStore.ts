@@ -42,6 +42,9 @@ interface AuthState {
   login: (loginResponse: any) => void; // 로그인 응답 전체를 받아서 처리
   logout: () => void;
   
+  // 토큰 갱신 액션 (AccessToken만 업데이트)
+  refreshAccessToken: (newAccessToken: string) => void;
+  
   // 회원가입 액션
   setRegisterStep: (step: number) => void;
   updateRegisterFormData: (data: Partial<RegisterFormData>) => void;
@@ -70,7 +73,7 @@ const initialForgotPasswordState: ForgotPasswordState = {
   email: '',
 };
 
-const initialState: Omit<AuthState, 'login' | 'logout' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
+const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
   isLoggedIn: false,
   user: null,
   accessToken: null,
@@ -114,6 +117,15 @@ export const useAuthStore = create<AuthState>()(
           loginType: null,
           token: null 
         });
+      },
+      
+      // 토큰 갱신 시 AccessToken만 업데이트
+      refreshAccessToken: (newAccessToken) => {
+        set((state) => ({ 
+          ...state,
+          accessToken: newAccessToken,
+          token: newAccessToken // 기존 호환성을 위해 동일하게 설정
+        }));
       },
       
       // 회원가입 액션들
