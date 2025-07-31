@@ -38,14 +38,14 @@ public class AuthController {
 
             Cookie accessTokenCookie = new Cookie("accessToken", loginResponse.getAccessToken());
             accessTokenCookie.setHttpOnly(true);
-//            accessTokenCookie.setSecure(true); //HTTPS 환경에서만
+            accessTokenCookie.setSecure(true); //HTTPS 환경에서만
             accessTokenCookie.setPath("/");
             accessTokenCookie.setMaxAge((int) ACCESS_TOKEN_COOKIE_EXPIRATION);
             response.addCookie(accessTokenCookie);
 
             Cookie refreshTokenCookie = new Cookie("refreshToken", loginResponse.getRefreshToken());
             refreshTokenCookie.setHttpOnly(true);
-//            refreshTokenCookie.setSecure(true); //HTTPS 환경에서만
+            refreshTokenCookie.setSecure(true); //HTTPS 환경에서만
             refreshTokenCookie.setPath("/");
             refreshTokenCookie.setMaxAge((int) REFRESH_TOKEN_COOKIE_EXPIRATION);
             response.addCookie(refreshTokenCookie);
