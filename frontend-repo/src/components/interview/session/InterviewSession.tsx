@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getInterviewQuestionsAPI } from '@/api/interview';
 import ProgressBar from './ProgressBar';
@@ -8,7 +8,27 @@ import CompletionScreen from './CompletionScreen';
 import PTInterviewLayout from './PTInterviewLayout';
 import type { InterviewData } from '@/types/interview';
 import { motion } from 'framer-motion';
-import { Video, MicOff, Loader, AlertTriangle, Timer } from 'lucide-react';
+import { Video, Loader, AlertTriangle, Timer } from 'lucide-react';
+import UserVideo from './UserVideo';
+import { useOpenVidu } from '@/hooks/useOpenVidu';
+
+const [mySessionId] = useState('SessionA');
+const [myUserName] = useState('User' + Math.floor(Math.random() * 100));
+
+const {
+  // session,
+  publisher,
+  // subscribers,
+  joinSession,
+  leaveSession
+} = useOpenVidu(mySessionId, myUserName);
+
+useEffect(() => {
+  joinSession();
+  return () => {
+    leaveSession();
+  };
+}, []);
 
 // --- 상태 및 리듀서 단순화 ---
 interface InterviewState {
@@ -76,44 +96,44 @@ const initialState: InterviewState = {
 
 // --- UI 컴포넌트 ---
 
-const UserVideoWithGuide = () => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState<string | null>(null);
+// const UserVideoWithGuide = () => {
+//   const videoRef = useRef<HTMLVideoElement>(null);
+//   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    const startWebcam = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        if (videoRef.current) videoRef.current.srcObject = stream;
-        setError(null);
-      } catch (err) {
-        setError("카메라/마이크에 접근할 수 없습니다. 권한을 확인해주세요.");
-      }
-    };
-    startWebcam();
-    return () => stream?.getTracks().forEach(track => track.stop());
-  }, []);
+//   useEffect(() => {
+//     let stream: MediaStream | null = null;
+//     const startWebcam = async () => {
+//       try {
+//         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+//         if (videoRef.current) videoRef.current.srcObject = stream;
+//         setError(null);
+//       } catch (err) {
+//         setError("카메라/마이크에 접근할 수 없습니다. 권한을 확인해주세요.");
+//       }
+//     };
+//     startWebcam();
+//     return () => stream?.getTracks().forEach(track => track.stop());
+//   }, []);
 
-  return (
-    <div className="relative w-full h-full bg-gray-900 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
-      {error ? (
-        <div className="text-center text-red-400 p-4">
-          <MicOff className="w-12 h-12 mx-auto mb-4" />
-          <p>{error}</p>
-        </div>
-      ) : (
-        <>
-          <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
-          {/* 얼굴 가이드라인 */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-2/3 h-3/4 border-2 border-white/30 border-dashed rounded-full" />
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
+//   return (
+//     <div className="relative w-full h-full bg-gray-900 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
+//       {error ? (
+//         <div className="text-center text-red-400 p-4">
+//           <MicOff className="w-12 h-12 mx-auto mb-4" />
+//           <p>{error}</p>
+//         </div>
+//       ) : (
+//         <>
+//           <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
+//           {/* 얼굴 가이드라인 */}
+//           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+//             <div className="w-2/3 h-3/4 border-2 border-white/30 border-dashed rounded-full" />
+//           </div>
+//         </>
+//       )}
+//     </div>
+//   );
+// };
 
 const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
   const minutes = Math.floor(time / 60);
@@ -176,8 +196,12 @@ export default function InterviewSession({ interviewType }: { interviewType: str
       <div className="w-full h-full grid md:grid-cols-2 gap-8">
         {/* Left Panel: Camera */}
         <div className="flex flex-col">
-          <div className="flex-grow">
-            <UserVideoWithGuide />
+            <div className="flex-grow">
+            {publisher && (
+              <div className="rounded-lg overflow-hidden shadow-lg border border-white/20">
+                <UserVideo streamManager={publisher} />
+              </div>
+            )}
           </div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
             <button onClick={() => dispatch({ type: 'NEXT_QUESTION' })} className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center">
