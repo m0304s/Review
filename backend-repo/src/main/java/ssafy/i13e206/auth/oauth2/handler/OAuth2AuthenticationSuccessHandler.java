@@ -47,17 +47,10 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
         // 리다이렉트할 URL 생성
         String targetUrl = "https://i13e206.p.ssafy.io:8445/auth/callback";
-        getRedirectStrategy().sendRedirect(request, response, targetUrl);
+        getRedirectStrategy().sendRedirect(request, response, createRedirectUrl(jwtToken));
     }
 
     private void setTokenCookies(HttpServletResponse response, JwtToken jwtToken) {
-        // Access Token 쿠키 설정
-        Cookie accessTokenCookie = new Cookie("accessToken", jwtToken.getAccessToken());
-        accessTokenCookie.setHttpOnly(true);
-        accessTokenCookie.setSecure(true); // HTTPS 환경에서만 사용
-        accessTokenCookie.setPath("/");
-        accessTokenCookie.setMaxAge(ACCESS_TOKEN_COOKIE_EXPIRATION);
-        response.addCookie(accessTokenCookie);
 
         // Refresh Token 쿠키 설정
         Cookie refreshTokenCookie = new Cookie("refreshToken", jwtToken.getRefreshToken());
@@ -68,15 +61,14 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         response.addCookie(refreshTokenCookie);
     }
 
-//    private String createRedirectUrl(JwtToken jwtToken) {
-//        // 리액트 앱의 콜백 URL
-//        String redirectUrl = "http://localhost:5173/auth/callback";
-//
-//        return UriComponentsBuilder.fromUriString(redirectUrl)
-//                .queryParam("accessToken", jwtToken.getAccessToken())
-//                .queryParam("refreshToken", jwtToken.getRefreshToken())
-//                .build()
-//                .encode(StandardCharsets.UTF_8)
-//                .toUriString();
-//    }
+    private String createRedirectUrl(JwtToken jwtToken) {
+        // 리액트 앱의 콜백 URL
+        String redirectUrl = "https://i13e206.p.ssafy.io:8445/auth/callback";
+
+        return UriComponentsBuilder.fromUriString(redirectUrl)
+                .queryParam("accessToken", jwtToken.getAccessToken())
+                .build()
+                .encode(StandardCharsets.UTF_8)
+                .toUriString();
+    }
 }
