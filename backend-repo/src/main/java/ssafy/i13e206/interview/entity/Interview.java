@@ -31,6 +31,15 @@ public class Interview {
     @Column(name = "interview_type", nullable = false)
     private InterviewType interviewType;
 
+    @Column(name = "enterprise_name", nullable = false)
+    private String enterpriseName;
+
+    @Column(name = "position", nullable = false)
+    private String position;
+
+    @Column(name = "interview_count", nullable = false)
+    private String interviewCount;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

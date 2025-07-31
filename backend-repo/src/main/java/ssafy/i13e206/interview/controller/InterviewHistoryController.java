@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ssafy.i13e206.global.dto.ApiResponse;
+import ssafy.i13e206.interview.dto.InterviewDetailResponseDto;
 import ssafy.i13e206.interview.dto.InterviewHistoryResponseDto;
 import ssafy.i13e206.interview.service.InterviewHistoryService;
 
@@ -35,7 +36,7 @@ public class InterviewHistoryController {
                     .body(ApiResponse.error(500, "server error!"));
         }
     }
-
+    
     @GetMapping("/pt/{interviewUuid}")
     public ResponseEntity<ApiResponse<InterviewHistoryResponseDto>> getInterviewHistory(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String interviewUuid) {
         try {
@@ -50,4 +51,9 @@ public class InterviewHistoryController {
         }
     }
 
+    @GetMapping("/competency/{interviewUuid}")
+    public ResponseEntity<ApiResponse<InterviewDetailResponseDto>> getInterviewDetail(@PathVariable String interviewUuid) {
+        InterviewDetailResponseDto result = interviewHistoryService.getDetailInterview(interviewUuid);
+        return ResponseEntity.ok(ApiResponse.success("인터뷰 조회가 완료되었습니다.", result));
+    }
 }
