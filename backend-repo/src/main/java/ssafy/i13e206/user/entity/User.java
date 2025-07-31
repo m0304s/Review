@@ -24,7 +24,7 @@ public class User {
     @Column(name = "user_uuid", length = 36)
     private String userUuid;
 
-    @Column(length = 10, nullable = false)
+    @Column(length = 100, nullable = false)
     private String username;
 
     @Column(length = 255, nullable = false, unique = true)

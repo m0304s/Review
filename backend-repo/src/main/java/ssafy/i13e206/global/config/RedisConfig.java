@@ -10,6 +10,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.repository.configuration.EnableRedisRepositories;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
+
 @Configuration
 @EnableRedisRepositories
 public class RedisConfig {
@@ -38,4 +39,6 @@ public class RedisConfig {
 
         return redisTemplate;
     }
+    
+
 }
