@@ -4,6 +4,22 @@ import { useRegisterStore } from '@/store/authStore';
 import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 
+// API 응답 타입 설정: 아이디 중복 확인 
+interface CheckIdResponse {
+  result: {
+    duplicated: boolean;
+  };
+  message?: string;
+}
+
+// API 응답 타입 설정: 이메일 중복
+interface VerifyEmailResponse {
+  result?: {
+    isVerified: boolean;
+  };
+  message?: string;
+}
+
 const RegisterPage = () => {
   const { step, formData, setStep, updateFormData, reset } = useRegisterStore();
   
@@ -88,13 +104,12 @@ const RegisterPage = () => {
     }
 
     try {
-      const response: any = await checkIdAPI(formData.id);
-      
+      const response = await checkIdAPI(formData.id) as unknown as CheckIdResponse;
       if (response.result.duplicated) {
-        setIdCheckMessage({ message: response.message || '이미 사용 중인 아이디입니다.', type: 'error' });
+        setIdCheckMessage({ message: '이미 사용 중인 아이디입니다.', type: 'error' });
         setIsIdChecked(false);
       } else {
-        setIdCheckMessage({ message: response.message || '사용 가능한 아이디입니다.', type: 'success' });
+        setIdCheckMessage({ message: '사용 가능한 아이디입니다.', type: 'success' });
         setIsIdChecked(true);
         setErrors(prev => ({ ...prev, id: undefined }));
       }
@@ -171,15 +186,15 @@ const RegisterPage = () => {
 
   const handleVerifyCode = async () => {
     try {
-      const response: any = await verifyEmailCodeAPI(formData.email, verificationCode);
+      const response = await verifyEmailCodeAPI(formData.email, verificationCode) as unknown as VerifyEmailResponse;
       
-      if (response.result?.verified) {
+      if (response.result?.isVerified) {
         setIsVerified(true);
         setTimer(0); // Stop timer when verification is successful
         setErrors(prev => ({ ...prev, verificationCode: undefined }));
       } else {
         setIsVerified(false);
-        setErrors(prev => ({ ...prev, verificationCode: response.message || '인증코드가 올바르지 않습니다.' }));
+        setErrors(prev => ({ ...prev, verificationCode: '인증코드가 올바르지 않습니다.' }));
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : '인증코드 확인 중 오류가 발생했습니다.';

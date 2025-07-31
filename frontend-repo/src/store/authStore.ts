@@ -3,6 +3,20 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User } from '@/types/user';
 
+// 로그인 API 응답 타입
+interface LoginResponse {
+  result: {
+    userInfo: {
+      id: string;
+      username: string;
+    };
+    accessToken: string;
+    refreshToken: string;
+    tokenType: string;
+    loginType: string;
+  };
+}
+
 // 회원가입 폼에서 관리할 데이터 타입
 interface RegisterFormData {
   id: string;
@@ -39,7 +53,7 @@ interface AuthState {
   forgotPassword: ForgotPasswordState;
   
   // 로그인 액션
-  login: (loginResponse: any) => void; // 로그인 응답 전체를 받아서 처리
+  login: (loginResponse: LoginResponse) => void;
   logout: () => void;
   
   // 토큰 갱신 액션 (AccessToken만 업데이트)
@@ -89,7 +103,7 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       ...initialState,
-      login: (loginResponse) => {
+      login: (loginResponse: LoginResponse) => {
         const { result } = loginResponse;
         const userData: User = {
           id: result.userInfo.id,
