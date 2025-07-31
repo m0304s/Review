@@ -32,4 +32,6 @@ public interface InterviewRepository extends JpaRepository<Interview, String> {
             "FROM Interview i " +
             "WHERE i.user = :user AND i.finishedAt IS NOT NULL")
     long findTotalPracticeSecondsByUser(@Param("user") User user);
+
+    void deleteByUser(User user);
 }
