@@ -2,12 +2,13 @@ import os
 import asyncio
 import json
 import logging
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from contextlib import asynccontextmanager
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 import whisper
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from scraper import scrape_calendar_for_ids, scrape_recruit_details
 import re
 
 # 실제 분석 모듈을 임포트합니다. 이 파일들이 프로젝트 내에 존재해야 합니다.
@@ -203,3 +204,44 @@ app = FastAPI(
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
+@app.post("/api/v1/scrape-jobs", summary="모든 채용 공고 스크레이핑 실행")
+def run_full_scraping_process():
+    """
+    전체 스크레이핑 프로세스를 동기적으로 실행하고 결과를 반환합니다.
+    1. 채용 달력에서 모든 공고 ID를 가져옵니다.
+    2. 각 ID에 대해 상세 정보를 순차적으로 스크레이핑합니다.
+    3. 모든 결과를 취합하여 JSON으로 반환합니다.
+    """
+    try:
+        # 1단계: 모든 공고 ID 가져오기
+        job_ids = scrape_calendar_for_ids()
+        
+        if not job_ids:
+            raise HTTPException(status_code=404, detail="스크레이핑할 채용 공고를 찾을 수 없습니다.")
+
+        # 2단계: 각 공고의 상세 정보 순차적 스크레이핑
+        all_results = []
+        # (테스트를 위해 처음 5개만 실행하려면 -> for job_id in job_ids[:5]:)
+        for job_id in job_ids:
+            # scrape_recruit_details는 각 공고(기업)에 대한 단일 JSON 객체를 반환합니다.
+            details = scrape_recruit_details(job_id)
+            if details:
+                # 성공적으로 스크레이핑된 결과만 리스트에 추가합니다.
+                all_results.append(details)
+        
+        logger.info(f"총 {len(all_results)}개의 공고에 대한 상세 정보 스크레이핑 완료.")
+        
+        # 3단계: 최종 결과 반환
+        return {
+            "status": "success",
+            "totalJobsFound": len(job_ids),
+            "jobsScraped": len(all_results),
+            "data": all_results
+        }
+    except HTTPException as e:
+        # 미리 정의된 HTTP 예외는 그대로 전달합니다.
+        raise e
+    except Exception as e:
+        logger.error(f"전체 스크레이핑 프로세스 중 예측하지 못한 오류 발생: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="서버 내부 오류가 발생했습니다.")
