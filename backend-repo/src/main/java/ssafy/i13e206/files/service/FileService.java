@@ -21,6 +21,7 @@ import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.global.util.S3Uploader;
+import ssafy.i13e206.gpt.service.GmsDirectService;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 import org.springframework.ai.embedding.*;
@@ -44,8 +45,8 @@ public class FileService {
     private final PortfolioRepository portfolioRepository;
     private final UserRepository userRepository;
     private final S3Uploader s3Uploader;
-    private final VectorStore vectorStore;
-    private final EmbeddingModel embeddingModel;
+//    private final VectorStore vectorStore;
+    private final GmsDirectService gmsDirectService;
 
 
     @Transactional
@@ -69,23 +70,23 @@ public class FileService {
 
         saveFileMetadataToRDB(fileUrl.toString(), fileUuid, req, fileType, user);
         // Vector DB에 PDF 텍스트 내용 저장
-        try {
-            String text = parsePdf(file);
-            Document document = new Document(
-                    text,
-                    Map.of(
-                            "fileUuid", fileUuid,
-                            "fileType", fileType.name(),
-                            "enterpriseName", req.getEnterpriseName(),
-                            "position", req.getPosition(),
-                            "userId", userDetails.getUsername()
-                    )
-            );
-            vectorStore.add(List.of(document));
-        } catch (IOException e) {
-            System.err.println("PDF 파싱 또는 VectorDB 저장에 실패했습니다. fileUuid: " + fileUuid);
-            throw new IOException("PDF 처리 중 오류가 발생했습니다.", e);
-        }
+//        try {
+//            String text = parsePdf(file);
+//            Document document = new Document(
+//                    text,
+//                    Map.of(
+//                            "fileUuid", fileUuid,
+//                            "fileType", fileType.name(),
+//                            "enterpriseName", req.getEnterpriseName(),
+//                            "position", req.getPosition(),
+//                            "userId", userDetails.getUsername()
+//                    )
+//            );
+//            vectorStore.add(List.of(document));
+//        } catch (IOException e) {
+//            System.err.println("PDF 파싱 또는 VectorDB 저장에 실패했습니다. fileUuid: " + fileUuid);
+//            throw new IOException("PDF 처리 중 오류가 발생했습니다.", e);
+//        }
         String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
         return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
     }
