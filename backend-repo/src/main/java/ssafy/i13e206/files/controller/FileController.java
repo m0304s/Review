@@ -1,7 +1,9 @@
 package ssafy.i13e206.files.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -24,7 +26,8 @@ public class FileController {
 
     private final FileService fileService;
 
-    @PostMapping("")
+    @Operation(summary = "파일 업로드", description = "PDF 형식의 이력서 및 포트폴리오 파일을 업로드합니다. 이력서는 필수입니다.")
+    @PostMapping(value = "", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<List<FileResponseDto>>> uploadFiles(
             @AuthenticationPrincipal UserDetails userDetails,
             @ModelAttribute FileRequestDto req

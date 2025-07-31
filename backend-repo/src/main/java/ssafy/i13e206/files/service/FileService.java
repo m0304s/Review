@@ -1,6 +1,12 @@
 package ssafy.i13e206.files.service;
 
+import java.io.InputStream;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +22,8 @@ import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.global.util.S3Uploader;
 import ssafy.i13e206.user.entity.User;
-import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
+import org.springframework.ai.embedding.*;
 
 import java.io.IOException;
 import java.net.URL;
@@ -38,6 +44,9 @@ public class FileService {
     private final PortfolioRepository portfolioRepository;
     private final UserRepository userRepository;
     private final S3Uploader s3Uploader;
+    private final VectorStore vectorStore;
+    private final EmbeddingModel embeddingModel;
+
 
     @Transactional
     public FileResponseDto uploadAndSaveFile(
@@ -46,7 +55,7 @@ public class FileService {
             FileType fileType,
             UserDetails userDetails
     ) throws IOException {
-        URL fileUrl = s3Uploader.uploadFile(
+        URL fileUrl = s3Uploader.uploadFile(        // S3에 파일 업로드
                 file,
                 req.getEnterpriseName(),
                 req.getPosition(),
@@ -54,7 +63,39 @@ public class FileService {
                 userDetails
         );
 
-        return saveFileMetadata(fileUrl, req, fileType, userDetails);
+        // RDB에 파일 메타데이터 저장
+        String fileUuid = UUID.randomUUID().toString();
+        User user = getUserFromUserDetails(userDetails);
+
+        saveFileMetadataToRDB(fileUrl.toString(), fileUuid, req, fileType, user);
+        // Vector DB에 PDF 텍스트 내용 저장
+        try {
+            String text = parsePdf(file);
+            Document document = new Document(
+                    text,
+                    Map.of(
+                            "fileUuid", fileUuid,
+                            "fileType", fileType.name(),
+                            "enterpriseName", req.getEnterpriseName(),
+                            "position", req.getPosition(),
+                            "userId", userDetails.getUsername()
+                    )
+            );
+            vectorStore.add(List.of(document));
+        } catch (IOException e) {
+            System.err.println("PDF 파싱 또는 VectorDB 저장에 실패했습니다. fileUuid: " + fileUuid);
+            throw new IOException("PDF 처리 중 오류가 발생했습니다.", e);
+        }
+        String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
+        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
+    }
+
+    private String parsePdf(MultipartFile file) throws IOException {
+        try (InputStream inputStream = file.getInputStream();
+             PDDocument document = PDDocument.load(inputStream)) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            return stripper.getText(document);
+        }
     }
 
     private User getUserFromUserDetails(UserDetails userDetails) {
@@ -63,24 +104,20 @@ public class FileService {
 
     }
 
-    private FileResponseDto saveFileMetadata(
-            URL fileUrl,
+    private void saveFileMetadataToRDB(
+            String fileUrl,
+            String fileUuid,
             FileRequestDto req,
             FileType fileType,
-            UserDetails userDetails
+            User user
     ) {
-        String fileUuid = UUID.randomUUID().toString();
-        String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
-        User user = getUserFromUserDetails(userDetails);
-
         switch (fileType) {
             case SCRIPT:
                 ScriptFile scriptFile = ScriptFile.builder()
                         .scriptFileUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
-                        .scriptUrl(fileUrl.toString())
-                        .scriptUploadedAt(LocalDateTime.parse(uploadedAt))
+                        .scriptUrl(fileUrl)
                         .user(user)
                         .build();
                 scriptRepository.save(scriptFile);
@@ -90,8 +127,7 @@ public class FileService {
                         .resumeUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
-                        .resumeUrl(fileUrl.toString())
-                        .resumeUploadedAt(LocalDateTime.parse(uploadedAt))
+                        .resumeUrl(fileUrl)
                         .user(user)
                         .build();
                 resumeRepository.save(resume);
@@ -101,8 +137,7 @@ public class FileService {
                         .portfolioUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
-                        .portfolioUrl(fileUrl.toString())
-                        .portfolioUploadedAt(LocalDateTime.parse(uploadedAt))
+                        .portfolioUrl(fileUrl)
                         .user(user)
                         .build();
                 portfolioRepository.save(portfolio);
@@ -110,8 +145,6 @@ public class FileService {
             default:
                 throw new IllegalArgumentException("지원하지 않는 파일 형식입니다: " + fileType);
         }
-
-        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
     }
 
     @Transactional
