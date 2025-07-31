@@ -7,6 +7,11 @@ import { useAuthStore } from '@/store/authStore';
 import { loginAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 import SocialLoginButtons from '@/components/auth/SocialLoginButtons';
+import type { AxiosError } from 'axios';
+
+interface ErrorResponse {
+  message: string;
+}
 
 // LoginResponse 타입 정의 (authStore와 동일)
 interface LoginResponse {
@@ -38,10 +43,11 @@ const LoginPage = () => {
     },
     onError: (error: AxiosError) => {
       // 로그인 실패 시 전체 응답 출력
-      console.error('로그인 실패 - 전체 응답:', error);
-      console.error('에러 응답 데이터:', error.response?.data);
-      console.error('에러 상태 코드:', error.response?.status);
-      console.error('에러 헤더:', error.response?.headers);
+      const axiosError = error as AxiosError;
+      console.error('로그인 실패 - 전체 응답:', axiosError);
+      console.error('에러 응답 데이터:', axiosError.response?.data);
+      console.error('에러 상태 코드:', axiosError.response?.status);
+      console.error('에러 헤더:', axiosError.response?.headers);
     },
   });
 
