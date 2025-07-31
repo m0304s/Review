@@ -7,9 +7,11 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ssafy.i13e206.global.dto.ApiResponse;
+import ssafy.i13e206.interview.dto.InterviewDetailResponseDto;
 import ssafy.i13e206.interview.dto.InterviewHistoryResponseDto;
 import ssafy.i13e206.interview.service.InterviewHistoryService;
 
@@ -35,4 +37,9 @@ public class InterviewHistoryController {
         }
     }
 
+    @GetMapping("/competency/{interviewUuid}")
+    public ResponseEntity<ApiResponse<InterviewDetailResponseDto>> getInterviewDetail(@PathVariable String interviewUuid) {
+        InterviewDetailResponseDto result = interviewHistoryService.getDetailInterview(interviewUuid);
+        return ResponseEntity.ok(ApiResponse.success("인터뷰 조회가 완료되었습니다.", result));
+    }
 }
