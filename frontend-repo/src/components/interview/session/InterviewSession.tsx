@@ -120,10 +120,11 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   useEffect(() => {
     joinSession();
+    console.log("[InterviewSession] publisher:", publisher);
     return () => {
       leaveSession();
     };
-  }, []);
+  }, [publisher]);
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId } = state;

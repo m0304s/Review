@@ -12,10 +12,13 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
 
   /** 2) 윈도우 언로드 시 정리(1회만 등록) */
   useEffect(() => {
+    console.log("[useOpenVidu] session:", session);
+    console.log("[useOpenVidu] publisher:", publisher);
+    console.log("[useOpenVidu] subscribers:", subscribers);
     const handleUnload = () => leaveSession();
     window.addEventListener('beforeunload', handleUnload);
     return () => window.removeEventListener('beforeunload', handleUnload);
-  }, []);
+  }, [session, publisher, subscribers]);
 
   /** 3) 세션 참여 */
   const joinSession = async () => {
