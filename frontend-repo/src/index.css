@@ -18,6 +18,11 @@ body {
   background: #fafbfc; /* or #fff, Tailwind에서 bg-white로 재정의 가능 */
 }
 
+/* OpenVidu subscriber/publisher name label */
+.ov-video-player .video-name {
+  display: none;
+}
+
 @layer utilities {
   .animate-fade-in {
     animation: fadeIn 0.5s ease-in-out;
