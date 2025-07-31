@@ -15,7 +15,15 @@ public interface InterviewRepository extends JpaRepository<Interview, String> {
 
     List<Interview> findByUser(User user);
 
-    @Query("SELECT count(i) FROM Interview i WHERE i.user = :user AND i.createdAt BETWEEN :startDate AND :endDate")
-    int countByUserAndCreatedAtBetween(@Param("user") User user, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    @Query("SELECT i FROM Interview i " +
+            "JOIN FETCH i.interviewSet is " +
+            "JOIN FETCH is.recruit r " +
+            "JOIN FETCH r.enterprise e " +
+            "JOIN FETCH is.resume " +
+            "LEFT JOIN FETCH is.portfolio " +
+            "LEFT JOIN FETCH is.scriptFile " +
+            "WHERE i.user = :user " +
+            "ORDER BY i.createdAt DESC")
+    List<Interview> findInterviewsWithDetailsByUser(@Param("user") User user);
 
 }
