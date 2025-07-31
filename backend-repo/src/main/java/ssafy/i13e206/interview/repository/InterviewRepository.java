@@ -26,4 +26,10 @@ public interface InterviewRepository extends JpaRepository<Interview, String> {
             "ORDER BY i.createdAt DESC")
     List<Interview> findInterviewsWithDetailsByUser(@Param("user") User user);
 
+    long countByUser(User user);
+
+    @Query("SELECT COALESCE(SUM(FUNCTION('TIMESTAMPDIFF', SECOND, i.createdAt, i.finishedAt)), 0) " +
+            "FROM Interview i " +
+            "WHERE i.user = :user AND i.finishedAt IS NOT NULL")
+    long findTotalPracticeSecondsByUser(@Param("user") User user);
 }
