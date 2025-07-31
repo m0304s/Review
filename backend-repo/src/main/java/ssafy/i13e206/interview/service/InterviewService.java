@@ -62,7 +62,6 @@ public class InterviewService {
                 .recruit(recruit)
                 .portfolio(portfolio)
                 .scriptFile(scriptFile)
-                .interviewType(InterviewType.valueOf(requestDto.getInterviewType()))
                 .build();
         interviewSetRepository.save(interviewSet);
 

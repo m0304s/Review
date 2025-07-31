@@ -1,39 +1,23 @@
 package ssafy.i13e206.interview.service;
 
-import org.springframework.cache.annotation.Cacheable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import ssafy.i13e206.company.entity.Enterprise;
 import ssafy.i13e206.company.entity.Recruit;
 import ssafy.i13e206.files.constant.FileType;
-import ssafy.i13e206.files.dto.response.FileListResponseDto;
-import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
-import ssafy.i13e206.files.entity.ScriptFile;
-import ssafy.i13e206.files.repository.PortfolioRepository;
-import ssafy.i13e206.files.repository.ResumeRepository;
-import ssafy.i13e206.files.repository.ScriptRepository;
-import ssafy.i13e206.interview.dto.InterviewHistoryDocumentDto;
-import ssafy.i13e206.interview.dto.InterviewHistoryResponseDto;
-import ssafy.i13e206.interview.dto.InterviewHistorySummaryDto;
+import ssafy.i13e206.interview.dto.*;
 import ssafy.i13e206.interview.entity.Interview;
 import ssafy.i13e206.interview.entity.InterviewSet;
+import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.InterviewRepository;
-import ssafy.i13e206.interview.repository.InterviewSetRepository;
-import ssafy.i13e206.user.constant.LoginType;
-import ssafy.i13e206.user.dto.response.FileDto;
-import ssafy.i13e206.user.dto.response.MyPageResponseDto;
-import ssafy.i13e206.user.dto.response.ProfileDto;
+import ssafy.i13e206.interview.repository.QuestionRepository;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
-import java.time.LocalDate;
+import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -44,6 +28,8 @@ public class InterviewHistoryService {
 
     private final UserRepository userRepository;
     private final InterviewRepository interviewRepository;
+    private final QuestionRepository questionRepository;
+    private final AnswerAttemptRepository answerAttemptRepository;
 
     public InterviewHistoryResponseDto getInterviewHistory(String username) {
         User user = userRepository.findById(username)
@@ -119,4 +105,48 @@ public class InterviewHistoryService {
                 .build();
     }
 
+    public InterviewDetailResponseDto getDetailInterview(String uuid) {
+        Interview interview = interviewRepository.findById(uuid)
+                .orElseThrow(() -> new RuntimeException("면접 정보를 찾을 수 없습니다."));
+
+        String time = calculateDuration(interview.getCreatedAt(), interview.getFinishedAt());
+
+        List<QuestionDto> questionDtos = questionRepository
+                .findByInterview_InterviewUuidOrderByQuestionNumber(uuid)
+                .stream()
+                .map(q -> {
+                    List<RetryDto> retries = answerAttemptRepository
+                            .findByQuestion_QuestionUuidOrderByAttemptNumber(q.getQuestionUuid())
+                            .stream()
+                            .map(a -> new RetryDto(
+                                    a.getVideoPath(),
+                                    q.getPurpose(),
+                                    q.getSuggestedAnswer(),
+                                    "AI 피드백 예시입니다.",
+                                    "개선 제안 예시입니다.",
+                                    new ArrayList<>(),
+                                    "전사 내용 예시입니다.",
+                                    List.of(new SegmentDto(0f, 2.3f, "예시 문장입니다.", "기술/지식"))
+                            ))
+                            .collect(Collectors.toList());
+
+                    return new QuestionDto(q.getQuestionNumber(), q.getQuestion(), retries);
+                }).collect(Collectors.toList());
+
+        return new InterviewDetailResponseDto(
+                interview.getInterviewUuid(),
+                interview.getEnterpriseName(),
+                interview.getPosition(),
+                interview.getInterviewType().name(),
+                interview.getCreatedAt().toString(),
+                time,
+                questionDtos
+        );
+    }
+
+    private String calculateDuration(LocalDateTime start, LocalDateTime end) {
+        Duration duration = Duration.between(start, end);
+        long seconds = duration.getSeconds();
+        return String.format("%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60);
+    }
 }
