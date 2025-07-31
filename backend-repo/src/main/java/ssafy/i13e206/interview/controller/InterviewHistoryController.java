@@ -36,6 +36,20 @@ public class InterviewHistoryController {
                     .body(ApiResponse.error(500, "server error!"));
         }
     }
+    
+    @GetMapping("/pt/{interviewUuid}")
+    public ResponseEntity<ApiResponse<InterviewHistoryResponseDto>> getInterviewHistory(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String interviewUuid) {
+        try {
+            InterviewHistoryResponseDto interviewHistoryResponse = interviewHistoryService.getInterviewHistory(userDetails.getUsername());
+            return ResponseEntity.ok(ApiResponse.success("면접 이력을 성공적으로 조회했습니다.", interviewHistoryResponse));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error(403, "접근 권한이 없습니다."));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
 
     @GetMapping("/competency/{interviewUuid}")
     public ResponseEntity<ApiResponse<InterviewDetailResponseDto>> getInterviewDetail(@PathVariable String interviewUuid) {

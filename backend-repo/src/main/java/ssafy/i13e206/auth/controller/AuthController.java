@@ -36,13 +36,6 @@ public class AuthController {
         try {
             LoginResponseDto loginResponse = authService.login(loginRequestDto);
 
-            Cookie accessTokenCookie = new Cookie("accessToken", loginResponse.getAccessToken());
-            accessTokenCookie.setHttpOnly(true);
-            accessTokenCookie.setSecure(true); //HTTPS 환경에서만
-            accessTokenCookie.setPath("/");
-            accessTokenCookie.setMaxAge((int) ACCESS_TOKEN_COOKIE_EXPIRATION);
-            response.addCookie(accessTokenCookie);
-
             Cookie refreshTokenCookie = new Cookie("refreshToken", loginResponse.getRefreshToken());
             refreshTokenCookie.setHttpOnly(true);
             refreshTokenCookie.setSecure(true); //HTTPS 환경에서만
@@ -53,6 +46,7 @@ public class AuthController {
             UserInfoResponseDto userInfoResponseDto = UserInfoResponseDto.builder()
                     .id(loginResponse.getUserInfo().getId())
                     .username(loginResponse.getUserInfo().getUsername())
+                    .accessToken(loginResponse.getAccessToken())
                     .loginType(loginResponse.getUserInfo().getLoginType())
                     .build();
 
@@ -72,11 +66,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<?>> logout(HttpServletRequest request, HttpServletResponse response) throws Exception {
         try {
             // 쿠키에서 Access Token 추출
-            String accessToken = Arrays.stream(request.getCookies())
-                    .filter(c -> "accessToken".equals(c.getName()))
-                    .map(Cookie::getValue)
-                    .findFirst()
-                    .orElse(null);
+            String accessToken = resolveToken(request);
 
             if (accessToken == null) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -108,13 +98,13 @@ public class AuthController {
     }
 
 
-//    private String resolveToken(HttpServletRequest request) {
-//        String bearerToken = request.getHeader("Authorization");
-//        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
-//            return bearerToken.substring(7);
-//        }
-//        return null;
-//    }
+    private String resolveToken(HttpServletRequest request) {
+        String bearerToken = request.getHeader("Authorization");
+        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
+            return bearerToken.substring(7);
+        }
+        return null;
+    }
 
     @PostMapping("/password/verify")
     public ResponseEntity<ApiResponse<FindPasswordEmailResponseDto>> findPasswordEmail(@RequestBody FindPasswordEmailRequestDto findPasswordRequestDto) {
@@ -167,14 +157,7 @@ public class AuthController {
         try {
             TokenRefreshResponseDto tokenRefreshResponseDto = authService.refreshAccessToken(refreshToken);
 
-            Cookie accessTokenCookie = new Cookie("accessToken", tokenRefreshResponseDto.getAccessToken());
-            accessTokenCookie.setHttpOnly(true);
-            accessTokenCookie.setSecure(true);
-            accessTokenCookie.setPath("/");
-            accessTokenCookie.setMaxAge((int) ACCESS_TOKEN_COOKIE_EXPIRATION);
-            response.addCookie(accessTokenCookie);
-
-            return ResponseEntity.ok(ApiResponse.success("Access Token이 성공적으로 재발급되었습니다.", null));
+            return ResponseEntity.ok(ApiResponse.success("Access Token이 성공적으로 재발급되었습니다.", tokenRefreshResponseDto));
 
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)

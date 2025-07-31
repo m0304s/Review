@@ -10,5 +10,6 @@ import ssafy.i13e206.user.constant.LoginType;
 public class UserInfoResponseDto {
     private String id;
     private String username;
+    private String accessToken;
     private LoginType loginType;
 }
