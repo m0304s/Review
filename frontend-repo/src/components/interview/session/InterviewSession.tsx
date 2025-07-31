@@ -12,23 +12,6 @@ import { Video, Loader, AlertTriangle, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/hooks/useOpenVidu';
 
-const [mySessionId] = useState('SessionA');
-const [myUserName] = useState('User' + Math.floor(Math.random() * 100));
-
-const {
-  // session,
-  publisher,
-  // subscribers,
-  joinSession,
-  leaveSession
-} = useOpenVidu(mySessionId, myUserName);
-
-useEffect(() => {
-  joinSession();
-  return () => {
-    leaveSession();
-  };
-}, []);
 
 // --- 상태 및 리듀서 단순화 ---
 interface InterviewState {
@@ -157,6 +140,24 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
 // --- 메인 컴포넌트 ---
 
 export default function InterviewSession({ interviewType }: { interviewType: string }) {
+  const [mySessionId] = useState('SessionA');
+  const [myUserName] = useState('User' + Math.floor(Math.random() * 100));
+
+  const {
+  // session,
+  publisher,
+  // subscribers,
+  joinSession,
+  leaveSession
+  } = useOpenVidu(mySessionId, myUserName);
+
+  useEffect(() => {
+    joinSession();
+    return () => {
+      leaveSession();
+    };
+  }, []);
+  
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId } = state;
 
