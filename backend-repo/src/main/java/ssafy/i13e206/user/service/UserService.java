@@ -158,6 +158,10 @@ public class UserService {
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         userRepository.delete(user);
+        portfolioRepository.deleteByUser(user);
+        resumeRepository.deleteByUser(user);
+        scriptRepository.deleteByUser(user);
+        interviewRepository.deleteByUser(user);
         authService.logout(accessToken);
     }
 
