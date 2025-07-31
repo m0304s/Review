@@ -4,6 +4,21 @@ import { useRegisterStore } from '@/store/authStore';
 import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 
+// API 응답 타입 정의
+interface CheckIdResponse {
+  result: {
+    duplicated: boolean;
+  };
+  message?: string;
+}
+
+interface VerifyEmailResponse {
+  result?: {
+    verified: boolean;
+  };
+  message?: string;
+}
+
 const RegisterPage = () => {
   const { step, formData, setStep, updateFormData, reset } = useRegisterStore();
   
@@ -88,7 +103,7 @@ const RegisterPage = () => {
     }
 
     try {
-      const response: any = await checkIdAPI(formData.id);
+      const response = await checkIdAPI(formData.id) as unknown as CheckIdResponse;
       
       if (response.result.duplicated) {
         setIdCheckMessage({ message: response.message || '이미 사용 중인 아이디입니다.', type: 'error' });
@@ -171,7 +186,7 @@ const RegisterPage = () => {
 
   const handleVerifyCode = async () => {
     try {
-      const response: any = await verifyEmailCodeAPI(formData.email, verificationCode);
+      const response = await verifyEmailCodeAPI(formData.email, verificationCode) as unknown as VerifyEmailResponse;
       
       if (response.result?.verified) {
         setIsVerified(true);

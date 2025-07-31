@@ -2,10 +2,25 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
+import { AxiosError } from 'axios';
 import { useAuthStore } from '@/store/authStore';
 import { loginAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 import SocialLoginButtons from '@/components/auth/SocialLoginButtons';
+
+// LoginResponse 타입 정의 (authStore와 동일)
+interface LoginResponse {
+  result: {
+    userInfo: {
+      id: string;
+      username: string;
+    };
+    accessToken: string;
+    refreshToken: string;
+    tokenType: string;
+    loginType: string;
+  };
+}
 
 const LoginPage = () => {
   const [id, setId] = useState('');
@@ -17,11 +32,11 @@ const LoginPage = () => {
     mutationFn: loginAPI,
     onSuccess: (data) => {
       // 새로운 응답 구조에 맞게 전체 응답을 login 함수에 전달
-      login(data);
+      login(data as unknown as LoginResponse);
       // 로그인 성공 후, 사용자를 랜딩 페이지로 이동시킵니다.
       navigate('/');
     },
-    onError: (error) => {
+    onError: (error: AxiosError) => {
       // 로그인 실패 시 전체 응답 출력
       console.error('로그인 실패 - 전체 응답:', error);
       console.error('에러 응답 데이터:', error.response?.data);
@@ -43,7 +58,7 @@ const LoginPage = () => {
             className="p-4 mb-4 text-sm text-red-700 bg-red-100 rounded-lg"
             role="alert"
           >
-            <span className="font-medium">로그인 실패:</span> {error.response?.data?.message || error.message}
+            <span className="font-medium">로그인 실패:</span> {(error as AxiosError<{ message?: string }>).response?.data?.message || error.message}
           </div>
         )}
         <div>

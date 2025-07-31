@@ -1,6 +1,13 @@
 // src/api/client.ts
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/authStore';
+
+// 타입 정의
+interface QueueItem {
+  resolve: (value: string | null) => void;
+  reject: (error: AxiosError) => void;
+}
 
 const apiClient = axios.create({
   // .env 파일에 정의된 값이 없다면 로컬호스트를 기본값으로 사용
@@ -10,14 +17,11 @@ const apiClient = axios.create({
 
 // 토큰 갱신 중복 요청 방지
 let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value: any) => void;
-  reject: (error: any) => void;
-}> = [];
+let failedQueue: QueueItem[] = [];
 
 // 요청 인터셉터: 모든 요청이 보내지기 전에 실행
 apiClient.interceptors.request.use(
-  (config) => {
+  (config: InternalAxiosRequestConfig) => {
     // Zustand 스토어에서 토큰 가져오기
     // authStore에 'token' 상태가 추가되어야 정상 동작
     const { token } = useAuthStore.getState();
@@ -29,11 +33,11 @@ apiClient.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error),
+  (error: AxiosError) => Promise.reject(error),
 );
 
 // 대기 중인 요청들을 처리하는 함수
-const processQueue = (error: any, token: string | null = null) => {
+const processQueue = (error: AxiosError | null, token: string | null = null) => {
   failedQueue.forEach(({ resolve, reject }) => {
     if (error) {
       reject(error);
@@ -47,12 +51,12 @@ const processQueue = (error: any, token: string | null = null) => {
 
 // 응답 인터셉터 - 토큰 갱신 로직 포함
 apiClient.interceptors.response.use(
-  (response) => {
+  (response: AxiosResponse) => {
     // 성공적인 응답 데이터만 반환
     return response.data;
   },
-  async (error) => {
-    const originalRequest = error.config;
+  async (error: AxiosError) => {
+    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
     // 401 에러이고 토큰 갱신을 시도하지 않은 요청인 경우
     if (error.response?.status === 401 && !originalRequest._retry) {
@@ -67,13 +71,18 @@ apiClient.interceptors.response.use(
 
       // 이미 토큰 갱신 중이면 대기열에 추가
       if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((token) => {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return apiClient(originalRequest);
-        }).catch((err) => {
-          return Promise.reject(err);
+        return new Promise<AxiosResponse>((resolve, reject) => {
+          failedQueue.push({ 
+            resolve: (token: string | null) => {
+              if (token) {
+                originalRequest.headers.Authorization = `Bearer ${token}`;
+                resolve(apiClient(originalRequest));
+              } else {
+                reject(new AxiosError('Token refresh failed'));
+              }
+            }, 
+            reject 
+          });
         });
       }
 
@@ -103,9 +112,10 @@ apiClient.interceptors.response.use(
 
       } catch (refreshError) {
         // 토큰 갱신 실패 시 세부적인 에러 처리
-        const errorMessage = refreshError.response?.data?.message;
+        const error = refreshError as AxiosError<{ message?: string }>;
+        const errorMessage = error.response?.data?.message;
         
-        console.error('토큰 갱신 실패:', errorMessage || refreshError.message);
+        console.error('토큰 갱신 실패:', errorMessage || error.message);
         
         // 로그아웃된 사용자이거나 유효하지 않은 refreshToken인 경우
         if (errorMessage === '로그아웃된 사용자입니다.' || 
@@ -113,10 +123,10 @@ apiClient.interceptors.response.use(
           console.log('RefreshToken 무효화 - 로그아웃 처리');
         }
         
-        processQueue(refreshError, null);
+        processQueue(error, null);
         useAuthStore.getState().logout();
         window.location.href = '/auth/login';
-        return Promise.reject(refreshError);
+        return Promise.reject(error);
       } finally {
         isRefreshing = false;
       }
