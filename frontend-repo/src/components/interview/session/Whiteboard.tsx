@@ -1,6 +1,4 @@
 import { Excalidraw } from "@excalidraw/excalidraw";
-import "@excalidraw/excalidraw/dist/excalidraw.min.css";
-
 
 export default function Whiteboard() {
   return (
