@@ -166,10 +166,14 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
         <div className="flex flex-col">
             <div className="flex-grow">
             {publisher && (
-              <div className="rounded-lg overflow-hidden shadow-lg border border-white/20">
-                <UserVideo streamManager={publisher} />
+              <div className="relative w-full pb-[56.25%] rounded-lg overflow-hidden shadow-lg border border-white/20">
+                {/* UserVideo just renders the <video> element */}
+                <UserVideo
+                  streamManager={publisher} className="absolute inset-0 w-full h-full object-cover"
+                />
               </div>
             )}
+
           </div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
             <button onClick={() => dispatch({ type: 'NEXT_QUESTION' })} className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center">
