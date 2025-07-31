@@ -16,13 +16,11 @@ import ssafy.i13e206.files.entity.ScriptFile;
 import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
+import ssafy.i13e206.interview.repository.InterviewRepository;
 import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.dto.request.SignupRequest;
 import ssafy.i13e206.user.dto.request.VerifyRequest;
-import ssafy.i13e206.user.dto.response.EmailSendResponse;
-import ssafy.i13e206.user.dto.response.FileDto;
-import ssafy.i13e206.user.dto.response.MyPageResponseDto;
-import ssafy.i13e206.user.dto.response.ProfileDto;
+import ssafy.i13e206.user.dto.response.*;
 import ssafy.i13e206.user.entity.LocalLogin;
 import ssafy.i13e206.user.entity.SocialLogin;
 import ssafy.i13e206.user.entity.User;
@@ -50,6 +48,7 @@ public class UserService {
     private final PortfolioRepository portfolioRepository;
     private final ResumeRepository resumeRepository;
     private final ScriptRepository scriptRepository;
+    private final InterviewRepository interviewRepository;
 
     private String code;
 
@@ -253,9 +252,17 @@ public class UserService {
         // 최신순으로 정렬
         allFiles.sort(Comparator.comparing(FileDto::getUploadedAt).reversed());
 
+        long interviewCnt = interviewRepository.countByUser(user);
+        long praticeCnt = interviewRepository.findTotalPracticeSecondsByUser(user);
+
+        SummaryDto summaryDto = SummaryDto.builder()
+                .completedInterviewCount((int) interviewCnt)
+                .totalPracticeSeconds((int) praticeCnt)
+                .build();
+
         MyPageResponseDto myPageResponseDto = MyPageResponseDto.builder()
                 .profile(profileDto)
-                .summary(null)
+                .summary(summaryDto)
                 .file(allFiles) // 통합된 파일 리스트를 전달
                 .build();
 
