@@ -6,6 +6,11 @@ import { useAuthStore } from '@/store/authStore';
 import { loginAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 import SocialLoginButtons from '@/components/auth/SocialLoginButtons';
+import type { AxiosError } from 'axios';
+
+interface ErrorResponse {
+  message: string;
+}
 
 const LoginPage = () => {
   const [id, setId] = useState('');
@@ -23,10 +28,11 @@ const LoginPage = () => {
     },
     onError: (error) => {
       // 로그인 실패 시 전체 응답 출력
-      console.error('로그인 실패 - 전체 응답:', error);
-      console.error('에러 응답 데이터:', error.response?.data);
-      console.error('에러 상태 코드:', error.response?.status);
-      console.error('에러 헤더:', error.response?.headers);
+      const axiosError = error as AxiosError;
+      console.error('로그인 실패 - 전체 응답:', axiosError);
+      console.error('에러 응답 데이터:', axiosError.response?.data);
+      console.error('에러 상태 코드:', axiosError.response?.status);
+      console.error('에러 헤더:', axiosError.response?.headers);
     },
   });
 
@@ -43,7 +49,8 @@ const LoginPage = () => {
             className="p-4 mb-4 text-sm text-red-700 bg-red-100 rounded-lg"
             role="alert"
           >
-            <span className="font-medium">로그인 실패:</span> {error.response?.data?.message || error.message}
+            <span className="font-medium">로그인 실패:</span> {' '}
+            {(error as AxiosError<ErrorResponse>)?.response?.data?.message || error.message}
           </div>
         )}
         <div>

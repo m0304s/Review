@@ -2,6 +2,12 @@
 import axios from 'axios';
 import { useAuthStore } from '@/store/authStore';
 
+import type { AxiosError } from 'axios';
+
+interface RefreshErrorResponse  {
+  message: string;
+}
+
 const apiClient = axios.create({
   // .env 파일에 정의된 값이 없다면 로컬호스트를 기본값으로 사용
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1',
@@ -102,10 +108,12 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
 
       } catch (refreshError) {
+        const err = refreshError as AxiosError<RefreshErrorResponse>;
+
         // 토큰 갱신 실패 시 세부적인 에러 처리
-        const errorMessage = refreshError.response?.data?.message;
+        const errorMessage = err.response?.data?.message;
         
-        console.error('토큰 갱신 실패:', errorMessage || refreshError.message);
+        console.error('토큰 갱신 실패:', errorMessage || err.message);
         
         // 로그아웃된 사용자이거나 유효하지 않은 refreshToken인 경우
         if (errorMessage === '로그아웃된 사용자입니다.' || 
