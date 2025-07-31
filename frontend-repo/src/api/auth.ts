@@ -21,6 +21,7 @@ export const loginAPI = async ({
 }) => {
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/auth/login', { id, password });
+  console.log(response)
   return response;
 };
 // 아이디 중복확인 API
@@ -61,7 +62,7 @@ export const registerAPI = async (formData: RegisterFormData) => {
 
 // 비밀번호 재설정 요청 (인증번호 발송) API
 export const requestPasswordResetAPI = async (email: string) => {
-  const response = await apiClient.post('/auth/forgot-password', { email });
+  const response = await apiClient.post(`/api/auth/password/verify?email=${email}`);
   return response;
 };
 
@@ -106,17 +107,12 @@ export const changePasswordAPI = async ({
   currentPassword: string;
   newPassword: string;
 }) => {
-  const response = await apiClient.post('/profile/change-password', {
-    currentPassword,
-    newPassword,
-  });
+  const response = await apiClient.put('/api/user/mypage',{currentPassword, newPassword});
   return response;
 };
 
 // 토큰 갱신 API
-export const refreshTokenAPI = async (refreshToken: string) => {
-  const response = await apiClient.post('/api/auth/refresh', {
-    refreshToken,
-  });
+export const refreshTokenAPI = async () => {
+  const response = await apiClient.post('/api/auth/refresh');
   return response;
 };

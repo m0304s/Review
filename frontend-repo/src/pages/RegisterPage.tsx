@@ -1,7 +1,8 @@
 // src/pages/auth/RegisterPage.tsx
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useRegisterStore } from '@/store/authStore';
-import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI } from '@/api/auth';
+import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI, loginAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 
 // API 응답 타입 설정: 아이디 중복 확인 
@@ -22,6 +23,7 @@ interface VerifyEmailResponse {
 
 const RegisterPage = () => {
   const { step, formData, setStep, updateFormData, reset } = useRegisterStore();
+  const navigate = useNavigate();
   
   // Step 1 states
   const [passwordConfirm, setPasswordConfirm] = useState('');
@@ -244,8 +246,12 @@ const RegisterPage = () => {
     
     try {
       await registerAPI(formData);
+      
+      // 회원가입 성공 후 자동 로그인
+      await loginAPI({ id: formData.id, password: formData.password });
+      
       alert('회원가입이 완료되었습니다!');
-      // 회원가입 성공 후 로그인 페이지로 이동하거나 다른 처리
+      navigate('/'); // 랜딩페이지로 이동
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : '회원가입 중 오류가 발생했습니다.';
       alert(errorMessage);

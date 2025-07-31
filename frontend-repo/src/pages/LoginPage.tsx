@@ -14,11 +14,8 @@ interface LoginResponse {
     userInfo: {
       id: string;
       username: string;
+      loginType: string;
     };
-    accessToken: string;
-    refreshToken: string;
-    tokenType: string;
-    loginType: string;
   };
 }
 
