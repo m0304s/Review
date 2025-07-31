@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer,useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getInterviewQuestionsAPI } from '@/api/interview';
 import ProgressBar from './ProgressBar';
@@ -11,6 +11,12 @@ import { motion } from 'framer-motion';
 import { Video, Loader, AlertTriangle, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/hooks/useOpenVidu';
+
+// ① 이 파일 안에 props 타입을 선언
+interface InterviewSessionProps {
+  interviewType: string;
+  sessionId: string;        // 페이지에서 내려주는 고유 세션 ID
+}
 
 
 // --- 상태 및 리듀서 단순화 ---
@@ -98,10 +104,12 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
 
 // --- 메인 컴포넌트 ---
 
-export default function InterviewSession({ interviewType }: { interviewType: string }) {
-  const [mySessionId] = useState('SessionA');
-  const [myUserName] = useState('User' + Math.floor(Math.random() * 100));
+export default function InterviewSession({ interviewType, sessionId }: InterviewSessionProps) {
+  // 세션 ID는 부모가 준 값 그대로 사용
+  const mySessionId = sessionId;
 
+  // 사용자는 한 번만 생성되도록 useRef
+  const myUserName = useRef('User-' + crypto.randomUUID()).current;
   const {
   // session,
   publisher,
