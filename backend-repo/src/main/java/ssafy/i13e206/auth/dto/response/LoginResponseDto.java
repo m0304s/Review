@@ -13,13 +13,7 @@ public class LoginResponseDto {
     private String accessToken;
     private String refreshToken;
     private String tokenType;
-    private UserInfo userInfo;
-    private String loginType;
+    private UserInfoResponseDto userInfo;
 
-    @Getter
-    @Builder
-    public static class UserInfo {
-        private String id;
-        private String username;
-    }
+
 }

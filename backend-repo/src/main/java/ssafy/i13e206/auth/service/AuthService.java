@@ -17,14 +17,12 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.dto.request.LoginRequestDto;
-import ssafy.i13e206.auth.dto.response.FindPasswordEmailResponseDto;
-import ssafy.i13e206.auth.dto.response.LoginResponseDto;
-import ssafy.i13e206.auth.dto.response.PasswordVerifyCodeResponseDto;
-import ssafy.i13e206.auth.dto.response.TokenRefreshResponseDto;
+import ssafy.i13e206.auth.dto.response.*;
 import ssafy.i13e206.security.jwt.JwtToken;
 import ssafy.i13e206.security.jwt.JwtTokenProvider;
 import ssafy.i13e206.security.jwt.RefreshToken;
 import ssafy.i13e206.security.jwt.RefreshTokenRepository;
+import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.entity.LocalLogin;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.LocalLoginRepository;
@@ -80,17 +78,17 @@ public class AuthService {
             LocalLogin local = localRepository.findById(loginDto.getId())
                     .orElseThrow(() -> new UsernameNotFoundException("해당 아이디를 찾을 수 없습니다: " + authentication));
 
-            LoginResponseDto.UserInfo userInfo = LoginResponseDto.UserInfo.builder()
+            UserInfoResponseDto userInfo = UserInfoResponseDto.builder()
                     .id(loginDto.getId())
                     .username(local.getUser().getUsername())
+                    .loginType(LoginType.LOCAL)
                     .build();
 
             return new LoginResponseDto(
                     jwtToken.getAccessToken(),
                     jwtToken.getRefreshToken(),
                     jwtToken.getGrantType(),
-                    userInfo,
-                    "local"
+                    userInfo
             );
 
         } catch (Exception e) {

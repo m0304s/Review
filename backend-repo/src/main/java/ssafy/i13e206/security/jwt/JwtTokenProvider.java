@@ -24,8 +24,8 @@ public class JwtTokenProvider {
     private static final String GRANT_TYPE = "Bearer";
     private final Key key;
 
-    private static final long ACCESS_TOKEN_EXPIRE_TIME = 24 * 60 * 60 * 1000L; //1일
-    private static final long REFRESH_TOKEN_EXPIRE_TIME = 7 * 24 * 60 * 60 * 1000L; //7일
+    private static final long ACCESS_TOKEN_EXPIRE_TIME = 24 * 60 * 60; //1일
+    private static final long REFRESH_TOKEN_EXPIRE_TIME = 7 * 24 * 60 * 60; //7일
 
     //jwt 서명용 key 초기화
     public JwtTokenProvider(@Value("${jwt.secret}") String secretKey) {
