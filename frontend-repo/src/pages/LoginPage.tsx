@@ -7,11 +7,6 @@ import { useAuthStore } from '@/store/authStore';
 import { loginAPI } from '@/api/auth';
 import AuthLayout from '@/layout/AuthLayout';
 import SocialLoginButtons from '@/components/auth/SocialLoginButtons';
-import type { AxiosError } from 'axios';
-
-interface ErrorResponse {
-  message: string;
-}
 
 // LoginResponse 타입 정의 (authStore와 동일)
 interface LoginResponse {

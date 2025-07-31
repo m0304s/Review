@@ -111,8 +111,6 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
 
       } catch (refreshError) {
-        const err = refreshError as AxiosError<RefreshErrorResponse>;
-
         // 토큰 갱신 실패 시 세부적인 에러 처리
         const error = refreshError as AxiosError<{ message?: string }>;
         const errorMessage = error.response?.data?.message;
