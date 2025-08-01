@@ -27,3 +27,29 @@ body {
     to   { opacity: 1; transform: translateY(0);}
   }
 }
+
+/* Swiper Navigation Button Styles */
+.swiper-button-prev,
+.swiper-button-next {
+  color: #ffffff !important;
+  width: 52px !important; /* 클릭 영역 확보 */
+  height: 52px !important;
+}
+
+.swiper-button-prev::after,
+.swiper-button-next::after {
+  font-size: 1.75rem !important;
+  font-weight: 800;
+  text-shadow: 0px 0px 8px rgba(0, 0, 0, 0.7); /* 텍스트 그림자 추가 */
+}
+
+/* Testimonials Section 전용 버튼 스타일 */
+#testimonials .swiper-button-prev,
+#testimonials .swiper-button-next {
+  color: #1f2937 !important; /* 어두운 회색 */
+}
+
+#testimonials .swiper-button-prev::after,
+#testimonials .swiper-button-next::after {
+  text-shadow: none; /* 그림자 제거 */
+}

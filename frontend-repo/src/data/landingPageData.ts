@@ -48,3 +48,42 @@ export const howToSectionsData = [
     imagePosition: 'right' as const
   }
 ];
+
+export const testimonialsData = [
+  {
+    quote: "리.뷰.좋.아.",
+    author: "박희재",
+    title: "취업 준비생",
+    avatar: "https://randomuser.me/api/portraits/men/32.jpg"
+  },
+  {
+    quote: "암온더넥스트레벨.",
+    author: "권인",
+    title: "이직 준비중인 디자이너",
+    avatar: "https://randomuser.me/api/portraits/women/44.jpg"
+  },
+  {
+    quote: "뉴진스포에버.",
+    author: "김민석",
+    title: "신입 개발자",
+    avatar: "https://randomuser.me/api/portraits/men/75.jpg"
+  },
+  {
+    quote: "ai가나인가내가ai인가",
+    author: "최민석",
+    title: "취업 준비생",
+    avatar: "https://randomuser.me/api/portraits/men/32.jpg"
+  },
+  {
+    quote: "리뷰가 편했어요.",
+    author: "이아현",
+    title: "이직 준비중인 디자이너",
+    avatar: "https://randomuser.me/api/portraits/women/44.jpg"
+  },
+  {
+    quote: "낋여오너라",
+    author: "이희산",
+    title: "신입 개발자",
+    avatar: "https://randomuser.me/api/portraits/men/75.jpg"
+  }
+];
