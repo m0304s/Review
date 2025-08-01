@@ -19,5 +19,6 @@ public class PTInterviewDetailResponseDto {
     private LocalDateTime createdAt;
     private String time;
     private int questionCount;
+    private List<RetryDto> retry;
     private List<QuestionDto> questions;
 }
