@@ -48,33 +48,55 @@ public class InterviewService {
         Recruit recruit = recruitRepository.findById(requestDto.getRecruitUuid())
                 .orElseThrow(() -> new IllegalArgumentException("채용 공고를 찾을 수 없습니다."));
 
-        Portfolio portfolio = (requestDto.getPortfolioUuid() != null)
-                ? portfolioRepository.findById(requestDto.getPortfolioUuid()).orElse(null)
-                : null;
+        Portfolio portfolio = null;
+        if (requestDto.getPortfolioUuid() != null) {
+            portfolio = portfolioRepository.findById(requestDto.getPortfolioUuid())
+                    .orElseThrow(() -> new IllegalArgumentException("포트폴리오를 찾을 수 없습니다."));
+        }
 
-        ScriptFile scriptFile = (requestDto.getScriptFileUuid() != null)
-                ? scriptRepository.findById(requestDto.getScriptFileUuid()).orElse(null)
-                : null;
+        ScriptFile scriptFile = null;
+        if (requestDto.getScriptFileUuid() != null) {
+            scriptFile = scriptRepository.findById(requestDto.getScriptFileUuid())
+                    .orElseThrow(() -> new IllegalArgumentException("스크립트 파일을 찾을 수 없습니다."));
+        }
 
+        // interviewType 값 검증
+        if (requestDto.getInterviewType() == null || requestDto.getInterviewType().isBlank()) {
+            throw new IllegalArgumentException("인터뷰 타입이 필요합니다.");
+        }
+
+        InterviewType interviewTypeEnum;
+        try {
+            interviewTypeEnum = InterviewType.valueOf(requestDto.getInterviewType());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("유효하지 않은 interviewType 입니다: " + requestDto.getInterviewType());
+        }
+
+        // InterviewSet 생성 (interviewType 포함)
         InterviewSet interviewSet = InterviewSet.builder()
                 .interviewSetsUuid(UUID.randomUUID().toString())
                 .resume(resume)
                 .recruit(recruit)
                 .portfolio(portfolio)
                 .scriptFile(scriptFile)
+                .interviewType(interviewTypeEnum) // << 이 부분이 빠졌다면 누락되어 null로 들어감
                 .build();
         interviewSetRepository.save(interviewSet);
 
+        // Interview 생성 (기존 구조 유지)
         Interview interview = Interview.builder()
                 .interviewUuid(UUID.randomUUID().toString())
                 .interviewSet(interviewSet)
                 .user(user)
-                .interviewType(InterviewType.valueOf(requestDto.getInterviewType()))
+                .enterpriseName(requestDto.getEnterpriseName())
+                .position(requestDto.getPosition())
+                .interviewType(interviewTypeEnum)
+                .interviewCount(1)
                 .createdAt(LocalDateTime.now())
                 .build();
         interviewRepository.save(interview);
 
-        // RAG 써서 생성해야 하지만, 구현이 안되어있으므로 Mock 객체 활용하여 질문 생성
+        // 질문 생성 (현재는 mock)
         List<Question> generatedQuestions = createMockQuestions(interview);
         questionRepository.saveAll(generatedQuestions);
 

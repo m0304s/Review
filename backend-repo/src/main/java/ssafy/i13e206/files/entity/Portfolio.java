@@ -31,6 +31,10 @@ public class Portfolio {
     @Column(name= "portfolio_url", length = 255, nullable = false)
     private String portfolioUrl;
 
+    @Lob
+    @Column(name = "ocr", columnDefinition = "LONGTEXT", nullable = false)
+    private String ocrText;
+
     @CreatedDate
     @Column(name = "portfolio_uploaded_at", nullable = false)
     private LocalDateTime portfolioUploadedAt;

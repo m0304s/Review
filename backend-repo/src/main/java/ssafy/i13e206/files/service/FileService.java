@@ -1,12 +1,16 @@
 package ssafy.i13e206.files.service;
 
 import java.io.InputStream;
-import java.util.Map;
+import java.io.IOException;
+import java.net.URL;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,17 +28,6 @@ import ssafy.i13e206.global.util.S3Uploader;
 import ssafy.i13e206.gpt.service.GmsDirectService;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
-import org.springframework.ai.embedding.*;
-
-import java.io.IOException;
-import java.net.URL;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -45,9 +38,7 @@ public class FileService {
     private final PortfolioRepository portfolioRepository;
     private final UserRepository userRepository;
     private final S3Uploader s3Uploader;
-//    private final VectorStore vectorStore;
     private final GmsDirectService gmsDirectService;
-
 
     @Transactional
     public FileResponseDto uploadAndSaveFile(
@@ -64,29 +55,28 @@ public class FileService {
                 userDetails
         );
 
-        // RDB에 파일 메타데이터 저장
         String fileUuid = UUID.randomUUID().toString();
         User user = getUserFromUserDetails(userDetails);
 
-        saveFileMetadataToRDB(fileUrl.toString(), fileUuid, req, fileType, user);
-        // Vector DB에 PDF 텍스트 내용 저장
-//        try {
-//            String text = parsePdf(file);
-//            Document document = new Document(
-//                    text,
-//                    Map.of(
-//                            "fileUuid", fileUuid,
-//                            "fileType", fileType.name(),
-//                            "enterpriseName", req.getEnterpriseName(),
-//                            "position", req.getPosition(),
-//                            "userId", userDetails.getUsername()
-//                    )
-//            );
-//            vectorStore.add(List.of(document));
-//        } catch (IOException e) {
-//            System.err.println("PDF 파싱 또는 VectorDB 저장에 실패했습니다. fileUuid: " + fileUuid);
-//            throw new IOException("PDF 처리 중 오류가 발생했습니다.", e);
-//        }
+        // 모든 파일에 대해 OCR 텍스트 추출 (PDF 기준)
+        String ocrText = "";
+        try {
+            ocrText = parsePdf(file);
+        } catch (IOException e) {
+            // 실패해도 저장은 진행, 빈 문자열로 처리
+            System.err.println("PDF 파싱 실패(fileType=" + fileType + "): " + e.getMessage());
+            ocrText = "";
+        }
+
+        saveFileMetadataToRDB(
+                fileUrl.toString(),
+                fileUuid,
+                req,
+                fileType,
+                user,
+                ocrText
+        );
+
         String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
         return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
     }
@@ -102,7 +92,6 @@ public class FileService {
     private User getUserFromUserDetails(UserDetails userDetails) {
         return userRepository.findById(userDetails.getUsername())
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 사용자입니다."));
-
     }
 
     private void saveFileMetadataToRDB(
@@ -110,7 +99,8 @@ public class FileService {
             String fileUuid,
             FileRequestDto req,
             FileType fileType,
-            User user
+            User user,
+            String ocrText
     ) {
         switch (fileType) {
             case SCRIPT:
@@ -119,6 +109,8 @@ public class FileService {
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
                         .scriptUrl(fileUrl)
+                        .ocrText(ocrText)
+                        .scriptUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
                 scriptRepository.save(scriptFile);
@@ -129,6 +121,8 @@ public class FileService {
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
                         .resumeUrl(fileUrl)
+                        .ocrText(ocrText)
+                        .resumeUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
                 resumeRepository.save(resume);
@@ -139,6 +133,8 @@ public class FileService {
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
                         .portfolioUrl(fileUrl)
+                        .ocrText(ocrText)
+                        .portfolioUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
                 portfolioRepository.save(portfolio);

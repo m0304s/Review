@@ -38,7 +38,7 @@ public class Interview {
     private String position;
 
     @Column(name = "interview_count", nullable = false)
-    private String interviewCount;
+    private int interviewCount;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
