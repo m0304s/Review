@@ -16,7 +16,7 @@ interface CheckIdResponse {
 // API 응답 타입 설정: 이메일 중복
 interface VerifyEmailResponse {
   result?: {
-    isVerified: boolean;
+    verified: boolean;
   };
   message?: string;
 }
@@ -195,7 +195,7 @@ const RegisterPage = () => {
       console.log('handleVerifyCode - full response:', response);
       console.log('handleVerifyCode - response.result:', response.result);
       
-      if (response.result?.isVerified) {
+      if (response.result?.verified) {
         console.log('Verification successful');
         setIsVerified(true);
         setTimer(0); // Stop timer when verification is successful
