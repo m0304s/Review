@@ -121,7 +121,15 @@ apiClient.interceptors.response.use(
         
         processQueue(error, null);
         useAuthStore.getState().logout();
-        window.location.href = '/auth/login';
+        
+        // 로그인 타입에 따라 적절한 로그인 페이지로 리디렉션
+        const { loginType } = useAuthStore.getState();
+        if (loginType === 'local') {
+          window.location.href = '/login'; // 로컬 로그인 페이지
+        } else {
+          window.location.href = '/auth/login'; // 소셜 로그인 페이지
+        }
+
         return Promise.reject(error);
       } finally {
         isRefreshing = false;
