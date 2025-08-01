@@ -42,9 +42,14 @@ public class InterviewHistoryController {
     @GetMapping("/pt/{interviewUuid}")
     public ResponseEntity<ApiResponse<PTInterviewDetailResponseDto>> getPTInterviewDetail(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String interviewUuid) {
         try {
-            PTInterviewDetailResponseDto ptInterviewDetail = interviewHistoryService.getPTInterviewDetail(interviewUuid);
+            PTInterviewDetailResponseDto ptInterviewDetail = interviewHistoryService.getPTInterviewDetail(userDetails.getUsername(), interviewUuid);
             return ResponseEntity.ok(ApiResponse.success("면접 이력을 성공적으로 조회했습니다.", ptInterviewDetail));
-        } catch (AccessDeniedException e) {
+        }
+        catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error(404, e.getMessage()));
+        }
+        catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(ApiResponse.error(403, "접근 권한이 없습니다."));
         } catch (Exception e) {

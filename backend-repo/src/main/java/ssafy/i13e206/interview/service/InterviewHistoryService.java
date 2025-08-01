@@ -8,11 +8,9 @@ import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.interview.dto.*;
 import ssafy.i13e206.interview.entity.Interview;
 import ssafy.i13e206.interview.entity.InterviewSet;
+import ssafy.i13e206.interview.entity.PTAnswerAttempt;
 import ssafy.i13e206.interview.entity.PTInterview;
-import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
-import ssafy.i13e206.interview.repository.InterviewRepository;
-import ssafy.i13e206.interview.repository.PTInterviewRepository;
-import ssafy.i13e206.interview.repository.QuestionRepository;
+import ssafy.i13e206.interview.repository.*;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
@@ -34,6 +32,7 @@ public class InterviewHistoryService {
     private final QuestionRepository questionRepository;
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTInterviewRepository ptInterviewRepository;
+    private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
 
     public InterviewHistoryResponseDto getInterviewHistory(String username) {
         User user = userRepository.findById(username)
@@ -109,16 +108,36 @@ public class InterviewHistoryService {
                 .build();
     }
 
-    public PTInterviewDetailResponseDto getPTInterviewDetail(String uuid) {
-        Interview interview = interviewRepository.findById(uuid)
-                .orElseThrow(() -> new RuntimeException("면접 정보를 찾을 수 없습니다."));
+    public PTInterviewDetailResponseDto getPTInterviewDetail(String username, String interviewUuid) {
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
 
-        PTInterview ptInterview = ptInterviewRepository.findByInterview(interview);;
+        Interview interview = interviewRepository.findByUserAndInterviewUuid(user, interviewUuid)
+                .orElseThrow(() -> new IllegalArgumentException("해당 면접 정보를 조회할 권한이 없습니다."));
+
+        PTInterview ptInterview = ptInterviewRepository.findByInterview(interview)
+                .orElseThrow(() -> new IllegalArgumentException("해당 면접에 대한 PT 면접 상세 정보가 없습니다."));
+
 
         String time = calculateDuration(interview.getCreatedAt(), interview.getFinishedAt());
 
+        List<RetryDto> ptRetries = ptAnswerAttemptRepository
+                .findByptInterviewOrderByAttemptNumber(ptInterview)
+                .stream()
+                .map(a -> new RetryDto(
+                        a.getVideoPath(),
+                        "출제 의도",
+                        "모범 답안",
+                        "AI 피드백 예시입니다.",
+                        "개선 제안 예시입니다.",
+                        new ArrayList<>(),
+                        "전사 내용 예시입니다.",
+                        List.of(new SegmentDto(0f, 2.3f, "예시 문장입니다.", "기술/지식"))
+                ))
+                .collect(Collectors.toList());
+
         List<QuestionDto> questionDtos = questionRepository
-                .findByInterview_InterviewUuidOrderByQuestionNumber(uuid)
+                .findByInterview_InterviewUuidOrderByQuestionNumber(interviewUuid)
                 .stream()
                 .map(q -> {
                     List<RetryDto> retries = answerAttemptRepository
@@ -149,6 +168,7 @@ public class InterviewHistoryService {
                 interview.getCreatedAt(),
                 time,
                 questionDtos.size(),
+                ptRetries,
                 questionDtos
         );
     }
