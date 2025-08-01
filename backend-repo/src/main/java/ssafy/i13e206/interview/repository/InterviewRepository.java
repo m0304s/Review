@@ -13,7 +13,7 @@ public interface InterviewRepository extends JpaRepository<Interview, String> {
     @Query("SELECT i FROM Interview i JOIN i.questions q JOIN q.answerAttempts a WHERE a.answerAttemptUuid = :answerAttemptUuid")
     Optional<Interview> findByAnswerAttemptUuid(@Param("answerAttemptUuid") String answerAttemptUuid);
 
-    List<Interview> findByUser(User user);
+    Optional<Interview> findByUserAndInterviewUuid(User user, String uuid);
 
     @Query("SELECT i FROM Interview i " +
             "JOIN FETCH i.interviewSet is " +
