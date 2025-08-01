@@ -21,7 +21,6 @@ export const loginAPI = async ({
 }) => {
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/auth/login', { id, password });
-  console.log(response)
   return response;
 };
 // 아이디 중복확인 API
@@ -40,11 +39,8 @@ export const sendEmailVerificationAPI = async (email: string) => {
 
 // 이메일 인증코드 확인 API
 export const verifyEmailCodeAPI = async (email: string, code: string) => {
-  console.log('verifyEmailCodeAPI - email:', email);
-  console.log('verifyEmailCodeAPI - code:', code);
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/user/signup/code', { email, code });
-  console.log('verifyEmailCodeAPI - response:', response);
   return response;
 };
 

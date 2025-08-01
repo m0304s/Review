@@ -26,7 +26,6 @@ apiClient.interceptors.request.use(
     // Zustand 스토어에서 토큰 가져오기
     // authStore에 'token' 상태가 추가되어야 정상 동작
     const { token } = useAuthStore.getState();
-    console.log(token)
     if (token) {
       // 헤더에 'Bearer 토큰' 형식으로 인증 정보를 추가
       // 로그인 상태에서 API 요청 보낼 수 있게 처리

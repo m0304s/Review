@@ -186,27 +186,18 @@ const RegisterPage = () => {
     }
   };
 
-  const handleVerifyCode = async () => {
-    console.log('handleVerifyCode - formData.email:', formData.email);
-    console.log('handleVerifyCode - verificationCode:', verificationCode);
-    
+  const handleVerifyCode = async () => {    
     try {
-      const response = await verifyEmailCodeAPI(formData.email, verificationCode) as unknown as VerifyEmailResponse;
-      console.log('handleVerifyCode - full response:', response);
-      console.log('handleVerifyCode - response.result:', response.result);
-      
+      const response = await verifyEmailCodeAPI(formData.email, verificationCode) as unknown as VerifyEmailResponse;      
       if (response.result?.verified) {
-        console.log('Verification successful');
         setIsVerified(true);
         setTimer(0); // Stop timer when verification is successful
         setErrors(prev => ({ ...prev, verificationCode: undefined }));
       } else {
-        console.log('Verification failed - response.result?.isVerified:', response.result?.isVerified);
         setIsVerified(false);
         setErrors(prev => ({ ...prev, verificationCode: '인증코드가 올바르지 않습니다.' }));
       }
     } catch (error) {
-      console.log('handleVerifyCode - error:', error);
       const errorMessage = error instanceof Error ? error.message : '인증코드 확인 중 오류가 발생했습니다.';
       setErrors(prev => ({ ...prev, verificationCode: errorMessage }));
       setIsVerified(false);
