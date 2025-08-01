@@ -40,8 +40,11 @@ export const sendEmailVerificationAPI = async (email: string) => {
 
 // 이메일 인증코드 확인 API
 export const verifyEmailCodeAPI = async (email: string, code: string) => {
+  console.log('verifyEmailCodeAPI - email:', email);
+  console.log('verifyEmailCodeAPI - code:', code);
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/user/signup/code', { email, code });
+  console.log('verifyEmailCodeAPI - response:', response);
   return response;
 };
 
@@ -91,8 +94,8 @@ export const resetPasswordAPI = async ({
 };
 
 // 회원 탈퇴 API
-export const withdrawAPI = async (password: string) => {
-  const response = await apiClient.post('/auth/withdraw', { password });
+export const withdrawAPI = async () => {
+  const response = await apiClient.delete('/api/user/mypage');
   return response;
 };
 
