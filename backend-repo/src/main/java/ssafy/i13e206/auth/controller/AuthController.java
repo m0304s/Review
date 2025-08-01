@@ -27,8 +27,8 @@ public class AuthController {
 
     private final AuthService authService;
 
-    private static final long ACCESS_TOKEN_COOKIE_EXPIRATION = 24 * 60 * 60; //1일
-    private static final long REFRESH_TOKEN_COOKIE_EXPIRATION = 7 * 24 * 60 * 60; //7일
+    private static final long ACCESS_TOKEN_COOKIE_EXPIRATION = 24 * 60 * 60 * 1000L; //1일
+    private static final long REFRESH_TOKEN_COOKIE_EXPIRATION = 7 * 24 * 60 * 60 * 1000L; //7일
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<UserInfoResponseDto>> login(@RequestBody LoginRequestDto loginRequestDto,
