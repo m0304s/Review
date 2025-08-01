@@ -26,8 +26,8 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenRepository refreshTokenRepository;
 
-    private static final int ACCESS_TOKEN_COOKIE_EXPIRATION = 60 * 60 * 24; // 1일
-    private static final int REFRESH_TOKEN_COOKIE_EXPIRATION = 60 * 60 * 24 * 7; // 7일
+    private static final long ACCESS_TOKEN_COOKIE_EXPIRATION = 60 * 60 * 24 * 1000L; // 1일
+    private static final long REFRESH_TOKEN_COOKIE_EXPIRATION = 60 * 60 * 24 * 7* 1000L; // 7일
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException {
@@ -57,7 +57,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         refreshTokenCookie.setHttpOnly(true);
         refreshTokenCookie.setSecure(true); // HTTPS 환경에서만 사용
         refreshTokenCookie.setPath("/");
-        refreshTokenCookie.setMaxAge(REFRESH_TOKEN_COOKIE_EXPIRATION);
+        refreshTokenCookie.setMaxAge((int) REFRESH_TOKEN_COOKIE_EXPIRATION);
         response.addCookie(refreshTokenCookie);
     }
 
