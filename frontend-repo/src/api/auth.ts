@@ -62,24 +62,30 @@ export const registerAPI = async (formData: RegisterFormData) => {
 
 // 비밀번호 재설정 요청 (인증번호 발송) API
 export const requestPasswordResetAPI = async (email: string) => {
-  const response = await apiClient.post(`/api/auth/password/verify?email=${email}`);
+  const response = await apiClient.post(`/api/auth/password/verify`,{email});
+  return response;
+};
+
+// 비밀번호 찾기 인증번호 확인 API
+export const verifyPasswordResetCodeAPI = async (email: string, code: string) => {
+  const response = await apiClient.post('api/auth/password/code', { email, code });
   return response;
 };
 
 // 새 비밀번호 설정 API
 export const resetPasswordAPI = async ({
   email,
-  code,
-  password,
+  newPassword,
+  confirmPassword,
 }: {
   email: string;
-  code: string;
-  password: string;
+  newPassword: string;
+  confirmPassword: string;
 }) => {
-  const response = await apiClient.post('/auth/reset-password', {
+  const response = await apiClient.post('api/auth/password/reset', {
     email,
-    code,
-    password,
+    newPassword,
+    confirmPassword,
   });
   return response;
 };
