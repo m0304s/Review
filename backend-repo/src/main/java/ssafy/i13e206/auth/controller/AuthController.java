@@ -65,7 +65,6 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<?>> logout(HttpServletRequest request, HttpServletResponse response) throws Exception {
         try {
-            // 쿠키에서 Access Token 추출
             String accessToken = resolveToken(request);
 
             if (accessToken == null) {
@@ -75,7 +74,7 @@ public class AuthController {
 
             // 서비스의 로그아웃 로직 호출
             authService.logout(accessToken);
-            expireCookie(response, "accessToken");
+//            expireCookie(response, "accessToken");
             expireCookie(response, "refreshToken");
 
             return ResponseEntity.ok(ApiResponse.success("로그아웃 하셨습니다.", null));
