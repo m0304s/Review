@@ -8,8 +8,10 @@ import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.interview.dto.*;
 import ssafy.i13e206.interview.entity.Interview;
 import ssafy.i13e206.interview.entity.InterviewSet;
+import ssafy.i13e206.interview.entity.PTInterview;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.InterviewRepository;
+import ssafy.i13e206.interview.repository.PTInterviewRepository;
 import ssafy.i13e206.interview.repository.QuestionRepository;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 
@@ -30,6 +33,7 @@ public class InterviewHistoryService {
     private final InterviewRepository interviewRepository;
     private final QuestionRepository questionRepository;
     private final AnswerAttemptRepository answerAttemptRepository;
+    private final PTInterviewRepository ptInterviewRepository;
 
     public InterviewHistoryResponseDto getInterviewHistory(String username) {
         User user = userRepository.findById(username)
@@ -103,6 +107,50 @@ public class InterviewHistoryService {
                 .questionCount(interview.getQuestions() != null ? interview.getQuestions().size() : 0)
                 .files(files)
                 .build();
+    }
+
+    public PTInterviewDetailResponseDto getPTInterviewDetail(String uuid) {
+        Interview interview = interviewRepository.findById(uuid)
+                .orElseThrow(() -> new RuntimeException("면접 정보를 찾을 수 없습니다."));
+
+        PTInterview ptInterview = ptInterviewRepository.findByInterview(interview);;
+
+        String time = calculateDuration(interview.getCreatedAt(), interview.getFinishedAt());
+
+        List<QuestionDto> questionDtos = questionRepository
+                .findByInterview_InterviewUuidOrderByQuestionNumber(uuid)
+                .stream()
+                .map(q -> {
+                    List<RetryDto> retries = answerAttemptRepository
+                            .findByQuestion_QuestionUuidOrderByAttemptNumber(q.getQuestionUuid())
+                            .stream()
+                            .map(a -> new RetryDto(
+                                    a.getVideoPath(),
+                                    q.getPurpose(),
+                                    q.getSuggestedAnswer(),
+                                    "AI 피드백 예시입니다.",
+                                    "개선 제안 예시입니다.",
+                                    new ArrayList<>(),
+                                    "전사 내용 예시입니다.",
+                                    List.of(new SegmentDto(0f, 2.3f, "예시 문장입니다.", "기술/지식"))
+                            ))
+                            .collect(Collectors.toList());
+
+                    return new QuestionDto(q.getQuestionNumber(), q.getQuestion(), retries);
+                }).collect(Collectors.toList());
+
+        return new PTInterviewDetailResponseDto(
+                ptInterview.getTitle(),
+                ptInterview.getSituation(),
+                ptInterview.getWhiteboard(),
+                interview.getEnterpriseName(),
+                interview.getPosition(),
+                interview.getInterviewType(),
+                interview.getCreatedAt(),
+                time,
+                questionDtos.size(),
+                questionDtos
+        );
     }
 
     public InterviewDetailResponseDto getDetailInterview(String uuid) {
