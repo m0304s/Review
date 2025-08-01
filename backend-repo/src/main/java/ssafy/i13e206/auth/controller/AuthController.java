@@ -27,8 +27,8 @@ public class AuthController {
 
     private final AuthService authService;
 
-    private static final long ACCESS_TOKEN_COOKIE_EXPIRATION = 24 * 60 * 60; //1일
-    private static final long REFRESH_TOKEN_COOKIE_EXPIRATION = 7 * 24 * 60 * 60; //7일
+    private static final long ACCESS_TOKEN_COOKIE_EXPIRATION = 24 * 60 * 60 * 1000L; //1일
+    private static final long REFRESH_TOKEN_COOKIE_EXPIRATION = 7 * 24 * 60 * 60 * 1000L; //7일
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<UserInfoResponseDto>> login(@RequestBody LoginRequestDto loginRequestDto,
@@ -65,7 +65,6 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<?>> logout(HttpServletRequest request, HttpServletResponse response) throws Exception {
         try {
-            // 쿠키에서 Access Token 추출
             String accessToken = resolveToken(request);
 
             if (accessToken == null) {
@@ -75,7 +74,7 @@ public class AuthController {
 
             // 서비스의 로그아웃 로직 호출
             authService.logout(accessToken);
-            expireCookie(response, "accessToken");
+//            expireCookie(response, "accessToken");
             expireCookie(response, "refreshToken");
 
             return ResponseEntity.ok(ApiResponse.success("로그아웃 하셨습니다.", null));

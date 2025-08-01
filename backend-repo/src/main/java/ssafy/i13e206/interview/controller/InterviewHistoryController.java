@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.interview.dto.InterviewDetailResponseDto;
 import ssafy.i13e206.interview.dto.InterviewHistoryResponseDto;
+import ssafy.i13e206.interview.dto.PTInterviewDetailResponseDto;
 import ssafy.i13e206.interview.service.InterviewHistoryService;
 
 import java.util.List;
@@ -36,12 +37,13 @@ public class InterviewHistoryController {
                     .body(ApiResponse.error(500, "server error!"));
         }
     }
-    
+
+
     @GetMapping("/pt/{interviewUuid}")
-    public ResponseEntity<ApiResponse<InterviewHistoryResponseDto>> getInterviewHistory(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String interviewUuid) {
+    public ResponseEntity<ApiResponse<PTInterviewDetailResponseDto>> getPTInterviewDetail(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String interviewUuid) {
         try {
-            InterviewHistoryResponseDto interviewHistoryResponse = interviewHistoryService.getInterviewHistory(userDetails.getUsername());
-            return ResponseEntity.ok(ApiResponse.success("면접 이력을 성공적으로 조회했습니다.", interviewHistoryResponse));
+            PTInterviewDetailResponseDto ptInterviewDetail = interviewHistoryService.getPTInterviewDetail(interviewUuid);
+            return ResponseEntity.ok(ApiResponse.success("면접 이력을 성공적으로 조회했습니다.", ptInterviewDetail));
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(ApiResponse.error(403, "접근 권한이 없습니다."));
