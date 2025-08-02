@@ -134,6 +134,7 @@ export default function ForgotPasswordPage() {
         return (
           <ResetPasswordStep
             email={email}
+            verifiedCode={verifiedCode}
             onBack={handleBackToCode}
           />
         );
@@ -143,7 +144,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout title="Re:View" subtitle="가입 시 사용한 이메일로 비밀번호를 재설정하세요">
       {renderCurrentStep()}
       <p className="mt-6 text-center text-sm text-gray-600">
         로그인 페이지로 돌아가시겠어요?{' '}

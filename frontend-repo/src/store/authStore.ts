@@ -1,19 +1,7 @@
 // src/store/authStore.ts
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { User } from '@/types/user';
-
-// 로그인 API 응답 타입
-interface LoginResponse {
-  status: number;
-  message: string;
-  result: {
-    id: string;
-    username: string;
-    accessToken: string;
-    loginType: string;
-  };
-}
+import type { LoginResponse } from '@/types/user';
 
 // 회원가입 폼에서 관리할 데이터 타입
 interface RegisterFormData {
@@ -37,7 +25,8 @@ interface RegisterState {
 
 interface AuthState {
   isLoggedIn: boolean;
-  user: User | null;
+  userId: string | null;
+  username: string | null;
   accessToken: string | null;
   tokenType: string | null;
   loginType: string | null;
@@ -86,7 +75,8 @@ const initialForgotPasswordState: ForgotPasswordState = {
 
 const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
   isLoggedIn: false,
-  user: null,
+  userId: null,
+  username: null,
   accessToken: null,
   tokenType: null,
   loginType: null,
@@ -101,14 +91,10 @@ export const useAuthStore = create<AuthState>()(
       ...initialState,
       login: (loginResponse: LoginResponse) => {
         const { result } = loginResponse;
-        const userData: User = {
-          id: result.id,
-          name: result.username,
-          email: '', // 응답에 email이 없으므로 빈 문자열로 설정
-        };
         
         set({ 
-          user: userData, 
+          userId: result.id,
+          username: result.username,
           isLoggedIn: true,
           accessToken: result.accessToken,
           token: result.accessToken, // 기존 호환성을 위해 accessToken과 동일하게 설정
@@ -117,7 +103,8 @@ export const useAuthStore = create<AuthState>()(
       },
       logout: () => {
         set({ 
-          user: null, 
+          userId: null,
+          username: null,
           isLoggedIn: false, 
           accessToken: null,
           tokenType: null,
@@ -169,7 +156,8 @@ export const useAuthStore = create<AuthState>()(
       // accessToken만 localStorage에 저장하고 refreshToken은 제외
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
-        user: state.user,
+        userId: state.userId,
+        username: state.username,
         accessToken: state.accessToken,
         tokenType: state.tokenType,
         loginType: state.loginType,

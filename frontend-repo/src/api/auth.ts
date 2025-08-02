@@ -95,15 +95,6 @@ export const withdrawAPI = async () => {
   return response;
 };
 
-// 회원 정보 수정 API
-export const updateProfileAPI = async (userData: {
-  name: string;
-  email: string;
-}) => {
-  const response = await apiClient.put('/profile', userData);
-  return response;
-};
-
 // 비밀번호 변경 API
 export const changePasswordAPI = async ({
   currentPassword,

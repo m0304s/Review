@@ -5,6 +5,7 @@ import { resetPasswordAPI } from '@/api/auth';
 
 interface ResetPasswordStepProps {
   email: string;
+  verifiedCode: string;
   onBack: () => void;
 }
 
