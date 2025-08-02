@@ -31,6 +31,10 @@ public class Resume {
     @Column(name= "resume_url", length = 255, nullable = false)
     private String resumeUrl;
 
+    @Lob
+    @Column(name = "ocr", columnDefinition = "LONGTEXT", nullable = false)
+    private String ocrText;
+
     @CreatedDate
     @Column(name = "resume_uploaded_at", nullable = false)
     private LocalDateTime resumeUploadedAt;

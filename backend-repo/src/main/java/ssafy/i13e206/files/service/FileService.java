@@ -1,6 +1,16 @@
 package ssafy.i13e206.files.service;
 
+import java.io.InputStream;
+import java.io.IOException;
+import java.net.URL;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,19 +25,9 @@ import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.global.util.S3Uploader;
+import ssafy.i13e206.gpt.service.GmsDirectService;
 import ssafy.i13e206.user.entity.User;
-import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
-
-import java.io.IOException;
-import java.net.URL;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +38,7 @@ public class FileService {
     private final PortfolioRepository portfolioRepository;
     private final UserRepository userRepository;
     private final S3Uploader s3Uploader;
+    private final GmsDirectService gmsDirectService;
 
     @Transactional
     public FileResponseDto uploadAndSaveFile(
@@ -46,7 +47,7 @@ public class FileService {
             FileType fileType,
             UserDetails userDetails
     ) throws IOException {
-        URL fileUrl = s3Uploader.uploadFile(
+        URL fileUrl = s3Uploader.uploadFile(        // S3에 파일 업로드
                 file,
                 req.getEnterpriseName(),
                 req.getPosition(),
@@ -54,33 +55,62 @@ public class FileService {
                 userDetails
         );
 
-        return saveFileMetadata(fileUrl, req, fileType, userDetails);
+        String fileUuid = UUID.randomUUID().toString();
+        User user = getUserFromUserDetails(userDetails);
+
+        // 모든 파일에 대해 OCR 텍스트 추출 (PDF 기준)
+        String ocrText = "";
+        try {
+            ocrText = parsePdf(file);
+        } catch (IOException e) {
+            // 실패해도 저장은 진행, 빈 문자열로 처리
+            System.err.println("PDF 파싱 실패(fileType=" + fileType + "): " + e.getMessage());
+            ocrText = "";
+        }
+
+        saveFileMetadataToRDB(
+                fileUrl.toString(),
+                fileUuid,
+                req,
+                fileType,
+                user,
+                ocrText
+        );
+
+        String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
+        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
+    }
+
+    private String parsePdf(MultipartFile file) throws IOException {
+        try (InputStream inputStream = file.getInputStream();
+             PDDocument document = PDDocument.load(inputStream)) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            return stripper.getText(document);
+        }
     }
 
     private User getUserFromUserDetails(UserDetails userDetails) {
         return userRepository.findById(userDetails.getUsername())
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 사용자입니다."));
-
     }
 
-    private FileResponseDto saveFileMetadata(
-            URL fileUrl,
+    private void saveFileMetadataToRDB(
+            String fileUrl,
+            String fileUuid,
             FileRequestDto req,
             FileType fileType,
-            UserDetails userDetails
+            User user,
+            String ocrText
     ) {
-        String fileUuid = UUID.randomUUID().toString();
-        String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
-        User user = getUserFromUserDetails(userDetails);
-
         switch (fileType) {
             case SCRIPT:
                 ScriptFile scriptFile = ScriptFile.builder()
                         .scriptFileUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
-                        .scriptUrl(fileUrl.toString())
-                        .scriptUploadedAt(LocalDateTime.parse(uploadedAt))
+                        .scriptUrl(fileUrl)
+                        .ocrText(ocrText)
+                        .scriptUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
                 scriptRepository.save(scriptFile);
@@ -90,8 +120,9 @@ public class FileService {
                         .resumeUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
-                        .resumeUrl(fileUrl.toString())
-                        .resumeUploadedAt(LocalDateTime.parse(uploadedAt))
+                        .resumeUrl(fileUrl)
+                        .ocrText(ocrText)
+                        .resumeUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
                 resumeRepository.save(resume);
@@ -101,8 +132,9 @@ public class FileService {
                         .portfolioUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
-                        .portfolioUrl(fileUrl.toString())
-                        .portfolioUploadedAt(LocalDateTime.parse(uploadedAt))
+                        .portfolioUrl(fileUrl)
+                        .ocrText(ocrText)
+                        .portfolioUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
                 portfolioRepository.save(portfolio);
@@ -110,8 +142,6 @@ public class FileService {
             default:
                 throw new IllegalArgumentException("지원하지 않는 파일 형식입니다: " + fileType);
         }
-
-        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
     }
 
     @Transactional

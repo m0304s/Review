@@ -32,6 +32,10 @@ public class ScriptFile {
     @Column(name= "script_url", length = 255, nullable = false)
     private String scriptUrl;
 
+    @Lob
+    @Column(name = "ocr", columnDefinition = "LONGTEXT", nullable = false)
+    private String ocrText;
+
     @CreatedDate
     @Column(name = "script_uploaded_at", nullable = false)
     private LocalDateTime scriptUploadedAt;

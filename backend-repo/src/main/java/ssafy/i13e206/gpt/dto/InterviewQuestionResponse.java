@@ -11,14 +11,26 @@ public class InterviewQuestionResponse {
     private List<Question> questions;
     private String generationMethod; // rag, simple
     private Long processingTimeMs;
-    
+
     @Data
     public static class Question {
         private String id;
-        private String type; // technical, behavioral, general
+        private String type; // technical, behavioral, general, job 등
         private String question;
+        private String intent; // 질문 의도
         private String category;
         private String difficulty;
-        private List<String> relatedSources; // 참조된 문서들
+        private String rationale; // 왜 이 질문인지
+        private List<String> relatedSources; // 예: resume, portfolio, script
+        private List<FollowUp> followUps; // 꼬리질문 (1개 예상)
+
+        @Data
+        public static class FollowUp {
+            private String id;
+            private String question;
+            private String intent;
+            private String rationale;
+            private List<String> relatedSources;
+        }
     }
-} 
+}
