@@ -59,8 +59,9 @@ dependencies {
 
 	// --- Spring AI ---
 	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+	implementation 'org.springframework.ai:spring-ai-advisors-vector-store'
+	implementation 'org.springframework.ai:spring-ai-redis-store'
 	implementation 'org.springframework.ai:spring-ai-starter-vector-store-redis'
-	implementation 'org.springframework.ai:spring-ai-autoconfigure-vector-store-redis'
 
 	// --- Redis client for Vector Store ---
 	implementation 'redis.clients:jedis:5.1.0'
