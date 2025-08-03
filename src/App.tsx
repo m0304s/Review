@@ -1,20 +1,20 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import LandingPage from "./pages/LandingPage";
-import ProfilePage from "./pages/ProfilePage";
+import LandingPage from "@/pages/Landing";
+import ProfilePage from "@/pages/Profile";
 // 인증 관련 페이지 import
-import LoginPage from "@/pages/LoginPage";
-import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
-import RegisterPage from "@/pages/RegisterPage"; // 추후 구현
-import OAuthCallbackPage from "@/pages/OAuthCallbackPage";
+import LoginPage from "@/pages/Login";
+import ForgotPasswordPage from "@/pages/ForgotPassword";
+import RegisterPage from "@/pages/Register"; // 추후 구현
+import OAuthCallbackPage from "@/pages/OAuthCallback";
 // 면접 준비 플로우 페이지 import
-import InterviewSetupPage from "@/pages/InterviewSetupPage";
-import InterviewSessionPage from "@/pages/InterviewSessionPage";
-import InterviewGuidePage from "./pages/InterviewGuidePage";
+import InterviewSetupPage from "@/pages/InterviewSetup";
+import InterviewSessionPage from "@/pages/InterviewSession";
+import InterviewGuidePage from "@/pages/InterviewGuide";
 // 결과 관련 페이지 import
-import ResultsListPage from "@/pages/ResultsListPage"; // 결과 목록 페이지
-import ResultDetailPage from "@/pages/ResultDetailPage"; // 결과 상세 페이지
+import ResultsListPage from "@/pages/ResultsList"; // 결과 목록 페이지
+import ResultDetailPage from "@/pages/ResultDetail"; // 결과 상세 페이지
 //  404 NotFound 페이지 import
-import NotFoundPage from "@/pages/NotFoundPage";
+import NotFoundPage from "@/pages/NotFound";
 
 function App() {
   return (
