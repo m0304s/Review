@@ -6,10 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.interview.dto.InterviewDetailResponseDto;
 import ssafy.i13e206.interview.dto.InterviewHistoryResponseDto;
@@ -62,5 +59,34 @@ public class InterviewHistoryController {
     public ResponseEntity<ApiResponse<InterviewDetailResponseDto>> getInterviewDetail(@PathVariable String interviewUuid) {
         InterviewDetailResponseDto result = interviewHistoryService.getDetailInterview(interviewUuid);
         return ResponseEntity.ok(ApiResponse.success("인터뷰 조회가 완료되었습니다.", result));
+    }
+
+    @DeleteMapping("/{interviewUuid}")
+    public ResponseEntity<ApiResponse<Void>> deleteInterview(
+            @PathVariable("interviewUuid") String interviewUuid,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        if (interviewUuid == null || interviewUuid.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(400, "interviewUuid는 필수입니다."));
+        }
+
+        try {
+            interviewHistoryService.deleteInterview(interviewUuid, userDetails.getUsername());
+
+            return  ResponseEntity.ok(ApiResponse.success("면접 이력이 성공적으로 삭제되었습니다.", null)
+            );
+        } catch (IllegalArgumentException e) {
+            // 유효하지 않은 세션 UUID 또는 존재하지 않는 면접
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error(404, "해당 면접 세션을 찾을 수 없습니다."));
+        } catch (SecurityException e) {
+            // 권한 없음
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error(403, "해당 면접 이력을 삭제할 권한이 없습니다."));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
     }
 }
