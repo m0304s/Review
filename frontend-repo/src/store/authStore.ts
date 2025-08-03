@@ -28,7 +28,6 @@ interface AuthState {
   userId: string | null;
   username: string | null;
   accessToken: string | null;
-  tokenType: string | null;
   loginType: string | null;
   token: string | null; // 기존 호환성을 위해 유지 (accessToken과 동일)
   
@@ -78,7 +77,6 @@ const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 
   userId: null,
   username: null,
   accessToken: null,
-  tokenType: null,
   loginType: null,
   token: null,
   register: initialRegisterState,
@@ -107,7 +105,6 @@ export const useAuthStore = create<AuthState>()(
           username: null,
           isLoggedIn: false, 
           accessToken: null,
-          tokenType: null,
           loginType: null,
           token: null 
         });
@@ -153,15 +150,12 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage', // localStorage에 저장될 때 사용될 키 이름
-      // accessToken만 localStorage에 저장하고 refreshToken은 제외
+      // accessToken은 메모리에만 저장, localStorage에는 제외 (보안 강화)
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
         userId: state.userId,
         username: state.username,
-        accessToken: state.accessToken,
-        tokenType: state.tokenType,
         loginType: state.loginType,
-        token: state.token,
         register: state.register,
         forgotPassword: state.forgotPassword,
       }),
