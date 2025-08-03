@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
 import ssafy.i13e206.interview.dto.WebSocketMessage;
 import ssafy.i13e206.interview.entity.AnswerAttempt;
 import ssafy.i13e206.interview.entity.Interview;
@@ -12,7 +13,6 @@ import ssafy.i13e206.interview.entity.Question;
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.InterviewRepository;
-import ssafy.i13e206.kafka.dto.AnalysisResult;
 // import ssafy.i13e206.rag.RagQuestionGenerator;
 
 import java.util.UUID;
@@ -29,7 +29,7 @@ public class InterviewContinuationService {
     // private final FeedbackRepository feedbackRepository;
 
     @Transactional
-    public void processAnalysisAndContinue(AnalysisResult result) {
+    public void processAnalysisAndContinue(AnalysisResultRequest result) {
         // 1. DB에 분석 결과 업데이트
         AnswerAttempt attempt = answerAttemptRepository.findById(result.answerAttemptUuid())
                 .orElseThrow(() -> new RuntimeException("AnswerAttempt not found"));
