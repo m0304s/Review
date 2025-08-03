@@ -1,35 +1,61 @@
 // src/components/ui/Modal.tsx
 import React from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   children: React.ReactNode;
   title?: string;
+  size?: ModalSize;
 }
 
-const Modal = ({ isOpen, onClose, children, title }: ModalProps) => {
-  if (!isOpen) return null;
+const sizeClasses: { [key in ModalSize]: string } = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-lg',
+  xl: 'max-w-xl',
+  '2xl': 'max-w-2xl',
+  '3xl': 'max-w-3xl',
+  '4xl': 'max-w-4xl',
+  '5xl': 'max-w-5xl',
+};
 
+const Modal = ({ isOpen, onClose, children, title, size = 'md' }: ModalProps) => {
   return (
-    <div 
-      className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center"
-      onClick={onClose}
-    >
-      <div 
-        className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md m-4"
-        onClick={(e) => e.stopPropagation()} // 모달 컨텐츠 클릭 시 닫히지 않도록 함
-      >
-        {title && (
-          <div className="mb-4">
-            <h2 className="text-xl font-bold">{title}</h2>
-            <hr className="mt-2" />
-          </div>
-        )}
-        {children}
-      </div>
-    </div>
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ y: -50, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -50, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            className={`bg-white rounded-lg shadow-xl w-full ${sizeClasses[size]} flex flex-col max-h-[90vh]`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {title && (
+              <div className="p-6 border-b border-gray-200">
+                <h2 className="text-xl font-bold">{title}</h2>
+              </div>
+            )}
+            <div className="p-6 overflow-y-auto">
+              {children}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 
 export default Modal;
+
