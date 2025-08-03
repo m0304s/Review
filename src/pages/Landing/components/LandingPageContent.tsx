@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import type { Swiper as SwiperInstance } from 'swiper';
-import { Pagination, Autoplay, EffectFade, Navigation } from 'swiper/modules';
+import { Autoplay, EffectFade } from 'swiper/modules';
 import { useInView } from 'react-intersection-observer';
 
 import 'swiper/css';
@@ -199,7 +199,7 @@ const FeaturesSection = memo(forwardRef<HTMLElement>((_, ref) => {
     <>
       <motion.section ref={ref} id="features" className="h-screen bg-gray-50 snap-start flex items-center" initial="initial" whileInView="animate" viewport={{ once: true, amount: 0.5 }} variants={stagger}>
         <div className="max-w-6xl mx-auto px-6 text-center">
-          <motion.p variants={fadeInUp} className="text-blue-600 font-semibold mb-2">맞춤형 면접 유형</motion.p>
+          <motion.p variants={fadeInUp} className="text-indigo-600 font-bold mb-2">맞춤형 면접 유형</motion.p>
           <motion.h2 variants={fadeInUp} className="text-4xl font-bold text-gray-900 mb-12">어떤 면접이든 Re:View와 함께</motion.h2>
           <motion.div variants={fadeInUp} className="grid grid-cols-1 md:grid-cols-3 gap-10">
             {featuresData.map((feature) => (
@@ -264,7 +264,7 @@ const HowToSection = memo(({ title, subtitle, description, imageUrl, imageAlt, i
   return (
     <motion.div className="grid grid-cols-1 md:grid-cols-2 gap-20 items-center max-w-7xl mx-auto px-6" initial="initial" whileInView="animate" viewport={{ once: true, amount: 0.5 }} variants={stagger}>
       <motion.div variants={fadeInUp} className={isImageRight ? 'md:order-1' : 'md:order-2'}>
-        <p className="text-blue-600 font-semibold text-lg">{subtitle}</p>
+        <p className="text-indigo-600 font-bold text-lg">{subtitle}</p>
         <h2 className="text-5xl font-bold text-gray-900 my-4">{title}</h2>
         <p className="text-gray-600 leading-relaxed text-lg">{description}</p>
       </motion.div>
@@ -279,14 +279,15 @@ const TestimonialsSection = memo(forwardRef<HTMLElement>((_, ref) => {
   return (
     <section ref={ref} id="testimonials" className="h-screen bg-gray-50 snap-start flex items-center">
       <div className="max-w-6xl mx-auto px-6 text-center">
-        <p className="text-blue-600 font-semibold mb-2">사용자 후기</p>
+        <p className="text-indigo-600 font-bold mb-2">사용자 후기</p>
         <h2 className="text-4xl font-bold text-gray-900 mb-12">Re:View를 경험한 사람들</h2>
         <div className="relative">
           <Swiper
-            modules={[Navigation]}
+            modules={[Autoplay]}
             spaceBetween={30}
             slidesPerView={1}
-            navigation={{ nextEl: '.testimonials-button-next', prevEl: '.testimonials-button-prev' }}
+            loop={true}
+            autoplay={{ delay: 5000, disableOnInteraction: false }}
             breakpoints={{ 768: { slidesPerView: 2, spaceBetween: 30 }, 1024: { slidesPerView: 3, spaceBetween: 40 } }}
             className="!pb-12"
           >
@@ -307,8 +308,6 @@ const TestimonialsSection = memo(forwardRef<HTMLElement>((_, ref) => {
               </SwiperSlide>
             ))}
           </Swiper>
-          <div className="testimonials-button-prev swiper-button-prev after:!text-xl !left-0" />
-          <div className="testimonials-button-next swiper-button-next after:!text-xl !right-0" />
         </div>
       </div>
     </section>
@@ -396,13 +395,13 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
           <motion.div variants={fadeInUp}>
             <button
               onClick={onStartClick}
-              className="bg-white text-blue-600 px-8 py-4 rounded-md text-lg font-semibold hover:bg-gray-100 transition-all duration-300 transform hover:scale-105"
+              className="bg-white text-indigo-600 px-8 py-4 rounded-md text-lg font-bold hover:bg-gray-100 transition-all duration-300 transform hover:scale-105"
             >
               AI 면접 시작하기
             </button>
           </motion.div>
           <motion.p variants={fadeInUp} className="mt-4 text-sm text-blue-200/80">
-            회원가입 없이 바로 체험 가능
+            지금 가입하고 맞춤형 피드백을 받아보세요
           </motion.p>
         </div>
       </motion.div>
