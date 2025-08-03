@@ -9,9 +9,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.interview.dto.InterviewCreateRequestDto;
 import ssafy.i13e206.interview.dto.InterviewCreateResponseDto;
+import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.dto.RequestQuestionDto;
 import ssafy.i13e206.interview.service.InterviewService;
 
 @RestController
@@ -27,6 +30,17 @@ public class InterviewController {
         ApiResponse<InterviewCreateResponseDto> response = ApiResponse.success(
                 "직무 면접이 시작되었습니다.",
                 responseDto
+        );
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/generateQuestions")
+    public ResponseEntity<?> generateQuestion(@RequestBody RequestQuestionDto requestQuestionDto, @AuthenticationPrincipal UserDetails userDetails){
+        InterviewQuestionResponseDto resultDto = interviewService.generateQuestions(requestQuestionDto);
+
+        ApiResponse<InterviewQuestionResponseDto> response = ApiResponse.success(
+                "질문 생성이 완료되었습니다.",
+                resultDto
         );
         return ResponseEntity.ok(response);
     }
