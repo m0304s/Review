@@ -4,33 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import type { Swiper as SwiperInstance } from 'swiper';
-import { Pagination, Autoplay, EffectFade, Navigation } from 'swiper/modules';
+import { Pagination, Autoplay, EffectFade, Navigation, Mousewheel } from 'swiper/modules';
+// @ts-ignore
 import 'swiper/css';
+// @ts-ignore
 import 'swiper/css/navigation';
+// @ts-ignore
 import 'swiper/css/pagination';
+// @ts-ignore
 import 'swiper/css/effect-fade';
-import { featuresData, howToSectionsData, testimonialsData } from '@/data/landingPageData';
-
-// 애니메이션 Variants 정의
-const fadeInUp = {
-  initial: { y: 60, opacity: 0 },
-  animate: {
-    y: 0,
-    opacity: 1,
-    transition: {
-      duration: 0.6,
-      ease: 'easeInOut',
-    },
-  },
-};
-
-const stagger = {
-  animate: {
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
+import { featuresData, howToSectionsData, testimonialsData } from '../../data/landingPageData';
 
 // HeroSection 슬라이드 데이터
 const heroSlidesData = [
@@ -51,6 +34,26 @@ const heroSlidesData = [
   },
 ];
 
+// 애니메이션 Variants 정의
+const fadeInUp = {
+    initial: { y: 60, opacity: 0 },
+    animate: {
+      y: 0,
+      opacity: 1,
+      transition: {
+        duration: 0.6,
+      },
+    },
+  };
+  
+  const stagger = {
+    animate: {
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
+
 // HeroSection을 커스텀 버튼으로 제어하도록 수정
 const HeroSection = () => {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -68,14 +71,14 @@ const HeroSection = () => {
     initial: { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
     exit: { opacity: 0, y: -20 },
-    transition: { duration: 0.5, ease: 'easeInOut' },
+    transition: { duration: 0.5 },
   };
 
   return (
     <section className="relative h-screen w-full snap-start">
       {/* 배경 이미지 슬라이더 */}
       <Swiper
-        modules={[Pagination, Autoplay, EffectFade]}
+        modules={[Pagination, Autoplay, EffectFade, Navigation]}
         onSwiper={(swiper) => {
           swiperRef.current = swiper;
         }}
@@ -88,6 +91,10 @@ const HeroSection = () => {
           disableOnInteraction: false,
         }}
         effect="fade"
+        navigation={{
+          nextEl: '.hero-button-next',
+          prevEl: '.hero-button-prev',
+        }}
         onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
         className="h-full w-full"
       >
@@ -154,14 +161,12 @@ const HeroSection = () => {
       </div>
 
       {/* 커스텀 네비게이션 버튼 */}
-      <button
-        onClick={() => swiperRef.current?.slidePrev()}
-        className="swiper-button-prev absolute top-1/2 left-4 z-20 -translate-y-1/2 opacity-70 hover:opacity-100 transition-all duration-200 ease-in-out hover:scale-110"
+      <div
+        className="hero-button-prev swiper-button-prev absolute top-1/2 left-4 z-20 -translate-y-1/2 opacity-70 hover:opacity-100 transition-all duration-200 ease-in-out hover:scale-110"
         aria-label="Previous slide"
       />
-      <button
-        onClick={() => swiperRef.current?.slideNext()}
-        className="swiper-button-next absolute top-1/2 right-4 z-20 -translate-y-1/2 opacity-70 hover:opacity-100 transition-all duration-200 ease-in-out hover:scale-110"
+      <div
+        className="hero-button-next swiper-button-next absolute top-1/2 right-4 z-20 -translate-y-1/2 opacity-70 hover:opacity-100 transition-all duration-200 ease-in-out hover:scale-110"
         aria-label="Next slide"
       />
     </section>
@@ -185,7 +190,7 @@ const FeaturesSection = () => {
         <motion.h2 variants={fadeInUp} className="text-4xl font-bold text-gray-900 mb-12">
           Re:View의 특별한 장점
         </motion.h2>
-        <motion.div variants={stagger} className="grid grid-cols-1 md:grid-cols-3 gap-10">
+        <motion.div variants={fadeInUp} className="grid grid-cols-1 md:grid-cols-3 gap-10">
           {featuresData.map((feature, index) => (
             <motion.div 
               variants={fadeInUp} 
@@ -274,7 +279,10 @@ const TestimonialsSection = () => {
             modules={[Navigation]}
             spaceBetween={30}
             slidesPerView={1}
-            navigation
+            navigation={{
+              nextEl: '.testimonials-button-next',
+              prevEl: '.testimonials-button-prev',
+            }}
             breakpoints={{
               768: {
                 slidesPerView: 2,
@@ -304,6 +312,8 @@ const TestimonialsSection = () => {
               </SwiperSlide>
             ))}
           </Swiper>
+          <div className="testimonials-button-prev swiper-button-prev after:!text-xl !left-0" />
+          <div className="testimonials-button-next swiper-button-next after:!text-xl !right-0" />
         </motion.div>
       </div>
     </motion.section>
@@ -353,16 +363,17 @@ const LandingPageContent = () => {
       <FeaturesSection />
       <section id="how-to" className="h-screen bg-white snap-start flex flex-col justify-center">
         <Swiper
-          modules={[Navigation, Pagination]}
-          navigation
+          modules={[Pagination, Mousewheel]}
           pagination={{ clickable: true }}
-          className="w-full"
+          className="w-full h-full"
+          loop={true}
+          mousewheel={{
+            forceToAxis: true,
+          }}
         >
           {howToSectionsData.map((data, index) => (
-            <SwiperSlide key={index}>
-              <div className="h-screen flex items-center">
-                <HowToSection {...data} imagePosition={index % 2 === 0 ? 'right' : 'left'} />
-              </div>
+            <SwiperSlide key={index} className="flex items-center">
+              <HowToSection {...data} imagePosition={index % 2 === 0 ? 'right' : 'left'} />
             </SwiperSlide>
           ))}
         </Swiper>
