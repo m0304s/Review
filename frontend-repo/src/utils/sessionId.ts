@@ -1,0 +1,3 @@
+export function createRoundSessionId(prefix = 'interview') {
+  return `${prefix}-${crypto.randomUUID()}`; // ex) interview-c1f4e…
+}

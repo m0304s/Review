@@ -30,8 +30,8 @@ importers:
         specifier: ^0.534.0
         version: 0.534.0(react@19.1.1)
       openvidu-browser:
-        specifier: ^2.31.0
-        version: 2.31.0
+        specifier: ^2.30.0
+        version: 2.30.0
       react:
         specifier: ^19.1.0
         version: 19.1.1
@@ -1999,8 +1999,8 @@ packages:
   open-color@1.9.1:
     resolution: {integrity: sha512-vCseG/EQ6/RcvxhUcGJiHViOgrtz4x0XbZepXvKik66TMGkvbmjeJrKFyBEx6daG5rNyyd14zYXhz0hZVwQFOw==}
 
-  openvidu-browser@2.31.0:
-    resolution: {integrity: sha512-68d3t+jI6SDcfQFzSB1lj9nEhcJc87+iqZTpR66s2j26/JlPNNzZ3yft1UCjhQFVogfqHIgvYiTCGkw+755LRQ==}
+  openvidu-browser@2.30.0:
+    resolution: {integrity: sha512-OTtbo3gwdZp1i1I5DNHPRIPSoG7lJawXHXgYTUZ+IFrbXzvoBjJHilskJVLeAeTPcMwPLxJ96JLd+6sS946JWQ==}
 
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
@@ -4503,7 +4503,7 @@ snapshots:
 
   open-color@1.9.1: {}
 
-  openvidu-browser@2.31.0:
+  openvidu-browser@2.30.0:
     dependencies:
       events: 3.3.0
       freeice: 2.2.2

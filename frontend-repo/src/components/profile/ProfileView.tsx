@@ -17,7 +17,7 @@ import ChangePasswordModal from './modal/ChangePasswordModal';
 // =================================================================
 const ProfileHeaderContent = () => {
   const { user } = useAuthStore();
-  const userStats = { completedInterviews: 12, totalPracticeTime: '4시간' };
+  const userStats = { completedInterviews: 12, totalPracticeTime: '4시간(연동 필요)' };
 
   return (
     <div className="bg-gradient-to-r from-gray-600 to-gray-800 rounded-2xl p-8 mb-8 text-white">

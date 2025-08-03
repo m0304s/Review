@@ -24,6 +24,11 @@ interface RegisterState {
 }
 
 interface AuthState {
+  user: {   // 추가
+  name: string;
+  email: string;
+} | null;
+
   isLoggedIn: boolean;
   userId: string | null;
   username: string | null;
@@ -73,6 +78,8 @@ const initialForgotPasswordState: ForgotPasswordState = {
 };
 
 const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
+  user: null, // 추가
+
   isLoggedIn: false,
   userId: null,
   username: null,
@@ -89,27 +96,31 @@ export const useAuthStore = create<AuthState>()(
       ...initialState,
       login: (loginResponse: LoginResponse) => {
         const { result } = loginResponse;
-        
         set({ 
           userId: result.id,
           username: result.username,
           isLoggedIn: true,
           accessToken: result.accessToken,
-          token: result.accessToken, // 기존 호환성을 위해 accessToken과 동일하게 설정
+          token: result.accessToken,
           loginType: result.loginType,
+          user: {
+            name: result.username,
+            email: result.id,
+          },
         });
       },
       logout: () => {
         set({ 
           userId: null,
           username: null,
-          isLoggedIn: false, 
+          isLoggedIn: false,
           accessToken: null,
           loginType: null,
-          token: null 
+          token: null,
+          user: null,
         });
       },
-      
+            
       // 토큰 갱신 시 AccessToken만 업데이트
       refreshAccessToken: (newAccessToken) => {
         set((state) => ({ 

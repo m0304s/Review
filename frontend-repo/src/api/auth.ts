@@ -21,6 +21,7 @@ export const loginAPI = async ({
 }) => {
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/auth/login', { id, password });
+  console.log(`auth.ts >>> ${response}`)
   return response;
 };
 // 아이디 중복확인 API
@@ -71,6 +72,7 @@ export const verifyPasswordResetCodeAPI = async (email: string, code: string) =>
   return response;
 };
 
+
 // 새 비밀번호 설정 API
 export const resetPasswordAPI = async ({
   email,
@@ -112,3 +114,4 @@ export const refreshTokenAPI = async () => {
   const response = await apiClient.post('/api/auth/refresh');
   return response;
 };
+

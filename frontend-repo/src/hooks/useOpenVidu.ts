@@ -3,34 +3,38 @@ import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { createSession, createToken } from '@/api/openvidu';
 
 export function useOpenVidu(mySessionId: string, myUserName: string) {
-  const OV = useRef(new OpenVidu());
-  const [session, setSession] = useState<Session | null>(null);
-  const [publisher, setPublisher] = useState<Publisher | null>(null);
+  /** 1) 단 한 번만 만들도록 ref를 null로 시작 */
+  const ovRef = useRef<OpenVidu | null>(null);
+
+  const [session,     setSession]     = useState<Session   | null>(null);
+  const [publisher,   setPublisher]   = useState<Publisher | null>(null);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
 
-  // 브라우저 종료 시 자동 해제
+  /** 2) 윈도우 언로드 시 정리(1회만 등록) */
   useEffect(() => {
+    console.log("[useOpenVidu] session:", session);
+    console.log("[useOpenVidu] publisher:", publisher);
+    console.log("[useOpenVidu] subscribers:", subscribers);
     const handleUnload = () => leaveSession();
     window.addEventListener('beforeunload', handleUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleUnload);
-      leaveSession();
-    };
-  }, [session]);
+    return () => window.removeEventListener('beforeunload', handleUnload);
+  }, [session, publisher, subscribers]);
 
+  /** 3) 세션 참여 */
   const joinSession = async () => {
-    const newSession = OV.current.initSession();
+    if (session) return;                 // 이미 연결돼 있으면 중복 방지
+    if (!ovRef.current) ovRef.current = new OpenVidu();
 
-    // 다른 참가자 스트림 생성 시
-    newSession.on('streamCreated', (event) => {
-      const subscriber = newSession.subscribe(event.stream, undefined);
-      setSubscribers(prev => [...prev, subscriber]);
+    const newSession = ovRef.current.initSession();
+
+    newSession.on('streamCreated', (e) => {
+      const subscriber = newSession.subscribe(e.stream, undefined);
+      setSubscribers((prev) => [...prev, subscriber]);
     });
 
-    // 참가자 스트림 해제 시
-    newSession.on('streamDestroyed', (event) => {
-      setSubscribers(prev =>
-        prev.filter(sub => sub.stream.streamId !== event.stream.streamId)
+    newSession.on('streamDestroyed', (e) => {
+      setSubscribers((prev) =>
+        prev.filter((sub) => sub.stream.streamId !== e.stream.streamId),
       );
     });
 
@@ -38,7 +42,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       const token = await getToken(mySessionId);
       await newSession.connect(token, { clientData: myUserName });
 
-      const newPublisher = await OV.current.initPublisherAsync(undefined, {
+      const newPublisher = await ovRef.current.initPublisherAsync(undefined, {
         audioSource: undefined,
         videoSource: undefined,
         publishAudio: true,
@@ -50,6 +54,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       });
 
       await newSession.publish(newPublisher);
+
       setSession(newSession);
       setPublisher(newPublisher);
     } catch (err) {
@@ -58,25 +63,20 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
     }
   };
 
+  /** 4) 세션 퇴장 */
   const leaveSession = () => {
-    if (session) {
-      session.disconnect();
-    }
+    if (session) session.disconnect();
     setSession(null);
     setPublisher(null);
     setSubscribers([]);
+    // 필요 시 ovRef.current = null;  // 완전 초기화
   };
 
+  /** 5) 토큰 발급 */
   const getToken = async (sessionId: string) => {
     const createdSessionId = await createSession(sessionId);
     return await createToken(createdSessionId);
   };
 
-  return {
-    session,
-    publisher,
-    subscribers,
-    joinSession,
-    leaveSession,
-  };
+  return { session, publisher, subscribers, joinSession, leaveSession };
 }
