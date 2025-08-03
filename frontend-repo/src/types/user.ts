@@ -1,5 +1,10 @@
-export interface User {
-  id: number | string;
-  name: string;
-  email: string;
+export interface LoginResponse {
+  status: number;
+  message: string;
+  result: {
+    id: string;
+    username: string;
+    accessToken: string;
+    loginType: string;
+  };
 }

@@ -29,6 +29,9 @@ function App() {
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/register" element={<RegisterPage />} /> {/* 추후 파일 연결 */}
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
+        
+        {/* OAuth2 authorization 경로 */}
+        <Route path="/oauth2/authorization/google" element={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div><h2 className="mt-6 text-2xl font-bold text-gray-900">구글 로그인 처리 중...</h2><p className="mt-2 text-sm text-gray-600">잠시만 기다려주세요.</p></div></div>} />
 
         {/* 면접 준비 (면접 유형/서류 업로드 등) */}
         <Route path="/interview" element={<InterviewSetupPage />} />

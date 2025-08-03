@@ -13,6 +13,7 @@ const apiClient = axios.create({
   // .env 파일에 정의된 값이 없다면 로컬호스트를 기본값으로 사용
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1',
   timeout: 10000,
+  withCredentials: true, // 쿠키를 포함하여 요청
 });
 
 // 토큰 갱신 중복 요청 방지
@@ -60,14 +61,7 @@ apiClient.interceptors.response.use(
 
     // 401 에러이고 토큰 갱신을 시도하지 않은 요청인 경우
     if (error.response?.status === 401 && !originalRequest._retry) {
-      const { refreshToken } = useAuthStore.getState();
-      
-      // refreshToken이 없으면 로그아웃
-      if (!refreshToken) {
-        useAuthStore.getState().logout();
-        window.location.href = '/auth/login';
-        return Promise.reject(error);
-      }
+      // refreshToken은 HttpOnly 쿠키로 관리되므로 별도 확인 불필요
 
       // 이미 토큰 갱신 중이면 대기열에 추가
       if (isRefreshing) {
@@ -90,10 +84,11 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // 토큰 갱신 요청 (refreshTokenAPI를 직접 import하면 순환 참조 발생)
+        // 토큰 갱신 요청 (쿠키의 refreshToken 자동 사용)
         const response = await axios.post(
           `${apiClient.defaults.baseURL}/api/auth/refresh`,
-          { refreshToken }
+          {},
+          { withCredentials: true }
         );
 
         const { result } = response.data;

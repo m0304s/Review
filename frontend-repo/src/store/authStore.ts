@@ -1,19 +1,7 @@
 // src/store/authStore.ts
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { User } from '@/types/user';
-
-// 로그인 API 응답 타입
-interface LoginResponse {
-  status: number;
-  message: string;
-  result: {
-    id: string;
-    username: string;
-    accessToken: string;
-    loginType: string;
-  };
-}
+import type { LoginResponse } from '@/types/user';
 
 // 회원가입 폼에서 관리할 데이터 타입
 interface RegisterFormData {
@@ -36,10 +24,15 @@ interface RegisterState {
 }
 
 interface AuthState {
+  user: {   // 추가
+  name: string;
+  email: string;
+} | null;
+
   isLoggedIn: boolean;
-  user: User | null;
+  userId: string | null;
+  username: string | null;
   accessToken: string | null;
-  tokenType: string | null;
   loginType: string | null;
   token: string | null; // 기존 호환성을 위해 유지 (accessToken과 동일)
   
@@ -85,10 +78,12 @@ const initialForgotPasswordState: ForgotPasswordState = {
 };
 
 const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
+  user: null, // 추가
+
   isLoggedIn: false,
-  user: null,
+  userId: null,
+  username: null,
   accessToken: null,
-  tokenType: null,
   loginType: null,
   token: null,
   register: initialRegisterState,
@@ -101,31 +96,31 @@ export const useAuthStore = create<AuthState>()(
       ...initialState,
       login: (loginResponse: LoginResponse) => {
         const { result } = loginResponse;
-        const userData: User = {
-          id: result.id,
-          name: result.username,
-          email: '', // 응답에 email이 없으므로 빈 문자열로 설정
-        };
-        
         set({ 
-          user: userData, 
+          userId: result.id,
+          username: result.username,
           isLoggedIn: true,
           accessToken: result.accessToken,
-          token: result.accessToken, // 기존 호환성을 위해 accessToken과 동일하게 설정
+          token: result.accessToken,
           loginType: result.loginType,
+          user: {
+            name: result.username,
+            email: result.id,
+          },
         });
       },
       logout: () => {
         set({ 
-          user: null, 
-          isLoggedIn: false, 
+          userId: null,
+          username: null,
+          isLoggedIn: false,
           accessToken: null,
-          tokenType: null,
           loginType: null,
-          token: null 
+          token: null,
+          user: null,
         });
       },
-      
+            
       // 토큰 갱신 시 AccessToken만 업데이트
       refreshAccessToken: (newAccessToken) => {
         set((state) => ({ 
@@ -166,14 +161,12 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage', // localStorage에 저장될 때 사용될 키 이름
-      // accessToken만 localStorage에 저장하고 refreshToken은 제외
+      // accessToken은 메모리에만 저장, localStorage에는 제외 (보안 강화)
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
-        user: state.user,
-        accessToken: state.accessToken,
-        tokenType: state.tokenType,
+        userId: state.userId,
+        username: state.username,
         loginType: state.loginType,
-        token: state.token,
         register: state.register,
         forgotPassword: state.forgotPassword,
       }),

@@ -1,11 +1,12 @@
 import { useAuthStore } from '@/store/authStore';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 
 const Header = () => {
   const { isLoggedIn, logout } = useAuthStore();
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const isLandingPage = location.pathname === '/';
 
   useEffect(() => {
@@ -34,6 +35,11 @@ const Header = () => {
   const hoverColorClasses = isLandingPage && !isScrolled ? 'hover:text-gray-200' : 'hover:text-blue-600';
   const logoColorClasses = isLandingPage && !isScrolled ? 'text-white' : 'text-blue-600';
 
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
   return (
     <header className={headerClasses}>
       <div className="flex items-center">
@@ -57,7 +63,7 @@ const Header = () => {
                 마이페이지
               </Link>
               <button
-                onClick={logout}
+                onClick={handleLogout}
                 className={`px-4 py-2 rounded-md transition-colors duration-300 ${isLandingPage && !isScrolled 
                   ? 'bg-white/20 border border-white hover:bg-white hover:text-gray-900 text-white' 
                   : 'bg-gray-200 text-gray-800 hover:bg-gray-300'}`}

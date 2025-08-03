@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
+import type { LoginResponse } from '@/types/user';
 
 const OAuthCallbackPage = () => {
   const [searchParams] = useSearchParams();
@@ -32,17 +33,15 @@ const OAuthCallbackPage = () => {
 
     // 로그인 성공 시 - 토큰이 모두 있는지 확인
     if (accessToken && refreshToken) {
-      // API 명세서에 맞는 응답 형태로 변환하여 로그인 처리
-      const loginResponse = {
+      // LoginResponse 타입에 맞는 응답 형태로 변환하여 로그인 처리
+      const loginResponse: LoginResponse = {
+        status: 200,
+        message: 'OAuth 로그인 성공',
         result: {
+          id: '', // JWT 토큰에서 사용자 정보를 추출해야 함
+          username: '', // 실제로는 JWT 토큰을 파싱하여 사용자 정보를 가져와야 함
           accessToken,
-          refreshToken,
-          tokenType: 'Bearer',
-          loginType: 'GOOGLE',
-          userInfo: {
-            id: '', // JWT 토큰에서 사용자 정보를 추출해야 함
-            username: '' // 실제로는 JWT 토큰을 파싱하여 사용자 정보를 가져와야 함
-          }
+          loginType: 'GOOGLE'
         }
       };
       
