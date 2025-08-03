@@ -23,12 +23,12 @@ import ssafy.i13e206.interview.service.InterviewService;
 public class InterviewController {
     public final InterviewService interviewService;
 
-    @PostMapping("/competency")
+    @PostMapping("/generateInterview")
     public ResponseEntity<ApiResponse<InterviewCreateResponseDto>> startInterview(@RequestBody InterviewCreateRequestDto requestDto,
                                                                                   @AuthenticationPrincipal UserDetails userDetails){
         InterviewCreateResponseDto responseDto = interviewService.createInterview(userDetails.getUsername(), requestDto);
         ApiResponse<InterviewCreateResponseDto> response = ApiResponse.success(
-                "직무 면접이 시작되었습니다.",
+                "면접이 시작되었습니다.",
                 responseDto
         );
         return ResponseEntity.ok(response);

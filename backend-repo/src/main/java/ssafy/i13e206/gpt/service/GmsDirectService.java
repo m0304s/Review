@@ -16,12 +16,13 @@ import ssafy.i13e206.interview.entity.Question;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
+import ssafy.i13e206.interview.entity.enums.InterviewType;
+import ssafy.i13e206.interview.service.MockChatService;
 
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import ssafy.i13e206.interview.service.MockChatService;
 
 @Slf4j
 @Service
@@ -41,22 +42,18 @@ public class GmsDirectService {
     @Value("${spring.ai.openai.chat.options.model}")
     private String chatModel;
 
-    /**
-     * 이전 질문 목록을 참고하여 중복되지 않는 새로운 질문 세트를 생성
-     * @param interviewSet 면접 세트 정보
-     * @param previousQuestions 이전에 생성된 질문 목록
-     * @return 새로운 질문이 담긴 응답 객체
-     */
     @Transactional(readOnly = true)
     public Mono<InterviewQuestionResponseDto> generateGeneralQuestions(InterviewSet interviewSet, List<Question> previousQuestions) {
+        // Mono 내부로 들어가기 전에 필요한 모든 데이터를 미리 조회합니다.
         String ocrContext = buildOcrContext(interviewSet);
         String previousQuestionsContext = buildPreviousQuestionsContext(previousQuestions);
         String enterpriseName = interviewSet.getRecruit().getEnterprise().getEnterpriseName();
         String position = interviewSet.getRecruit().getPosition();
+        String task = interviewSet.getRecruit().getTask();
 
         return Mono.fromSupplier(() -> {
             try {
-                String prompt = createInterviewPromptWithExclusions(enterpriseName, position, ocrContext, previousQuestionsContext);
+                String prompt = createInterviewPromptWithExclusions(interviewSet, enterpriseName, position, task, ocrContext, previousQuestionsContext);
 
                 String aiResponse;
                 try {
@@ -108,15 +105,36 @@ public class GmsDirectService {
         }
     }
 
+    private String createInterviewPromptWithExclusions(InterviewSet interviewSet, String enterpriseName, String position, String task, String ocrContext, String previousQuestionsContext) {
+        InterviewType interviewType = interviewSet.getInterviewType();
 
-    private String createInterviewPromptWithExclusions(String enterpriseName, String position, String ocrContext, String previousQuestionsContext) {
+        // 면접 유형에 따른 동적 프롬프트 부분 생성
+        String typeSpecificInstructions = "";
+        if (interviewType == InterviewType.TENACITY) { // 인성 면접
+            typeSpecificInstructions = """
+            === 면접 중점 평가 항목 (인성 면접) ===
+            - 지원자의 가치관, 성격적 강점 및 약점이 회사의 인재상과 부합하는지 평가해주세요.
+            - 자기소개서에 나타난 경험을 바탕으로, 협업 스타일, 갈등 해결 능력, 스트레스 관리 방식을 파고드는 질문을 해주세요.
+            - 지원 동기의 진정성과 회사에 대한 이해도를 확인할 수 있는 질문을 포함해주세요.
+            """;
+        } else if (interviewType == InterviewType.JOB) { // 직무 면접
+            typeSpecificInstructions = """
+            === 면접 중점 평가 항목 (직무 면접) ===
+            - 포트폴리오와 이력서에 기재된 프로젝트 경험의 기술적 깊이를 검증해주세요.
+            - 사용한 기술 스택(언어, 프레임워크, DB 등)에 대한 원리 수준의 이해도를 확인하는 질문을 해주세요.
+            - 기술적 난관에 부딪혔을 때의 문제 해결 과정과, 왜 특정 기술이나 아키텍처를 선택했는지에 대한 이유를 묻는 질문을 포함해주세요.
+            """;
+        }
+
         return String.format("""
-                당신은 %s의 '%s' 직무 전문 면접관입니다.
+                당신은 %s의 '%s' 직무 채용을 위한 전문 면접관입니다. 이번 면접은 '%s' 유형입니다.
                 아래 채용 정보, 지원자 자료, 그리고 이전에 했던 질문 목록을 모두 참고하여, 아직 다루지 않은 **새로운 주제**의 주질문 **정확히 1개**와 그에 대한 꼬리질문 **정확히 2개**를 생성해주세요.
 
+                %s
                 === 채용 정보 ===
                 회사: %s
                 직무: %s
+                주요 업무: %s
 
                 %s
                 === 이전에 했던 질문 목록 (반드시 이 질문들과 다른 새로운 질문을 만들어주세요) ===
@@ -127,39 +145,40 @@ public class GmsDirectService {
                 - 설명 텍스트 없이 순수 JSON 객체만 반환해야 합니다.
                 
                 === 출력 형식 예시 ===
-                {
-                  "questions": [
-                    {
-                      "id": "q1",
-                      "type": "technical",
-                      "question": "새로운 주질문 내용",
-                      "intent": "질문 의도",
-                      "category": "질문 분류",
-                      "difficulty": "medium",
-                      "rationale": "이 질문이 중요한 이유",
-                      "relatedSources": ["resume"],
-                      "followUps": [
-                        {
-                          "id": "q1_f1",
-                          "question": "첫 번째 꼬리질문 내용",
-                          "intent": "꼬리질문 의도 1",
-                          "rationale": "꼬리질문이 중요한 이유 1",
-                          "relatedSources": ["resume"]
-                        },
-                        {
-                          "id": "q1_f2",
-                          "question": "두 번째 꼬리질문 내용",
-                          "intent": "꼬리질문 의도 2",
-                          "rationale": "꼬리질문이 중요한 이유 2",
-                          "relatedSources": ["portfolio"]
-                        }
-                      ]
-                    }
-                  ]
-                }
-                """, enterpriseName, position, enterpriseName, position, ocrContext, previousQuestionsContext);
+                                {
+                                  "questions": [
+                                    {
+                                      "id": "q1",
+                                      "type": "technical",
+                                      "question": "새로운 주질문 내용",
+                                      "intent": "질문 의도",
+                                      "category": "질문 분류",
+                                      "difficulty": "medium",
+                                      "rationale": "이 질문이 중요한 이유",
+                                      "relatedSources": ["resume"],
+                                      "followUps": [
+                                        {
+                                          "id": "q1_f1",
+                                          "question": "첫 번째 꼬리질문 내용",
+                                          "intent": "꼬리질문 의도 1",
+                                          "rationale": "꼬리질문이 중요한 이유 1",
+                                          "relatedSources": ["resume"]
+                                        },
+                                        {
+                                          "id": "q1_f2",
+                                          "question": "두 번째 꼬리질문 내용",
+                                          "intent": "꼬리질문 의도 2",
+                                          "rationale": "꼬리질문이 중요한 이유 2",
+                                          "relatedSources": ["portfolio"]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                """, enterpriseName, position, interviewType.name(), typeSpecificInstructions, enterpriseName, position, task, ocrContext, previousQuestionsContext);
     }
 
+    // --- 나머지 private 헬퍼 메서드들은 기존과 동일 ---
     private String buildOcrContext(InterviewSet interviewSet) {
         StringBuilder sb = new StringBuilder();
         Resume resume = interviewSet.getResume();
