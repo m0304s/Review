@@ -1,13 +1,22 @@
-// src/components/ui/Modal.tsx
 import React from 'react';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  size?: keyof typeof sizeClass; // 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
 }
 
-const Modal = ({ isOpen, onClose, children }: ModalProps) => {
+const sizeClass = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-xl",
+  "2xl": "max-w-2xl",
+  "3xl": "max-w-3xl",
+};
+
+const Modal = ({ isOpen, onClose, children, size = "md" }: ModalProps) => {
   if (!isOpen) return null;
 
   return (
@@ -16,8 +25,8 @@ const Modal = ({ isOpen, onClose, children }: ModalProps) => {
       onClick={onClose}
     >
       <div 
-        className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md m-4"
-        onClick={(e) => e.stopPropagation()} // 모달 컨텐츠 클릭 시 닫히지 않도록 함
+        className={`bg-white rounded-lg shadow-xl p-6 w-full ${sizeClass[size] || "max-w-md"} m-4`}
+        onClick={(e) => e.stopPropagation()}
       >
         {children}
       </div>
