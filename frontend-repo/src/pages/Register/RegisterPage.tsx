@@ -248,7 +248,7 @@ const RegisterPage = () => {
       
       // 회원가입 성공 후 자동 로그인
       const loginResponse = await loginAPI({ id: formData.id, password: formData.password });
-      login(loginResponse);
+      login(loginResponse.data);
       
       alert('회원가입이 완료되었습니다!');
       navigate('/'); // 랜딩페이지로 이동
