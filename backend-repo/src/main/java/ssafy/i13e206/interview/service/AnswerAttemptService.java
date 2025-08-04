@@ -43,7 +43,7 @@ public class AnswerAttemptService {
             int nextAttemptNumber = (int) attemptCount + 1;
 
             AnswerAttempt attempt = AnswerAttempt.builder()
-                    .answerAttemptUuid(UUID.randomUUID().toString())
+                    .answerAttemptUuid(id)
                     .question(question)
                     .attemptNumber(nextAttemptNumber)
                     .status(AttemptStatus.PENDING)
@@ -64,7 +64,7 @@ public class AnswerAttemptService {
                 int nextAttemptNumber = (int) attemptCount + 1;
 
                 PTAnswerAttempt ptAttempt = PTAnswerAttempt.builder()
-                        .ptAnswerAttemptUuid(UUID.randomUUID().toString())
+                        .ptAnswerAttemptUuid(id)
                         .ptInterview(ptInterview)
                         .attemptNumber(nextAttemptNumber)
                         .status(AttemptStatus.PENDING)
