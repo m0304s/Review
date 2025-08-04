@@ -11,7 +11,6 @@ const OAuthCallbackPage = () => {
 
   // API 명세서에 따른 쿼리 파라미터
   const accessToken = searchParams.get('accessToken');
-  const refreshToken = searchParams.get('refreshToken');
   const error = searchParams.get('error');
 
   useEffect(() => {
@@ -32,7 +31,7 @@ const OAuthCallbackPage = () => {
     }
 
     // 로그인 성공 시 - 토큰이 모두 있는지 확인
-    if (accessToken && refreshToken) {
+    if (accessToken) {
       // LoginResponse 타입에 맞는 응답 형태로 변환하여 로그인 처리
       const loginResponse: LoginResponse = {
         status: 200,
@@ -55,7 +54,7 @@ const OAuthCallbackPage = () => {
       replace: true,
       state: { error: '로그인 처리 중 오류가 발생했습니다.' }
     });
-  }, [accessToken, refreshToken, error, navigate, login]);
+  }, [accessToken, error, navigate, login]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
