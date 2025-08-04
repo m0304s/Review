@@ -2,6 +2,7 @@ package ssafy.i13e206.user.controller;
 
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.*;
 import org.springframework.http.HttpStatus;
@@ -73,19 +74,22 @@ public class UserController {
     }
 
     @DeleteMapping("/mypage")
-    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails, HttpServletRequest request) {
-        try {
-            String accessToken = resolveToken(request);
-            if (accessToken == null) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(ApiResponse.error(401, "인증 토큰이 존재하지 않습니다."));
-            }
+    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails, HttpServletRequest request, HttpServletResponse response) {
+        String accessToken = resolveToken(request);
+        if (accessToken == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error(401, "인증 토큰이 존재하지 않습니다."));
+        }
 
-            userService.deleteUser(userDetails.getUsername(), accessToken);
+        try {
+            userService.deleteUser(userDetails.getUsername(), accessToken, response);
             return ResponseEntity.ok(ApiResponse.success("회원 탈퇴가 정상적으로 처리되었습니다.", null));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error(404, e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ApiResponse.error(500, "server error!"));
+                    .body(ApiResponse.error(500, "서버 내부 오류"));
         }
     }
 

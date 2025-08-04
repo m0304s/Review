@@ -147,13 +147,14 @@ public class AuthController {
     public ResponseEntity<ApiResponse<TokenRefreshResponseDto>> refreshAccessToken(
             HttpServletRequest request, HttpServletResponse response) {
 
-        String refreshToken = Arrays.stream(request.getCookies())
-                .filter(cookie -> "refreshToken".equals(cookie.getName()))
-                .map(Cookie::getValue)
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Refresh Token을 찾을 수 없습니다."));
 
         try {
+            String refreshToken = Arrays.stream(request.getCookies())
+                    .filter(cookie -> "refreshToken".equals(cookie.getName()))
+                    .map(Cookie::getValue)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Refresh Token을 찾을 수 없습니다."));
+
             TokenRefreshResponseDto tokenRefreshResponseDto = authService.refreshAccessToken(refreshToken);
 
             return ResponseEntity.ok(ApiResponse.success("Access Token이 성공적으로 재발급되었습니다.", tokenRefreshResponseDto));
