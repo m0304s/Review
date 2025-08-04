@@ -28,7 +28,21 @@ function App() {
         <Route path="/auth/login" element={<LoginPage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/register" element={<RegisterPage />} /> {/* 추후 파일 연결 */}
-        <Route path="/auth/callback" element={<OAuthCallbackPage />} />
+        <Route path="/auth/callback" element={
+          (() => {
+            const targetUrl = `https://i13e206.p.ssafy.io/auth/callback${window.location.search}`;
+            window.location.href = targetUrl;
+            return (
+              <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                  <h2 className="mt-6 text-2xl font-bold text-gray-900">인증 처리 중...</h2>
+                  <p className="mt-2 text-sm text-gray-600">리다이렉트 중입니다...</p>
+                </div>
+              </div>
+            );
+          })()
+        } />
         
         {/* OAuth2 authorization 경로 */}
         <Route path="/oauth2/authorization/google" element={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div><h2 className="mt-6 text-2xl font-bold text-gray-900">구글 로그인 처리 중...</h2><p className="mt-2 text-sm text-gray-600">잠시만 기다려주세요.</p></div></div>} />
