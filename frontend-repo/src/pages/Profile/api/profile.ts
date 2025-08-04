@@ -45,6 +45,6 @@ export const getMyPageDataAPI = async (): Promise<MyPageData> => {
   }
   
   // 실제 API 호출
-  const response = await apiClient.get<{ result: MyPageData }>('/api/user/mypage');
-  return response.data.result;
+  const response: { result: MyPageData } = await apiClient.get('/api/user/mypage');
+  return response.result;
 };

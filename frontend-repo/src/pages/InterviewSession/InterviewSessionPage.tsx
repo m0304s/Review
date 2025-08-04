@@ -10,14 +10,14 @@ export default function InterviewSessionPage() {
   const [searchParams] = useSearchParams();
   const interviewType = searchParams.get('type') || 'general';
 
-// ② 컴포넌트 마운트당 1회만 고유 세션 ID 생성
-const sessionId = useMemo(() => createRoundSessionId(), []);
+  // ② 컴포넌트 마운트당 1회만 고유 세션 ID 생성
+  const sessionId = useMemo(() => createRoundSessionId(), []);
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
+    <div className="min-h-screen bg-gray-50">
       <Header />
-    {/* ③ sessionId prop으로 전달 */}
-    <InterviewSession interviewType={interviewType} sessionId={sessionId} />
+      {/* ③ sessionId prop으로 전달 */}
+      <InterviewSession interviewType={interviewType} sessionId={sessionId} />
     </div>
   );
 }

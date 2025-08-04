@@ -2,8 +2,8 @@
 'use client';
 
 import { User, Briefcase, Presentation } from 'lucide-react';
-import { useInterviewSetupStore } from '@/pages/InterviewSetup/InterviewSetupStore';
-import Button from '@/shared/components/Button';
+import { useInterviewSetupStore } from '../store';
+import Button from '../shared/components/Button';
 
 const interviewTypes = [
   { id: 'behavioral', name: '인성 면접', description: '가치관, 성격, 경험 등을 평가합니다.', icon: User },

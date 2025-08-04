@@ -2,9 +2,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import Header from '@/shared/layout/Header';
+import Header from './shared/layout/Header';
 import InterviewSetup from './components/InterviewSetup';
-import { useInterviewSetupStore } from './InterviewSetupStore';
+import { useInterviewSetupStore } from './store';
 
 export default function InterviewSetupPage() {
   const reset = useInterviewSetupStore((state) => state.reset);

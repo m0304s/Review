@@ -37,33 +37,43 @@ export default function PTInterviewLayout() {
   };
 
   return (
-    <div className="w-full h-screen flex space-x-4 p-4 bg-gray-800 text-white">
-      <div className="flex-grow flex flex-col space-y-4">
-        <ProblemStatement
-          title={mockPTData.problemTitle}
-          description={mockPTData.problemDescription}
-        />
-        <div className="flex-grow">
-          <Whiteboard />
-        </div>
-      </div>
-      <div className="w-80 flex flex-col space-y-4">
-        <div className="aspect-video w-full">
-          {/* ✅ publisher가 준비된 경우에만 영상 렌더 */}
-          {publisher && (
-            <UserVideo streamManager={publisher} className="object-cover" />
-          )}
-        </div>
-        <div className="flex-grow bg-gray-700 rounded-lg p-4 flex flex-col justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-white mb-2">PT 발표 진행중</h3>
-            <p className="text-sm text-gray-400">준비가 끝나면 발표를 마치고 결과를 확인하세요.</p>
+    <div className="w-full text-gray-800 p-4 md:p-8">
+       <header className="w-full max-w-7xl mx-auto mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">PT 면접</h1>
+        <p className="text-gray-600">주어진 문제에 대해 화이트보드를 사용하여 발표를 진행해주세요.</p>
+      </header>
+      <main className="w-full max-w-7xl mx-auto flex flex-col lg:flex-row gap-8">
+        {/* Main Content: Whiteboard and Problem */}
+        <div className="flex-grow flex flex-col gap-8">
+          <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
+            <ProblemStatement
+              title={mockPTData.problemTitle}
+              description={mockPTData.problemDescription}
+            />
           </div>
-          <Button onClick={handlePresentationFinish} size="lg" className="w-full">
-            <Video className="mr-2" /> 발표 완료
-          </Button>
+          <div className="flex-grow min-h-[500px] bg-white rounded-2xl shadow-lg border border-gray-200">
+            <Whiteboard />
+          </div>
         </div>
-      </div>
+
+        {/* Side Panel: Camera and Controls */}
+        <div className="w-full lg:w-80 flex-shrink-0 flex flex-col gap-8">
+          <div className="aspect-video w-full bg-black rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
+            {publisher && (
+              <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
+            )}
+          </div>
+          <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6 flex flex-col justify-between">
+            <div>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">PT 발표 진행중</h3>
+              <p className="text-sm text-gray-600">준비가 끝나면 발표를 마치고 결과를 확인하세요.</p>
+            </div>
+            <Button onClick={handlePresentationFinish} size="lg" className="w-full mt-6">
+              <Video className="mr-2" /> 발표 완료
+            </Button>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
