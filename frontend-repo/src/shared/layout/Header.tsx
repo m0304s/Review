@@ -47,20 +47,20 @@ const Header = () => {
           Re:View
         </Link>
       </div>
-      <div className="flex items-center space-x-6">
-        <nav className="hidden md:flex items-center space-x-6">
+      <div className="flex items-center space-x-10">
+        <nav className="hidden md:flex items-center space-x-10">
           <Link to="/interview" className={`${linkColorClasses} ${hoverColorClasses}`}>
-            AI 면접
+            실전 모의면접
           </Link>
           <Link to="/results" className={`${linkColorClasses} ${hoverColorClasses}`}>
-            결과 분석
+            AI 피드백
           </Link>
         </nav>
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-6">
           {isLoggedIn ? (
             <>
               <Link to="/profile" className={`${linkColorClasses} ${hoverColorClasses}`}>
-                마이페이지
+                내 기록
               </Link>
               <button
                 onClick={handleLogout}
