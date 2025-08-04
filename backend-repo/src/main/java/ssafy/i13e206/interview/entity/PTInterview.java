@@ -20,7 +20,7 @@ public class PTInterview {
     @Column(name = "pt_uuid", length = 36)
     private String ptUuid;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "interview_uuid", nullable = false)
     private Interview interview;
 
