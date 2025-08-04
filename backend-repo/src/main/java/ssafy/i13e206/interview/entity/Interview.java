@@ -2,10 +2,11 @@ package ssafy.i13e206.interview.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import java.time.LocalDateTime;
-import java.util.List;
 import ssafy.i13e206.interview.entity.enums.InterviewType;
 import ssafy.i13e206.user.entity.User;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "INTERVIEWS")
@@ -49,6 +50,6 @@ public class Interview {
     @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Question> questions;
 
-    @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<PTInterview> ptInterviews;
+    @OneToOne(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private PTInterview ptInterview;
 }
