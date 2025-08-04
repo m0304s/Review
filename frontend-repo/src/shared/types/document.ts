@@ -1,16 +1,9 @@
 // src/types/document.ts
 export interface Document {
-  id: string;                           // documentId → id
-  fileName: string;
-  fileType: 'resume' | 'portfolio' | 'script'; // script 대신 other
-  fileUrl: string;
-  uploadDate: string;                   // uploadedAt → uploadDate
-}
-
-
-export interface UploadFileResponse {
   fileUuid: string;
+  fileType: 'resume' | 'portfolio' | 'script';
+  company: string;
+  job: string;
   fileUrl: string;
   uploadedAt: string;
-  fileType: 'script' | 'resume' | 'portfolio' | 'unknown';
 }

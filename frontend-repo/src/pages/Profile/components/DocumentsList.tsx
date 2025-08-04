@@ -2,8 +2,6 @@
 
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { getMyDocumentsAPI } from '@/pages/Profile/api/profile';
 import Button from '@/shared/components/Button';
 import type { Document } from '@/shared/types/document';
 import { RiFileTextLine, RiFolderLine, RiFileEditLine } from 'react-icons/ri';
@@ -14,26 +12,20 @@ const iconMap = {
   script: <RiFileEditLine className="text-2xl mr-4 text-gray-500" />,
 };
 
-export default function DocumentsList() {
+interface DocumentsListProps {
+  documents: Document[];
+}
+
+export default function DocumentsList({ documents }: DocumentsListProps) {
   const [typeFilter, setTypeFilter] = useState<'resume' | 'portfolio' | 'script' | ''>('');
   const navigate = useNavigate();
-
-  const { 
-    data: documents = [],
-    isLoading: loading,
-    isError,
-    error: queryError
-  } = useQuery<Document[], Error>({
-    queryKey: ['myDocuments'], 
-    queryFn: getMyDocumentsAPI,
-  });
-  const error = isError ? queryError.message : null;
 
   const handlePreview = (doc: Document) => {
     if (doc.fileUrl.startsWith('http')) {
       window.open(doc.fileUrl, '_blank', 'noopener,noreferrer');
     } else {
-      navigate(`/preview-mock?file=${encodeURIComponent(doc.fileName)}`);
+      // This mock navigation can be adjusted or removed as per actual implementation
+      navigate(`/preview-mock?file=${encodeURIComponent(doc.fileUrl)}`);
     }
   };
 
@@ -41,22 +33,6 @@ export default function DocumentsList() {
     if (!typeFilter) return documents;
     return documents.filter(doc => doc.fileType === typeFilter);
   }, [documents, typeFilter]);
-
-  if (loading) {
-    return (
-      <div className="text-center p-8">
-        <p className="text-lg text-gray-600">문서 목록을 불러오는 중입니다...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="text-center p-8">
-        <p className="text-lg text-red-500">{error}</p>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -76,12 +52,12 @@ export default function DocumentsList() {
         {filteredDocuments.length > 0 ? (
           <ul className="divide-y divide-gray-200">
             {filteredDocuments.map(doc => (
-              <li key={doc.id} className="p-4 flex items-center justify-between hover:bg-gray-50">
+              <li key={doc.fileUuid} className="p-4 flex items-center justify-between hover:bg-gray-50">
                 <div className="flex items-center">
                   {iconMap[doc.fileType]}
                   <div>
-                    <p className="font-semibold">{doc.fileName}</p>
-                    <p className="text-sm text-gray-500">업로드: {doc.uploadDate}</p>
+                    <p className="font-semibold">{doc.company} - {doc.job}</p>
+                    <p className="text-sm text-gray-500">업로드: {new Date(doc.uploadedAt).toLocaleDateString()}</p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">

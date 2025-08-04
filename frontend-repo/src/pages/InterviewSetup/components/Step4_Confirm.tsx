@@ -24,7 +24,7 @@ export default function Step4_Confirm() {
   };
   const displayInterviewType = interviewTypeMap[interviewType] || interviewType;
 
-  // PT면접: 질문당 10분, 최대 3개 / 나머지: 3분, 최대 5개
+  // PT면접: 질문당 15분, 최대 3개 / 나머지: 4분, 최대 5개
   const isPT = interviewType === 'presentation';
   const timePerQuestion = isPT ? 15 : 4;
   const maxQuestionCount = isPT ? 3 : 5;
