@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useRegisterStore } from '@/shared/store/authStore';
+import { useRegisterStore, useAuthStore } from '@/shared/store/authStore';
 import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI, loginAPI } from '@/shared/api/auth';
 import AuthLayout from '@/shared/layout/AuthLayout';
 
@@ -22,6 +22,7 @@ interface VerifyEmailResponse {
 
 const RegisterPage = () => {
   const { step, formData, setStep, updateFormData, reset } = useRegisterStore();
+  const { login } = useAuthStore();
   const navigate = useNavigate();
   
   // Step 1 states
@@ -246,7 +247,8 @@ const RegisterPage = () => {
       await registerAPI(formData);
       
       // 회원가입 성공 후 자동 로그인
-      await loginAPI({ id: formData.id, password: formData.password });
+      const loginResponse = await loginAPI({ id: formData.id, password: formData.password });
+      login(loginResponse);
       
       alert('회원가입이 완료되었습니다!');
       navigate('/'); // 랜딩페이지로 이동
