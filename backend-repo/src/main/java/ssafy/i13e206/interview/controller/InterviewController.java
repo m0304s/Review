@@ -5,10 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.interview.dto.*;
@@ -47,5 +44,27 @@ public class InterviewController {
                 resultDto
         );
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/competency/retry/{questionUuid}")
+    public ResponseEntity<ApiResponse<InterviewQuestionResponseDto>> getRetryQuestion(@PathVariable String questionUuid) {
+        try {
+            if (questionUuid == null || questionUuid.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(ApiResponse.error(400, "질문 UUID가 누락되었습니다."));
+            }
+
+            InterviewQuestionResponseDto resultDto = interviewService.getRetryQuestion(questionUuid);
+
+            ApiResponse<InterviewQuestionResponseDto> response = ApiResponse.success(
+                    "질문 조회가 완료되었습니다.",
+                    resultDto
+            );
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
     }
 }
