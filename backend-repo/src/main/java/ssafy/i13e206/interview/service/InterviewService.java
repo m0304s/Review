@@ -92,10 +92,9 @@ public class InterviewService {
                 .interviewUuid(UUID.randomUUID().toString())
                 .interviewSet(interviewSet)
                 .user(user)
-                .enterpriseName(requestDto.getEnterpriseName())
-                .position(requestDto.getPosition())
+                .enterpriseName(recruit.getEnterprise().getEnterpriseName())
+                .position(recruit.getPosition())
                 .interviewType(interviewTypeEnum)
-                .interviewCount(1)
                 .createdAt(LocalDateTime.now())
                 .build();
         interviewRepository.save(interview);

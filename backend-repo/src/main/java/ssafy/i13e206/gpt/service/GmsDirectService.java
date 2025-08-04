@@ -44,7 +44,6 @@ public class GmsDirectService {
 
     @Transactional(readOnly = true)
     public Mono<InterviewQuestionResponseDto> generateGeneralQuestions(InterviewSet interviewSet, List<Question> previousQuestions) {
-        // Mono 내부로 들어가기 전에 필요한 모든 데이터를 미리 조회합니다.
         String ocrContext = buildOcrContext(interviewSet);
         String previousQuestionsContext = buildPreviousQuestionsContext(previousQuestions);
         String enterpriseName = interviewSet.getRecruit().getEnterprise().getEnterpriseName();
