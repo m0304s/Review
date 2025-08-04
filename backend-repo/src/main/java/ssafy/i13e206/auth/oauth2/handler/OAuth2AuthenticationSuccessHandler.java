@@ -46,7 +46,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         setTokenCookies(response, jwtToken);
 
         // 리다이렉트할 URL 생성
-        String targetUrl = "https://i13e206.p.ssafy.io:8445/auth/callback";
+        String targetUrl = "https://i13e206.p.ssafy.io/auth/callback";
         getRedirectStrategy().sendRedirect(request, response, createRedirectUrl(jwtToken));
     }
 

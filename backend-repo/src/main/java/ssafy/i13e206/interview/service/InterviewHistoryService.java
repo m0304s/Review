@@ -33,6 +33,7 @@ public class InterviewHistoryService {
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTInterviewRepository ptInterviewRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
+    private final InterviewSetRepository interviewSetRepository;
 
     public InterviewHistoryResponseDto getInterviewHistory(String username) {
         User user = userRepository.findById(username)
@@ -209,6 +210,30 @@ public class InterviewHistoryService {
                 time,
                 questionDtos
         );
+    }
+
+    public void deleteInterview(String interviewUuid, String username) {
+        Interview interview = interviewRepository.findById(interviewUuid)
+                .orElseThrow(() -> new IllegalArgumentException("해당 면접 세션을 찾을 수 없습니다."));
+
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        if (!interview.getUser().getUserUuid().equals(user.getUserUuid())) {
+            throw new SecurityException("해당 면접 이력을 삭제할 권한이 없습니다.");
+        }
+
+        InterviewSet interviewSet = interview.getInterviewSet();
+        String interviewSetUuid = interviewSet.getInterviewSetsUuid();
+        Recruit recruit = interviewSet.getRecruit();
+
+        long interviewCount = interviewSetRepository.countByInterviewSetsUuidAndRecruit(interviewSetUuid, recruit);
+
+        interviewRepository.delete(interview);
+
+        if (interviewCount == 1) {
+            interviewSetRepository.delete(interviewSet);
+        }
     }
 
     private String calculateDuration(LocalDateTime start, LocalDateTime end) {

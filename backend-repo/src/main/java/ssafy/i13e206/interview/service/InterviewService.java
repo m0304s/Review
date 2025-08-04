@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,7 +17,11 @@ import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.gpt.service.GmsDirectService;
-import ssafy.i13e206.interview.dto.*;
+import ssafy.i13e206.interview.dto.InterviewCreateRequestDto;
+import ssafy.i13e206.interview.dto.InterviewStartResponseDto;
+import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.dto.PTProblemDto;
+import ssafy.i13e206.interview.dto.RequestQuestionDto;
 import ssafy.i13e206.interview.entity.Interview;
 import ssafy.i13e206.interview.entity.InterviewSet;
 import ssafy.i13e206.interview.entity.PTInterview;
@@ -67,7 +70,16 @@ public class InterviewService {
             scriptFile = scriptFileRepository.findById(requestDto.getScriptFileUuid()).orElse(null);
         }
 
-        InterviewType interviewTypeEnum = InterviewType.valueOf(requestDto.getInterviewType().toUpperCase());
+        if (requestDto.getInterviewType() == null || requestDto.getInterviewType().isBlank()) {
+            throw new IllegalArgumentException("인터뷰 타입이 필요합니다.");
+        }
+
+        InterviewType interviewTypeEnum;
+        try {
+            interviewTypeEnum = InterviewType.valueOf(requestDto.getInterviewType().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("유효하지 않은 interviewType 입니다: " + requestDto.getInterviewType());
+        }
 
         InterviewSet interviewSet = InterviewSet.builder()
                 .interviewSetsUuid(UUID.randomUUID().toString())

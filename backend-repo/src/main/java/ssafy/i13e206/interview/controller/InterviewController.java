@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.interview.dto.*;
+
 import ssafy.i13e206.interview.service.InterviewService;
 
 @RestController
@@ -47,15 +48,4 @@ public class InterviewController {
         );
         return ResponseEntity.ok(response);
     }
-
-//    @PostMapping("/startPTInterview")
-//    public ResponseEntity<ApiResponse<PTInterviewCreateResponseDto>> startPTInterview(@RequestBody InterviewCreateRequestDto requestDto,
-//                                              @AuthenticationPrincipal UserDetails userDetails){
-//        PTInterviewCreateResponseDto responseDto = interviewService.createPTInterview(userDetails.getUsername(), requestDto);
-//        ApiResponse<PTInterviewCreateResponseDto> response = ApiResponse.success(
-//                "면접이 시작되었습니다.",
-//                responseDto
-//        );
-//        return ResponseEntity.ok(response);
-//    }
 }

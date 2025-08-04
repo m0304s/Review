@@ -18,12 +18,12 @@ import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
 import ssafy.i13e206.interview.entity.enums.InterviewType;
-import ssafy.i13e206.interview.service.MockChatService;
 
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
 
 @Slf4j
 @Service
@@ -32,7 +32,6 @@ public class GmsDirectService {
 
     private final RestTemplate gmsRestTemplate;
     private final ObjectMapper objectMapper;
-    private final MockChatService mockChatService;
 
     @Value("${spring.ai.openai.base-url}")
     private String baseUrl;
@@ -43,6 +42,12 @@ public class GmsDirectService {
     @Value("${spring.ai.openai.chat.options.model}")
     private String chatModel;
 
+    /**
+     * 이전 질문 목록을 참고하여 중복되지 않는 새로운 질문 세트를 생성
+     * @param interviewSet 면접 세트 정보
+     * @param previousQuestions 이전에 생성된 질문 목록
+     * @return 새로운 질문이 담긴 응답 객체
+     */
     @Transactional(readOnly = true)
     public Mono<InterviewQuestionResponseDto> generateGeneralQuestions(InterviewSet interviewSet, List<Question> previousQuestions) {
         String ocrContext = buildOcrContext(interviewSet);
@@ -61,7 +66,8 @@ public class GmsDirectService {
                     log.info("GMS API 신규 질문 생성 성공");
                 } catch (Exception e) {
                     log.warn("GMS API 신규 질문 생성 실패, Mock 서비스 사용: {}", e.getMessage());
-                    aiResponse = mockChatService.generateMockResponse(prompt);
+                    //aiResponse = mockChatService.generateMockResponse(prompt); // Mock 서비스 호출 부분은 주석 처리 또는 구현 필요
+                    throw e; // Mock 대신 예외를 다시 던져서 실패를 알림
                 }
 
                 return parseAiResponse(aiResponse, interviewSet);
@@ -120,12 +126,13 @@ public class GmsDirectService {
             try {
                 String prompt = createPtProblemPrompt(enterpriseName, position, task);
 
-                String aiResponse = null;
+                String aiResponse;
                 try {
                     aiResponse = callGmsChat(prompt);
                     log.info("GMS API PT 문제 생성 성공");
                 } catch (Exception e) {
-                    log.warn("GMS API PT 문제 생성 실패, Mock 서비스 사용: {}", e.getMessage());
+                    log.warn("GMS API PT 문제 생성 실패: {}", e.getMessage());
+                    throw e;
                 }
 
                 System.out.println("aiResponse = " + aiResponse);

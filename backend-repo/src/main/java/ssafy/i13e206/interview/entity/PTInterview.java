@@ -20,7 +20,7 @@ public class PTInterview {
     @Column(name = "pt_uuid", length = 36)
     private String ptUuid;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "interview_uuid", nullable = false)
     private Interview interview;
 
@@ -30,4 +30,7 @@ public class PTInterview {
     @Lob
     @Column(nullable = false, columnDefinition = "TEXT")
     private String situation;
+
+    @OneToMany(mappedBy = "ptInterview", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PTAnswerAttempt> ptAnswerAttempts;
 }
