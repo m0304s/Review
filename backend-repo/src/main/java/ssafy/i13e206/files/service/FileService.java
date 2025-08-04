@@ -78,7 +78,7 @@ public class FileService {
         );
 
         String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
-        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt);
+        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt,fileType.toString());
     }
 
     private String parsePdf(MultipartFile file) throws IOException {
