@@ -37,5 +37,25 @@ export interface MyPageData {
     completedInterviewCount: number;
     totalPracticeSeconds: number;
   };
-  file: ApiDocument[]; // 사용자의 문서 목록
+  file: Document[];
+}
+
+// --- API 응답을 위한 범용 타입 ---
+
+// 모든 API 응답의 기본 구조
+export interface ApiResponse<T> {
+  status: string;
+  message: string;
+  result: T;
+}
+
+// 파일 미리보기 API의 원시 응답 데이터 구조
+export interface FilePreviewRawResponseData {
+  status: string;
+  message: string;
+  result: {
+    resumeUrl?: string;
+    portfolioUrl?: string;
+    scriptUrl?: string;
+  } | null;
 }

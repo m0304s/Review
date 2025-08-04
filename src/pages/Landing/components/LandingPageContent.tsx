@@ -38,14 +38,6 @@ const heroSlidesData = [
   },
 ];
 
-const sectionDetails = [
-    { id: 'hero', label: '소개' },
-    { id: 'features', label: '주요 기능' },
-    { id: 'how-to', label: '사용 방법' },
-    { id: 'testimonials', label: '사용자 후기' },
-    { id: 'cta-section', label: '시작하기' },
-];
-
 const fadeInUp = {
   initial: { y: 60, opacity: 0 },
   animate: { y: 0, opacity: 1, transition: { duration: 0.6 } },
@@ -81,32 +73,6 @@ const ScrollDownIndicator = () => (
     </motion.div>
   </button>
 );
-
-const SideNav = memo(({ activeSection }: { activeSection: string }) => {
-    return (
-      <nav className="fixed top-1/2 left-8 transform -translate-y-1/2 z-20">
-        <ul className="space-y-4">
-          {sectionDetails.map(({ id, label }) => (
-            <li key={id} className="group relative flex justify-start">
-              <span className="absolute left-full top-1/2 -translate-y-1/2 ml-4 px-2 py-1 rounded-md bg-gray-900 text-white text-sm font-semibold opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
-                {label}
-              </span>
-              <a
-                href={`#${id}`}
-                className={`block w-3 h-3 rounded-full transition-all duration-300 ${
-                  activeSection === id || (id === 'how-to' && activeSection.startsWith('how-to'))
-                    ? 'bg-blue-500 scale-150'
-                    : 'bg-white/50 hover:bg-white'
-                } [filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.5))]`}
-                aria-label={`'${label}' 섹션으로 이동`}
-              />
-            </li>
-          ))}
-        </ul>
-      </nav>
-    );
-});
-
 
 // --- 섹션 컴포넌트 ---
 
@@ -411,9 +377,12 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
 
 // --- 메인 컴포넌트 ---
 
-const LandingPageContent = () => {
+interface LandingPageContentProps {
+  onSectionChange: (sectionId: string) => void;
+}
+
+const LandingPageContent = ({ onSectionChange }: LandingPageContentProps) => {
   const navigate = useNavigate();
-  const [activeSection, setActiveSection] = useState('hero');
 
   const handleStartInterview = useCallback(() => {
     navigate('/interview');
@@ -441,15 +410,14 @@ const LandingPageContent = () => {
 
     const currentSection = sections.find(section => section.inView);
     if (currentSection) {
-      setActiveSection(currentSection.id);
+      onSectionChange(currentSection.id);
     }
-  }, [heroInView, featuresInView, howto0InView, howto1InView, howto2InView, testimonialsInView, ctaInView]);
+  }, [heroInView, featuresInView, howto0InView, howto1InView, howto2InView, testimonialsInView, ctaInView, onSectionChange]);
 
   const howToRefs = [howto0Ref, howto1Ref, howto2Ref];
 
   return (
     <>
-      {activeSection !== 'hero' && activeSection !== 'cta-section' && <SideNav activeSection={activeSection} />}
       <HeroSection ref={heroRef} />
       <FeaturesSection ref={featuresRef} />
       <div id="how-to">

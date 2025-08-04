@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { createSession, createToken } from '../api';
 
@@ -8,6 +8,15 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
   const [publisher, setPublisher] = useState<Publisher | null>(null);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
 
+  const leaveSession = useCallback(() => {
+    if (session) {
+      session.disconnect();
+    }
+    setSession(null);
+    setPublisher(null);
+    setSubscribers([]);
+  }, [session]);
+
   // 브라우저 종료 시 자동 해제
   useEffect(() => {
     const handleUnload = () => leaveSession();
@@ -16,18 +25,16 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       window.removeEventListener('beforeunload', handleUnload);
       leaveSession();
     };
-  }, [session]);
+  }, [leaveSession]);
 
-  const joinSession = async () => {
+  const joinSession = useCallback(async () => {
     const newSession = OV.current.initSession();
 
-    // 다른 참가자 스트림 생성 시
     newSession.on('streamCreated', (event) => {
       const subscriber = newSession.subscribe(event.stream, undefined);
       setSubscribers(prev => [...prev, subscriber]);
     });
 
-    // 참가자 스트림 해제 시
     newSession.on('streamDestroyed', (event) => {
       setSubscribers(prev =>
         prev.filter(sub => sub.stream.streamId !== event.stream.streamId)
@@ -35,6 +42,11 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
     });
 
     try {
+      const getToken = async (sessionId: string) => {
+        const createdSessionId = await createSession(sessionId);
+        return await createToken(createdSessionId);
+      };
+
       const token = await getToken(mySessionId);
       await newSession.connect(token, { clientData: myUserName });
 
@@ -56,21 +68,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       console.error('세션 연결 실패:', err);
       throw err;
     }
-  };
-
-  const leaveSession = () => {
-    if (session) {
-      session.disconnect();
-    }
-    setSession(null);
-    setPublisher(null);
-    setSubscribers([]);
-  };
-
-  const getToken = async (sessionId: string) => {
-    const createdSessionId = await createSession(sessionId);
-    return await createToken(createdSessionId);
-  };
+  }, [mySessionId, myUserName]);
 
   return {
     session,

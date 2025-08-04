@@ -15,7 +15,7 @@ export interface Question {
   suggestedAnswer: string;
   feedback: string;
   improvementSuggestions: string;
-  emotionTimeline: any[];
+  emotionTimeline: unknown[];
   answerAttempts: AnswerAttempt[];
   children: Question[];
 }

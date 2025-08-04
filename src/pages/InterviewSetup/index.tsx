@@ -9,7 +9,7 @@ import { useInterviewSetupStore } from './store';
 export default function InterviewSetupPage() {
   const reset = useInterviewSetupStore((state) => state.reset);
 
-  // 페이지가 언마운트될 때 스토어의 상태를 초기화합니다.
+  // 페이지를 벗어날 때 스토어의 상태를 초기화합니다.
   useEffect(() => {
     return () => {
       reset();
@@ -17,14 +17,14 @@ export default function InterviewSetupPage() {
   }, [reset]);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen w-full animated-gradient-bg">
       <Header />
-      <main className="px-6 py-8">
+      <main className="px-4 py-8 md:py-12">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-4">면접 연습</h1>
-            <p className="text-lg text-gray-600">
-              면접 유형을 선택하고 AI와 함께 실전 면접을 연습해보세요
+          <div className="text-center mb-10">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-800">AI 면접 설정</h1>
+            <p className="text-md text-gray-600 mt-2">
+              AI와 함께할 면접을 준비하고, 실전처럼 연습해보세요.
             </p>
           </div>
           <InterviewSetup />

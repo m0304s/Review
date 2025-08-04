@@ -40,7 +40,7 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
         currentQuestionIndex: 0,
         remainingTime: TOTAL_ANSWER_TIME,
       };
-    case 'NEXT_QUESTION':
+    case 'NEXT_QUESTION': {
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return {
           ...state,
@@ -51,10 +51,12 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       // 마지막 질문이었으면 완료 처리
       const resultId = `result-${Date.now()}`;
       return { ...state, step: 'complete', resultId };
-    case 'COMPLETE_INTERVIEW':
+    }
+    case 'COMPLETE_INTERVIEW': {
       const finalResultId = `result-${Date.now()}`;
       return { ...state, step: 'complete', resultId: finalResultId };
-    case 'TICK':
+    }
+    case 'TICK': {
       if (state.remainingTime > 0) {
         return { ...state, remainingTime: state.remainingTime - 1 };
       }
@@ -64,6 +66,7 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       }
       const timeoutResultId = `result-${Date.now()}`;
       return { ...state, step: 'complete', resultId: timeoutResultId };
+    }
     default:
       return state;
   }
@@ -78,45 +81,6 @@ const initialState: InterviewState = {
 };
 
 // --- UI 컴포넌트 ---
-
-// const UserVideoWithGuide = () => {
-//   const videoRef = useRef<HTMLVideoElement>(null);
-//   const [error, setError] = useState<string | null>(null);
-
-//   useEffect(() => {
-//     let stream: MediaStream | null = null;
-//     const startWebcam = async () => {
-//       try {
-//         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-//         if (videoRef.current) videoRef.current.srcObject = stream;
-//         setError(null);
-//       } catch (err) {
-//         setError("카메라/마이크에 접근할 수 없습니다. 권한을 확인해주세요.");
-//       }
-//     };
-//     startWebcam();
-//     return () => stream?.getTracks().forEach(track => track.stop());
-//   }, []);
-
-//   return (
-//     <div className="relative w-full h-full bg-gray-900 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
-//       {error ? (
-//         <div className="text-center text-red-400 p-4">
-//           <MicOff className="w-12 h-12 mx-auto mb-4" />
-//           <p>{error}</p>
-//         </div>
-//       ) : (
-//         <>
-//           <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
-//           {/* 얼굴 가이드라인 */}
-//           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-//             <div className="w-2/3 h-3/4 border-2 border-white/30 border-dashed rounded-full" />
-//           </div>
-//         </>
-//       )}
-//     </div>
-//   );
-// };
 
 const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
   const minutes = Math.floor(time / 60);
@@ -156,7 +120,7 @@ export default function InterviewSession({ interviewType }: { interviewType: str
     return () => {
       leaveSession();
     };
-  }, []);
+  }, [joinSession, leaveSession]);
   
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId } = state;

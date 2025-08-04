@@ -1,8 +1,7 @@
 // src/api/profile.ts
 import apiClient from '@/shared/api/client';
 import { mockDocumentsData } from './mockDocumentsData';
-import type { MyPageData } from '@/shared/types/document';
-import type { ApiResponse, FilePreviewRawResponseData } from '@/shared/types/common';
+import type { ApiResponse, FilePreviewRawResponseData, MyPageData } from '@/shared/types/document';
 import { mockUser } from './mockUserData';
 
 // .env 파일의 VITE_API_MOCKING 값에 따라 목업 활성화 여부 결정

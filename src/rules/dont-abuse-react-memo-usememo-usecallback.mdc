@@ -1,0 +1,602 @@
+# React.memo, useMemo, useCallback 남발로 인한 성능 이슈 해결 가이드
+
+## 📚 목차
+
+1. [개요 및 문제 인식](#개요-및-문제-인식)
+2. [각 훅의 기본 개념](#각-훅의-기본-개념)
+3. [남발 시 발생하는 문제점들](#남발-시-발생하는-문제점들)
+4. [언제 사용해야 하는가](#언제-사용해야-하는가)
+5. [실제 사용 예시와 안티패턴](#실제-사용-예시와-안티패턴)
+6. [성능 최적화의 올바른 접근 방법](#성능-최적화의-올바른-접근-방법)
+7. [체크리스트 및 권장사항](#체크리스트-및-권장사항)
+
+---
+
+## 🎯 개요 및 문제 인식
+
+### 성능 최적화의 함정
+
+React에서 성능 최적화를 위해 제공하는 `React.memo`, `useMemo`, `useCallback`은 강력한 도구이지만, **무분별한 사용은 오히려 성능을 저하시키고 코드 복잡성을 증가시킵니다**.
+
+```typescript
+// ❌ 잘못된 사용: 모든 곳에 메모이제이션 적용
+const UserList = React.memo(({ users }: { users: User[] }) => {
+  const expensiveCalculation = useMemo(() => {
+    return users.map(user => ({
+      ...user,
+      fullName: `${user.firstName} ${user.lastName}`,
+      age: calculateAge(user.birthDate)
+    }));
+  }, [users]);
+
+  const handleUserClick = useCallback((userId: string) => {
+    console.log('User clicked:', userId);
+  }, []);
+
+  return (
+    <div>
+      {expensiveCalculation.map(user => (
+        <UserCard
+          key={user.id}
+          user={user}
+          onClick={handleUserClick}
+        />
+      ))}
+    </div>
+  );
+});
+```
+
+### 핵심 원칙
+
+**"성능 최적화는 측정 후 최적화하라"** - 실제 성능 문제가 발생하기 전까지는 기본적인 React 패턴을 따르세요.
+
+---
+
+## 🔧 각 훅의 기본 개념
+
+### React.memo
+
+**목적**: Props가 변경되지 않았을 때 컴포넌트 리렌더링을 방지
+
+```typescript
+// ✅ 올바른 사용: 무거운 컴포넌트에만 적용
+const ExpensiveChart = React.memo(({ data, config }: ChartProps) => {
+  // 복잡한 차트 렌더링 로직
+  return <ComplexChart data={data} config={config} />;
+});
+
+// ❌ 불필요한 사용: 간단한 컴포넌트
+const SimpleText = React.memo(({ text }: { text: string }) => {
+  return <span>{text}</span>; // 메모이제이션 오버헤드가 더 큼
+});
+```
+
+### useMemo
+
+**목적**: 비용이 큰 계산 결과를 메모이제이션
+
+```typescript
+// ✅ 올바른 사용: 복잡한 계산
+const UserDashboard = ({ users }: { users: User[] }) => {
+  const userStats = useMemo(() => {
+    return {
+      totalUsers: users.length,
+      activeUsers: users.filter(u => u.isActive).length,
+      averageAge: users.reduce((sum, u) => sum + u.age, 0) / users.length,
+      // 복잡한 통계 계산...
+    };
+  }, [users]);
+
+  return <DashboardStats stats={userStats} />;
+};
+
+// ❌ 불필요한 사용: 간단한 계산
+const SimpleComponent = ({ count }: { count: number }) => {
+  const doubled = useMemo(() => count * 2, [count]); // 오버헤드만 증가
+  return <div>{doubled}</div>;
+};
+```
+
+### useCallback
+
+**목적**: 함수 참조의 안정성을 보장하여 자식 컴포넌트의 불필요한 리렌더링 방지
+
+```typescript
+// ✅ 올바른 사용: 자식 컴포넌트에 전달되는 함수
+const ParentComponent = () => {
+  const [items, setItems] = useState<Item[]>([]);
+
+  const handleItemDelete = useCallback((id: string) => {
+    setItems(prev => prev.filter(item => item.id !== id));
+  }, []); // 의존성 배열이 비어있음
+
+  return (
+    <div>
+      {items.map(item => (
+        <ItemCard
+          key={item.id}
+          item={item}
+          onDelete={handleItemDelete} // 안정적인 참조
+        />
+      ))}
+    </div>
+  );
+};
+
+// ❌ 불필요한 사용: 로컬에서만 사용되는 함수
+const LocalComponent = () => {
+  const handleClick = useCallback(() => {
+    console.log('clicked'); // 단순한 로그만 출력
+  }, []); // 메모이제이션 불필요
+
+  return <button onClick={handleClick}>Click me</button>;
+};
+```
+
+---
+
+## ⚠️ 남발 시 발생하는 문제점들
+
+### 1. 메모리 사용량 증가
+
+```typescript
+// ❌ 문제가 되는 패턴: 모든 함수를 메모이제이션
+const ProblematicComponent = ({ data }: { data: Data[] }) => {
+  // 각각의 함수가 메모리에 계속 유지됨
+  const handleClick1 = useCallback(() => console.log('1'), []);
+  const handleClick2 = useCallback(() => console.log('2'), []);
+  const handleClick3 = useCallback(() => console.log('3'), []);
+  const handleClick4 = useCallback(() => console.log('4'), []);
+  const handleClick5 = useCallback(() => console.log('5'), []);
+
+  // 각각의 계산 결과가 메모리에 유지됨
+  const result1 = useMemo(() => data.map(d => d.value * 1), [data]);
+  const result2 = useMemo(() => data.map(d => d.value * 2), [data]);
+  const result3 = useMemo(() => data.map(d => d.value * 3), [data]);
+
+  return (
+    <div>
+      {/* 많은 버튼들... */}
+    </div>
+  );
+};
+```
+
+### 2. 코드 복잡성 증가
+
+```typescript
+// ❌ 복잡해진 코드
+const ComplexComponent = ({ users, filters, sortBy }: Props) => {
+  const filteredUsers = useMemo(() => {
+    return users.filter(user => {
+      if (filters.active && !user.isActive) return false;
+      if (filters.role && user.role !== filters.role) return false;
+      if (filters.search && !user.name.includes(filters.search)) return false;
+      return true;
+    });
+  }, [users, filters]);
+
+  const sortedUsers = useMemo(() => {
+    return [...filteredUsers].sort((a, b) => {
+      switch (sortBy) {
+        case 'name': return a.name.localeCompare(b.name);
+        case 'email': return a.email.localeCompare(b.email);
+        case 'createdAt': return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        default: return 0;
+      }
+    });
+  }, [filteredUsers, sortBy]);
+
+  const userStats = useMemo(() => {
+    return {
+      total: sortedUsers.length,
+      active: sortedUsers.filter(u => u.isActive).length,
+      averageAge: sortedUsers.reduce((sum, u) => sum + u.age, 0) / sortedUsers.length,
+    };
+  }, [sortedUsers]);
+
+  const handleUserSelect = useCallback((userId: string) => {
+    // 사용자 선택 로직
+  }, []);
+
+  const handleUserEdit = useCallback((userId: string) => {
+    // 사용자 편집 로직
+  }, []);
+
+  const handleUserDelete = useCallback((userId: string) => {
+    // 사용자 삭제 로직
+  }, []);
+
+  return (
+    <div>
+      <UserStats stats={userStats} />
+      <UserList
+        users={sortedUsers}
+        onSelect={handleUserSelect}
+        onEdit={handleUserEdit}
+        onDelete={handleUserDelete}
+      />
+    </div>
+  );
+};
+```
+
+### 3. 개발자 경험 저하
+
+- **디버깅 어려움**: 메모이제이션된 값들의 상태 추적이 복잡
+- **코드 가독성 저하**: 불필요한 메모이제이션으로 인한 코드 복잡성
+- **유지보수성 저하**: 의존성 배열 관리의 복잡성
+
+### 4. 실제 성능 저하
+
+```typescript
+// ❌ 메모이제이션 오버헤드가 실제 계산보다 큰 경우
+const Counter = () => {
+  const [count, setCount] = useState(0);
+
+  // 단순한 계산에 useMemo 사용 - 오버헤드만 증가
+  const doubled = useMemo(() => count * 2, [count]);
+  const tripled = useMemo(() => count * 3, [count]);
+
+  return (
+    <div>
+      <p>Count: {count}</p>
+      <p>Doubled: {doubled}</p>
+      <p>Tripled: {tripled}</p>
+      <button onClick={() => setCount(c => c + 1)}>Increment</button>
+    </div>
+  );
+};
+```
+
+---
+
+## 🎯 언제 사용해야 하는가
+
+### React.memo 사용 기준
+
+**사용해야 하는 경우:**
+
+- 무거운 컴포넌트 (복잡한 렌더링 로직)
+- Props가 자주 변경되지 않는 컴포넌트
+- 부모 컴포넌트가 자주 리렌더링되는 경우
+
+```typescript
+// ✅ 적절한 사용 예시
+const ExpensiveChart = React.memo(({ data, config }: ChartProps) => {
+  // 복잡한 차트 렌더링 (수백 개의 SVG 요소)
+  return (
+    <svg width="800" height="600">
+      {data.map(point => (
+        <circle
+          key={point.id}
+          cx={point.x}
+          cy={point.y}
+          r={point.radius}
+          fill={point.color}
+        />
+      ))}
+    </svg>
+  );
+});
+
+// ❌ 불필요한 사용
+const SimpleText = React.memo(({ text }: { text: string }) => {
+  return <span>{text}</span>; // 단순한 텍스트 렌더링
+});
+```
+
+### useMemo 사용 기준
+
+**사용해야 하는 경우:**
+
+- 비용이 큰 계산 (O(n²) 이상의 복잡도)
+- 객체나 배열을 자식 컴포넌트에 전달하는 경우
+- 계산 결과가 자주 재사용되는 경우
+
+```typescript
+// ✅ 적절한 사용 예시
+const UserAnalytics = ({ users }: { users: User[] }) => {
+  const analytics = useMemo(() => {
+    // 복잡한 분석 계산 (O(n²) 복잡도)
+    const userGroups = users.reduce((groups, user) => {
+      const ageGroup = Math.floor(user.age / 10) * 10;
+      groups[ageGroup] = (groups[ageGroup] || 0) + 1;
+      return groups;
+    }, {} as Record<number, number>);
+
+    const averageAge = users.reduce((sum, u) => sum + u.age, 0) / users.length;
+    const activeUsers = users.filter(u => u.isActive).length;
+
+    return { userGroups, averageAge, activeUsers };
+  }, [users]);
+
+  return <AnalyticsChart data={analytics} />;
+};
+
+// ❌ 불필요한 사용
+const SimpleList = ({ items }: { items: string[] }) => {
+  const count = useMemo(() => items.length, [items]); // 단순한 length 계산
+  return <div>Total: {count}</div>;
+};
+```
+
+### useCallback 사용 기준
+
+**사용해야 하는 경우:**
+
+- 자식 컴포넌트가 React.memo로 최적화된 경우
+- 함수가 다른 훅의 의존성으로 사용되는 경우
+- 함수 생성 비용이 큰 경우
+
+```typescript
+// ✅ 적절한 사용 예시
+const ParentComponent = () => {
+  const [users, setUsers] = useState<User[]>([]);
+
+  const handleUserDelete = useCallback((userId: string) => {
+    setUsers(prev => prev.filter(user => user.id !== userId));
+  }, []); // 안정적인 참조
+
+  return (
+    <div>
+      {users.map(user => (
+        <UserCard
+          key={user.id}
+          user={user}
+          onDelete={handleUserDelete} // React.memo된 컴포넌트에 전달
+        />
+      ))}
+    </div>
+  );
+};
+
+// ❌ 불필요한 사용
+const LocalButton = () => {
+  const handleClick = useCallback(() => {
+    alert('Hello!'); // 단순한 로컬 함수
+  }, []);
+
+  return <button onClick={handleClick}>Click</button>;
+};
+```
+
+---
+
+## 💡 실제 사용 예시와 안티패턴
+
+### 좋은 예시
+
+```typescript
+// ✅ 성능 최적화가 필요한 실제 케이스
+const Dashboard = ({ users, filters }: DashboardProps) => {
+  // 복잡한 필터링과 정렬 로직
+  const filteredAndSortedUsers = useMemo(() => {
+    let result = users;
+
+    // 필터링
+    if (filters.active) {
+      result = result.filter(user => user.isActive);
+    }
+    if (filters.role) {
+      result = result.filter(user => user.role === filters.role);
+    }
+    if (filters.search) {
+      result = result.filter(user =>
+        user.name.toLowerCase().includes(filters.search.toLowerCase())
+      );
+    }
+
+    // 정렬
+    result.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'name': return a.name.localeCompare(b.name);
+        case 'email': return a.email.localeCompare(b.email);
+        case 'createdAt': return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        default: return 0;
+      }
+    });
+
+    return result;
+  }, [users, filters]);
+
+  // 자식 컴포넌트에 전달되는 함수들
+  const handleUserSelect = useCallback((userId: string) => {
+    // 사용자 선택 로직
+  }, []);
+
+  const handleUserEdit = useCallback((userId: string) => {
+    // 사용자 편집 로직
+  }, []);
+
+  return (
+    <div>
+      <UserList
+        users={filteredAndSortedUsers}
+        onSelect={handleUserSelect}
+        onEdit={handleUserEdit}
+      />
+    </div>
+  );
+};
+
+// React.memo로 최적화된 자식 컴포넌트
+const UserList = React.memo(({ users, onSelect, onEdit }: UserListProps) => {
+  return (
+    <div>
+      {users.map(user => (
+        <UserCard
+          key={user.id}
+          user={user}
+          onSelect={onSelect}
+          onEdit={onEdit}
+        />
+      ))}
+    </div>
+  );
+});
+```
+
+### 안티패턴
+
+```typescript
+// ❌ 모든 곳에 메모이제이션 적용
+const AntiPatternComponent = ({ data }: { data: string[] }) => {
+  // 불필요한 useMemo 사용
+  const count = useMemo(() => data.length, [data]);
+  const hasData = useMemo(() => data.length > 0, [data]);
+  const firstItem = useMemo(() => data[0], [data]);
+
+  // 불필요한 useCallback 사용
+  const handleClick = useCallback(() => {
+    console.log('clicked');
+  }, []);
+
+  const handleMouseEnter = useCallback(() => {
+    console.log('mouse enter');
+  }, []);
+
+  return (
+    <div>
+      <p>Count: {count}</p>
+      <p>Has data: {hasData ? 'Yes' : 'No'}</p>
+      <p>First item: {firstItem}</p>
+      <button onClick={handleClick} onMouseEnter={handleMouseEnter}>
+        Click me
+      </button>
+    </div>
+  );
+};
+```
+
+---
+
+## 🚀 성능 최적화의 올바른 접근 방법
+
+### 1. 측정 우선 원칙
+
+```typescript
+// ✅ 성능 측정 후 최적화
+import { Profiler } from 'react';
+
+const MeasuredComponent = () => {
+  const handleProfiler = (id: string, phase: string, actualDuration: number) => {
+    console.log(`${id} took ${actualDuration}ms to ${phase}`);
+  };
+
+  return (
+    <Profiler id="UserList" onRender={handleProfiler}>
+      <UserList users={users} />
+    </Profiler>
+  );
+};
+```
+
+### 2. 단계적 최적화
+
+```typescript
+// 1단계: 기본 구현
+const UserList = ({ users }: { users: User[] }) => {
+  return (
+    <div>
+      {users.map(user => (
+        <UserCard key={user.id} user={user} />
+      ))}
+    </div>
+  );
+};
+
+// 2단계: 성능 문제 발생 시 React.memo 적용
+const UserCard = React.memo(({ user }: { user: User }) => {
+  return (
+    <div>
+      <h3>{user.name}</h3>
+      <p>{user.email}</p>
+    </div>
+  );
+});
+
+// 3단계: 복잡한 계산이 필요할 때 useMemo 적용
+const UserDashboard = ({ users }: { users: User[] }) => {
+  const userStats = useMemo(() => {
+    // 복잡한 통계 계산
+    return calculateUserStats(users);
+  }, [users]);
+
+  return (
+    <div>
+      <StatsDisplay stats={userStats} />
+      <UserList users={users} />
+    </div>
+  );
+};
+```
+
+### 3. 적절한 의존성 관리
+
+```typescript
+// ✅ 안정적인 의존성 관리
+const UserComponent = ({ userId, filters }: Props) => {
+  // 객체를 의존성으로 사용할 때 주의
+  const stableFilters = useMemo(() => ({
+    active: filters.active,
+    role: filters.role,
+    search: filters.search,
+  }), [filters.active, filters.role, filters.search]);
+
+  const userData = useMemo(() => {
+    return fetchUserData(userId, stableFilters);
+  }, [userId, stableFilters]);
+
+  return <UserDisplay user={userData} />;
+};
+```
+
+---
+
+## 📋 체크리스트 및 권장사항
+
+### 메모이제이션 적용 전 체크리스트
+
+- [ ] 실제 성능 문제가 발생했는가?
+- [ ] 컴포넌트가 무거운 렌더링을 수행하는가?
+- [ ] 계산이 복잡하고 비용이 큰가?
+- [ ] 함수가 자식 컴포넌트에 전달되는가?
+- [ ] 의존성이 자주 변경되지 않는가?
+
+### 권장사항
+
+1. **기본 패턴 우선**: 성능 문제가 발생하기 전까지는 기본 React 패턴 사용
+2. **측정 후 최적화**: React DevTools Profiler로 실제 성능 측정
+3. **점진적 적용**: 한 번에 모든 것을 최적화하지 말고 단계적으로 적용
+4. **코드 가독성 유지**: 최적화로 인한 코드 복잡성 증가를 최소화
+5. **정기적 리뷰**: 불필요한 메모이제이션 제거
+
+### 성능 최적화 우선순위
+
+1. **알고리즘 최적화**: O(n²) → O(n log n) → O(n)
+2. **불필요한 리렌더링 방지**: React.memo 적절히 사용
+3. **복잡한 계산 메모이제이션**: useMemo 사용
+4. **함수 참조 안정화**: useCallback 사용
+5. **코드 분할**: lazy loading, dynamic import
+
+---
+
+## 🎯 결론
+
+React.memo, useMemo, useCallback은 강력한 성능 최적화 도구이지만, **무분별한 사용은 오히려 성능을 저하시키고 코드 복잡성을 증가시킵니다**.
+
+**핵심 원칙:**
+
+- 성능 문제가 실제로 발생하기 전까지는 기본 패턴 사용
+- 측정 후 최적화 (Measure First, Optimize Later)
+- 적절한 사용 기준을 명확히 하고 일관성 있게 적용
+- 코드 가독성과 유지보수성을 최우선으로 고려
+
+이러한 원칙을 따르면 **실제로 성능 향상에 도움이 되는 최적화**를 할 수 있습니다.
+description:
+globs:
+alwaysApply: false
+
+---
