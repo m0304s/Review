@@ -3,10 +3,14 @@ package ssafy.i13e206.user.service;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.service.AuthService;
@@ -17,6 +21,8 @@ import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.interview.repository.InterviewRepository;
+import ssafy.i13e206.security.jwt.JwtTokenProvider;
+import ssafy.i13e206.security.jwt.RefreshTokenRepository;
 import ssafy.i13e206.user.constant.LoginType;
 import ssafy.i13e206.user.dto.request.SignupRequest;
 import ssafy.i13e206.user.dto.request.VerifyRequest;
@@ -34,21 +40,24 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
+    private final JwtTokenProvider jwtTokenProvider;
+    private final RedisTemplate<String, String> redisTemplate;
     private final UserRepository userRepository;
     private final LocalLoginRepository localLoginRepository;
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
-    private final AuthService authService;
     private final PortfolioRepository portfolioRepository;
     private final ResumeRepository resumeRepository;
     private final ScriptRepository scriptRepository;
     private final InterviewRepository interviewRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     private String code;
 
@@ -152,17 +161,48 @@ public class UserService {
     }
 
     @Transactional
-    public void deleteUser(String username, String accessToken) {
-
+    public void deleteUser(String username, String accessToken, HttpServletResponse response) {
         User user = userRepository.findById(username)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
+        // 사용자 관련 데이터 삭제
+        deleteUserData(user);
+
+        // 토큰/쿠키 무효화
+        invalidateTokenAndCookie(accessToken, response);
+    }
+
+    private void deleteUserData(User user) {
         userRepository.delete(user);
         portfolioRepository.deleteByUser(user);
         resumeRepository.deleteByUser(user);
         scriptRepository.deleteByUser(user);
         interviewRepository.deleteByUser(user);
-        authService.logout(accessToken);
+    }
+
+    private void invalidateTokenAndCookie(String accessToken, HttpServletResponse response) {
+        Authentication authentication = jwtTokenProvider.getAuthentication(accessToken);
+        String userId = authentication.getName();
+
+        // Redis에서 Refresh Token 삭제
+        refreshTokenRepository.deleteById(userId);
+
+        // Access Token을 블랙리스트 처리
+        Long expiration = jwtTokenProvider.getRemainingExpiration(accessToken);
+        if (expiration > 0) {
+            redisTemplate.opsForValue()
+                    .set(accessToken, "logout", expiration, TimeUnit.MILLISECONDS);
+        }
+
+        // refreshToken 쿠키 삭제
+        expireCookie(response, "refreshToken");
+    }
+
+    private void expireCookie(HttpServletResponse response, String cookieName) {
+        Cookie cookie = new Cookie(cookieName, null);
+        cookie.setMaxAge(0);
+        cookie.setPath("/");
+        response.addCookie(cookie);
     }
 
     public void updatePwd(String username, String currentPassword, String newPassword) {
