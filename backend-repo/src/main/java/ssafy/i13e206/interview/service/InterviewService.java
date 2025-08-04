@@ -139,7 +139,14 @@ public class InterviewService {
                 .orElseThrow(() -> new IllegalArgumentException("생성된 인터뷰가 없습니다."));
         List<Question> previousQuestions = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumber(requestQuestionDto.getInterviewUuid());
 
-        InterviewQuestionResponseDto aiResponseDto = gmsDirectService.generateGeneralQuestions(interview.getInterviewSet(), previousQuestions).block();
+        InterviewType interviewType = interview.getInterviewType();
+        InterviewQuestionResponseDto aiResponseDto = null;
+        if(interviewType == InterviewType.PT){
+            PTInterview ptInterview = interview.getPtInterview();
+            aiResponseDto = gmsDirectService.generatePTQuestions(ptInterview).block();
+        }else{
+            aiResponseDto = gmsDirectService.generateGeneralQuestions(interview.getInterviewSet(), previousQuestions).block();
+        }
 
         if (aiResponseDto == null || aiResponseDto.getQuestions() == null || aiResponseDto.getQuestions().isEmpty()) {
             throw new RuntimeException("AI로부터 유효한 질문을 생성하지 못했습니다.");
@@ -255,5 +262,4 @@ public class InterviewService {
 
         return responseDto;
     }
-
 }

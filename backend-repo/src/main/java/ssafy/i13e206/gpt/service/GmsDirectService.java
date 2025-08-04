@@ -10,13 +10,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import reactor.core.publisher.Mono;
-import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
-import ssafy.i13e206.interview.dto.PTProblemDto;
-import ssafy.i13e206.interview.entity.InterviewSet;
-import ssafy.i13e206.interview.entity.Question;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
+import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.dto.PTProblemDto;
+import ssafy.i13e206.interview.entity.InterviewSet;
+import ssafy.i13e206.interview.entity.PTInterview;
+import ssafy.i13e206.interview.entity.Question;
 import ssafy.i13e206.interview.entity.enums.InterviewType;
 
 import java.util.*;
@@ -42,12 +43,6 @@ public class GmsDirectService {
     @Value("${spring.ai.openai.chat.options.model}")
     private String chatModel;
 
-    /**
-     * 이전 질문 목록을 참고하여 중복되지 않는 새로운 질문 세트를 생성
-     * @param interviewSet 면접 세트 정보
-     * @param previousQuestions 이전에 생성된 질문 목록
-     * @return 새로운 질문이 담긴 응답 객체
-     */
     @Transactional(readOnly = true)
     public Mono<InterviewQuestionResponseDto> generateGeneralQuestions(InterviewSet interviewSet, List<Question> previousQuestions) {
         String ocrContext = buildOcrContext(interviewSet);
@@ -59,19 +54,9 @@ public class GmsDirectService {
         return Mono.fromSupplier(() -> {
             try {
                 String prompt = createInterviewPromptWithExclusions(interviewSet, enterpriseName, position, task, ocrContext, previousQuestionsContext);
-
-                String aiResponse;
-                try {
-                    aiResponse = callGmsChat(prompt);
-                    log.info("GMS API 신규 질문 생성 성공");
-                } catch (Exception e) {
-                    log.warn("GMS API 신규 질문 생성 실패, Mock 서비스 사용: {}", e.getMessage());
-                    //aiResponse = mockChatService.generateMockResponse(prompt); // Mock 서비스 호출 부분은 주석 처리 또는 구현 필요
-                    throw e; // Mock 대신 예외를 다시 던져서 실패를 알림
-                }
-
+                String aiResponse = callGmsChat(prompt);
+                log.info("GMS API 신규 질문 생성 성공");
                 return parseAiResponse(aiResponse, interviewSet);
-
             } catch (Exception e) {
                 log.error("신규 질문 생성 실패: interviewSetUuid={}", interviewSet.getInterviewSetsUuid(), e);
                 throw new RuntimeException("신규 질문 생성에 실패했습니다.", e);
@@ -111,11 +96,6 @@ public class GmsDirectService {
         }
     }
 
-    /**
-     * PT 면접을 위한 문제(제목, 상황)를 생성합니다.
-     * @param interviewSet 면접 세트 정보
-     * @return PT 문제 DTO를 담은 Mono
-     */
     @Transactional(readOnly = true)
     public Mono<PTProblemDto> generatePtProblem(InterviewSet interviewSet) {
         String enterpriseName = interviewSet.getRecruit().getEnterprise().getEnterpriseName();
@@ -125,19 +105,9 @@ public class GmsDirectService {
         return Mono.fromSupplier(() -> {
             try {
                 String prompt = createPtProblemPrompt(enterpriseName, position, task);
-
-                String aiResponse;
-                try {
-                    aiResponse = callGmsChat(prompt);
-                    log.info("GMS API PT 문제 생성 성공");
-                } catch (Exception e) {
-                    log.warn("GMS API PT 문제 생성 실패: {}", e.getMessage());
-                    throw e;
-                }
-
-                System.out.println("aiResponse = " + aiResponse);
+                String aiResponse = callGmsChat(prompt);
+                log.info("GMS API PT 문제 생성 성공");
                 return parsePtProblemResponse(aiResponse);
-
             } catch (Exception e) {
                 log.error("PT 문제 생성 실패: interviewSetUuid={}", interviewSet.getInterviewSetsUuid(), e);
                 throw new RuntimeException("PT 문제 생성에 실패했습니다.", e);
@@ -145,20 +115,38 @@ public class GmsDirectService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public Mono<InterviewQuestionResponseDto> generatePTQuestions(PTInterview ptInterview) {
+        String title = ptInterview.getTitle();
+        String situation = ptInterview.getSituation();
+        String enterpriseName = ptInterview.getInterview().getEnterpriseName();
+        String position = ptInterview.getInterview().getPosition();
+        InterviewSet interviewSet = ptInterview.getInterview().getInterviewSet();
+
+        return Mono.fromSupplier(() -> {
+            try {
+                String prompt = createPtQuestionPrompt(title, situation, enterpriseName, position);
+                String aiResponse = callGmsChat(prompt);
+                log.info("GMS API PT 질문 생성 성공");
+                return parseAiResponse(aiResponse, interviewSet);
+            } catch (Exception e) {
+                log.error("PT 질문 생성 실패: ptUuid={}", ptInterview.getPtUuid(), e);
+                throw new RuntimeException("PT 질문 생성에 실패했습니다.", e);
+            }
+        });
+    }
 
     private String createInterviewPromptWithExclusions(InterviewSet interviewSet, String enterpriseName, String position, String task, String ocrContext, String previousQuestionsContext) {
         InterviewType interviewType = interviewSet.getInterviewType();
-
-        // 면접 유형에 따른 동적 프롬프트 부분 생성
         String typeSpecificInstructions = "";
-        if (interviewType == InterviewType.TENACITY) { // 인성 면접
+        if (interviewType == InterviewType.TENACITY) {
             typeSpecificInstructions = """
             === 면접 중점 평가 항목 (인성 면접) ===
             - 지원자의 가치관, 성격적 강점 및 약점이 회사의 인재상과 부합하는지 평가해주세요.
             - 자기소개서에 나타난 경험을 바탕으로, 협업 스타일, 갈등 해결 능력, 스트레스 관리 방식을 파고드는 질문을 해주세요.
             - 지원 동기의 진정성과 회사에 대한 이해도를 확인할 수 있는 질문을 포함해주세요.
             """;
-        } else if (interviewType == InterviewType.JOB) { // 직무 면접
+        } else if (interviewType == InterviewType.JOB) {
             typeSpecificInstructions = """
             === 면접 중점 평가 항목 (직무 면접) ===
             - 포트폴리오와 이력서에 기재된 프로젝트 경험의 기술적 깊이를 검증해주세요.
@@ -170,13 +158,11 @@ public class GmsDirectService {
         return String.format("""
                 당신은 %s의 '%s' 직무 채용을 위한 전문 면접관입니다. 이번 면접은 '%s' 유형입니다.
                 아래 채용 정보, 지원자 자료, 그리고 이전에 했던 질문 목록을 모두 참고하여, 아직 다루지 않은 **새로운 주제**의 주질문 **정확히 1개**와 그에 대한 꼬리질문 **정확히 2개**를 생성해주세요.
-
                 %s
                 === 채용 정보 ===
                 회사: %s
                 직무: %s
                 주요 업무: %s
-
                 %s
                 === 이전에 했던 질문 목록 (반드시 이 질문들과 다른 새로운 질문을 만들어주세요) ===
                 %s
@@ -186,36 +172,17 @@ public class GmsDirectService {
                 - 설명 텍스트 없이 순수 JSON 객체만 반환해야 합니다.
                 
                 === 출력 형식 예시 ===
-                                {
-                                  "questions": [
-                                    {
-                                      "id": "q1",
-                                      "type": "technical",
-                                      "question": "새로운 주질문 내용",
-                                      "intent": "질문 의도",
-                                      "category": "질문 분류",
-                                      "difficulty": "medium",
-                                      "rationale": "이 질문이 중요한 이유",
-                                      "relatedSources": ["resume"],
-                                      "followUps": [
-                                        {
-                                          "id": "q1_f1",
-                                          "question": "첫 번째 꼬리질문 내용",
-                                          "intent": "꼬리질문 의도 1",
-                                          "rationale": "꼬리질문이 중요한 이유 1",
-                                          "relatedSources": ["resume"]
-                                        },
-                                        {
-                                          "id": "q1_f2",
-                                          "question": "두 번째 꼬리질문 내용",
-                                          "intent": "꼬리질문 의도 2",
-                                          "rationale": "꼬리질문이 중요한 이유 2",
-                                          "relatedSources": ["portfolio"]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
+                {
+                  "questions": [
+                    {
+                      "id": "q1", "type": "technical", "question": "새로운 주질문 내용", "intent": "질문 의도", "category": "질문 분류", "difficulty": "medium", "rationale": "이 질문이 중요한 이유", "relatedSources": ["resume"],
+                      "followUps": [
+                        { "id": "q1_f1", "question": "첫 번째 꼬리질문 내용", "intent": "꼬리질문 의도 1", "rationale": "꼬리질문이 중요한 이유 1", "relatedSources": ["resume"] },
+                        { "id": "q1_f2", "question": "두 번째 꼬리질문 내용", "intent": "꼬리질문 의도 2", "rationale": "꼬리질문이 중요한 이유 2", "relatedSources": ["portfolio"] }
+                      ]
+                    }
+                  ]
+                }
                 """, enterpriseName, position, interviewType.name(), typeSpecificInstructions, enterpriseName, position, task, ocrContext, previousQuestionsContext);
     }
 
@@ -241,6 +208,35 @@ public class GmsDirectService {
                 """, enterpriseName, position, enterpriseName, position, task);
     }
 
+    private String createPtQuestionPrompt(String title, String situation, String enterpriseName, String position) {
+        return String.format("""
+                당신은 %s의 '%s' 직무 채용을 위한 전문 면접관입니다.
+                아래와 같은 PT(발표) 면접 문제를 지원자에게 제시한 상황입니다. 이제 지원자의 발표를 유도하고 핵심을 파악하기 위한 첫 질문을 생성해주세요.
+
+                === 제시된 PT 문제 ===
+                - 제목: %s
+                - 상황: %s
+
+                === 질문 생성 지침 ===
+                - 지원자가 문제에 대한 자신의 해결 방안을 구조적으로 설명하도록 유도하는 **주질문 1개**를 만들어주세요.
+                - 그 해결 방안의 구체적인 내용이나 예상되는 문제점을 파고드는 **꼬리질문 2개**를 함께 만들어주세요.
+                - 아래 예시와 동일한 JSON 형식으로만 출력해야 하며, 다른 설명은 포함하지 마세요.
+
+                === 출력 형식 예시 ===
+                {
+                  "questions": [
+                    {
+                      "id": "pt_q1", "type": "pt", "question": "이 문제 상황에 대해 어떻게 분석하셨고, 어떤 해결 방안을 구상하셨는지 개요를 먼저 설명해주시겠어요?", "intent": "문제 분석 능력 및 해결책 개요 파악", "category": "PT", "difficulty": "medium", "rationale": "지원자의 문제 이해도와 발표의 전체적인 구조를 파악하기 위함", "relatedSources": [],
+                      "followUps": [
+                        { "id": "pt_q1_f1", "question": "제안하신 해결 방안을 실행할 때 가장 큰 어려움은 무엇이라고 예상하시나요?", "intent": "리스크 분석 및 대응 능력 평가", "rationale": "현실적인 제약 조건과 문제 해결의 깊이를 확인", "relatedSources": [] },
+                        { "id": "pt_q1_f2", "question": "그 해결 방안의 효과를 측정하기 위한 핵심 성과 지표(KPI)는 무엇으로 설정하시겠습니까?", "intent": "성과 측정 및 데이터 기반 사고 능력 평가", "rationale": "제안의 구체성과 측정 가능성을 확인", "relatedSources": [] }
+                      ]
+                    }
+                  ]
+                }
+                """, enterpriseName, position, title, situation);
+    }
+
     private PTProblemDto parsePtProblemResponse(String aiResponse) {
         try {
             String cleanedJson = extractJsonBlock(aiResponse);
@@ -261,6 +257,7 @@ public class GmsDirectService {
                     .build();
         }
     }
+
     private String buildOcrContext(InterviewSet interviewSet) {
         StringBuilder sb = new StringBuilder();
         Resume resume = interviewSet.getResume();
