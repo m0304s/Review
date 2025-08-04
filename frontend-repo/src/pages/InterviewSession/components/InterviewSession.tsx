@@ -54,11 +54,9 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
         };
       }
       // 마지막 질문이었으면 완료 처리
-      const resultId = `result-${Date.now()}`;
-      return { ...state, step: 'complete', resultId };
+      return { ...state, step: 'complete' };
     case 'COMPLETE_INTERVIEW':
-      const finalResultId = `result-${Date.now()}`;
-      return { ...state, step: 'complete', resultId: finalResultId };
+      return { ...state, step: 'complete' };
     case 'TICK':
       if (state.remainingTime > 0) {
         return { ...state, remainingTime: state.remainingTime - 1 };
@@ -67,8 +65,7 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
       }
-      const timeoutResultId = `result-${Date.now()}`;
-      return { ...state, step: 'complete', resultId: timeoutResultId };
+      return { ...state, step: 'complete' };
     default:
       return state;
   }
@@ -79,7 +76,7 @@ const initialState: InterviewState = {
   questions: [],
   currentQuestionIndex: 0,
   remainingTime: TOTAL_ANSWER_TIME,
-  resultId: null,
+  resultId: null, // resultId는 이제 sessionId를 사용하므로 초기값은 null
 };
 
 const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
@@ -126,7 +123,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   }, [publisher]);
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
-  const { step, questions, currentQuestionIndex, remainingTime, resultId } = state;
+  const { step, questions, currentQuestionIndex, remainingTime } = state; // resultId 제거
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['interviewQuestions', interviewType],
@@ -147,7 +144,8 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   }, [step]);
 
   if (interviewType === 'presentation') return <PTInterviewLayout />;
-  if (step === 'complete') return <CompletionScreen resultId={resultId} interviewType={interviewType} />;
+  // sessionId를 resultId로 전달
+  if (step === 'complete') return <CompletionScreen resultId={sessionId} interviewType={interviewType} />;
 
   const renderContent = () => {
     if (step === 'loading' || isLoading) {
