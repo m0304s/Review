@@ -63,7 +63,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
     private String createRedirectUrl(JwtToken jwtToken) {
         // 리액트 앱의 콜백 URL
-        String redirectUrl = "http://localhost:5173/auth/callback";
+        String redirectUrl = "http://i13e206.p.ssafy.io/auth/callback";
 
         return UriComponentsBuilder.fromUriString(redirectUrl)
                 .queryParam("accessToken", jwtToken.getAccessToken())
