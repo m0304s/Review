@@ -5,8 +5,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
+import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
+import ssafy.i13e206.feedback.service.AnalysisResultService;
 import ssafy.i13e206.interview.service.InterviewContinuationService;
-import ssafy.i13e206.kafka.dto.AnalysisResult;
 import ssafy.i13e206.kafka.dto.TranscriptMessage;
 
 @Service
@@ -16,12 +17,15 @@ public class KafkaConsumerService {
 
     private final ObjectMapper objectMapper;
     private final InterviewContinuationService interviewContinuationService;
+    private final AnalysisResultService analysisResultService;
 
     @KafkaListener(topics = "analysis-result-topic", groupId = "interview-group")
     public void consumeAnalysisResult(String message) {
         try {
             log.info("KAFKA >> 분석 결과 수신: {}", message);
-            AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
+            AnalysisResultRequest result = objectMapper.readValue(message, AnalysisResultRequest.class);
+            analysisResultService.saveAnalysisResult(result);
+//            AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
 //            interviewContinuationService.processAnalysisAndContinue(result);
         } catch (Exception e) {
             log.error("Failed to process message from Kafka", e);

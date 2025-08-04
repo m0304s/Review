@@ -46,6 +46,9 @@ public class Interview {
     @Column(name = "finished_at")
     private LocalDateTime finishedAt;
 
-    @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Question> questions;
+
+    @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PTInterview> ptInterviews;
 }

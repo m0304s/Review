@@ -2,6 +2,7 @@ package ssafy.i13e206.interview.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import ssafy.i13e206.feedback.entity.PtFeedback;
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 
 @Entity
@@ -33,4 +34,7 @@ public class PTAnswerAttempt {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private AttemptStatus status;
+
+    @OneToOne(mappedBy = "ptAnswerAttempt", cascade = CascadeType.ALL, orphanRemoval = true)
+    private PtFeedback ptFeedback;
 }
