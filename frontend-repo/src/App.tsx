@@ -26,6 +26,7 @@ function App() {
     // 로그인 상태이지만 토큰이 없는 경우 토큰 갱신 시도
     if (isLoggedIn && !accessToken) {
       console.log('Attempting to refresh token on app startup...');
+      console.log('All cookies:', document.cookie);
       refreshTokenAPI()
         .then((response) => {
           const newAccessToken = response.result.accessToken;
