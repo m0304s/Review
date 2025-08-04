@@ -12,16 +12,16 @@ export default function ProgressBar({ currentStep, totalSteps }: ProgressBarProp
   return (
     <div className="w-full mb-6">
       <div className="flex justify-between items-end mb-2">
-        <span className="text-lg font-bold text-white">
+        <span className="text-lg font-bold text-gray-800">
           질문 {currentStep} / {totalSteps}
         </span>
-        <span className="text-sm text-gray-400">
+        <span className="text-sm text-gray-500">
           {Math.round(progressPercentage)}%
         </span>
       </div>
-      <div className="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
+      <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
         <motion.div
-          className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full"
+          className="bg-gradient-to-r from-sky-500 to-cyan-500 h-3 rounded-full"
           initial={{ width: 0 }}
           animate={{ width: `${progressPercentage}%` }}
           transition={{ duration: 0.5, ease: 'easeInOut' }}

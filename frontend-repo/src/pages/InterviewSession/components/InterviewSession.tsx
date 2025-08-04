@@ -87,13 +87,13 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
   const seconds = time % 60;
 
   return (
-    <div className="w-full h-full bg-white rounded-2xl shadow-lg border border-gray-200 p-8 flex flex-col justify-center items-center text-center">
+    <div className="w-full h-full bg-sky-100 rounded-2xl shadow-lg border border-sky-200 p-8 flex flex-col justify-center items-center text-center">
       <div className="mb-8">
         <p className="text-lg text-gray-500 mb-2">현재 질문</p>
         <p className="text-3xl font-bold text-gray-800">{question}</p>
       </div>
       <div className="text-center">
-        <Timer className="w-16 h-16 mx-auto text-blue-600 mb-4" />
+        <Timer className="w-16 h-16 mx-auto text-sky-500 mb-4" />
         <p className="text-5xl font-bold tracking-tighter text-gray-900">{`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}</p>
         <p className="text-sm text-gray-500">남은 답변 시간</p>
       </div>
