@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 import ssafy.i13e206.interview.entity.AnswerAttempt;
+import ssafy.i13e206.interview.entity.PTAnswerAttempt;
 
 @Data
 @Entity
@@ -34,4 +35,8 @@ public class Feedback {
 
     @Column(name = "expression", columnDefinition = "TEXT")
     private String expression;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pt_answer_attempt_uuid")
+    private PTAnswerAttempt ptAnswerAttempt;
 }
