@@ -225,9 +225,10 @@ public class InterviewHistoryService {
         }
 
         InterviewSet interviewSet = interview.getInterviewSet();
-        String recruitUuid = interviewSet.getRecruit().getRecruitUuid();
+        String interviewSetUuid = interviewSet.getInterviewSetsUuid();
+        Recruit recruit = interviewSet.getRecruit();
 
-        long interviewCount = interviewRepository.countByInterviewSetAndRecruitUuid(interviewSet, recruitUuid);
+        long interviewCount = interviewSetRepository.countByInterviewSetsUuidAndRecruit(interviewSetUuid, recruit);
 
         interviewRepository.delete(interview);
 
