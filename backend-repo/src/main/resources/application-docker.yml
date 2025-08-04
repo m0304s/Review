@@ -1,0 +1,86 @@
+spring:
+  datasource:
+    url: jdbc:mysql://i13e206.p.ssafy.io:3306/e206_db?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: E206
+    password: qwer1234
+  mail:
+    host: smtp.naver.com
+    port: 465
+    username: heesan6615@naver.com
+    password: 62H81FELXBYB
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+            trust: smtp.naver.com
+          starttls:
+            enable: true
+            required: true
+  kafka:
+    bootstrap-servers: kafka:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: interview-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  data:
+    redis:
+      host: i13e206.p.ssafy.io
+      port: 6379
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+    show-sql: true
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: "420816896172-eq73a62s09upc392j6gog3pp0vbse3af.apps.googleusercontent.com"
+            client-secret: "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"
+            scope:
+              - profile
+              - email
+            redirect-uri: "https://i13e206.p.ssafy.io:8445/login/oauth2/code/google"
+  cloud:
+    aws:
+      credentials:
+        access-key: AKIA2UMF2NYK4CN3TAE4
+        secret-key: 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
+      region:
+        staticRegion: ap-northeast-2
+      stack:
+        auto: false
+      s3:
+        bucket: interview-ai-e206
+  ai:
+    openai:
+      api-key: "S13P12E206-44b18244-970e-4239-8254-4f31ee1ddd0e"
+      base-url: "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
+      chat:
+        options:
+          model: "gpt-4o"
+      embedding:
+        options:
+          model: "text-embedding-3-small"
+
+jwt:
+  secret: dd8b21bc0af6193e258546d88e8506e3fb4e624ff11e570120f2e56d5bec25b5
+openvidu:
+  url: https://i13e206.p.ssafy.io:8442/
+  secret: i13e206
+  recording:
+    base-dir: /home/ubuntu/openvidu_recordings
+fastapi:
+  url: http://review-AI-test:8000
+dart:
+  api-key: b6b1b5a5b37383b08c10b1d3d094c335501ed024
