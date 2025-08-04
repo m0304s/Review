@@ -1,12 +1,9 @@
-// src/pages/InterviewSetup/components/Step4_Confirm.tsx
-'use client';
-
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInterviewSetupStore } from '@/pages/InterviewSetup/interviewSetupStore';
 import Button from '@/shared/components/Button';
 import { Clock } from 'lucide-react';
-import InfoItem from './InfoItem'; // InfoItem 컴포넌트를 import
+import InfoItem from './InfoItem';
 
 export default function Step4_Confirm() {
   const navigate = useNavigate();
@@ -27,16 +24,23 @@ export default function Step4_Confirm() {
   };
   const displayInterviewType = interviewTypeMap[interviewType] || interviewType;
 
+  // PT면접: 질문당 10분, 최대 3개 / 나머지: 3분, 최대 5개
+  const isPT = interviewType === 'presentation';
+  const timePerQuestion = isPT ? 15 : 4;
+  const maxQuestionCount = isPT ? 3 : 5;
+
+  // 질문 개수 slider가 최대값을 넘지 않게 보정
+  const safeQuestionCount = Math.min(questionCount, maxQuestionCount);
+
   // 예상 소요 시간 계산
   const estimatedTime = useMemo(() => {
-    const timePerQuestion = 3; // 질문당 평균 3분
-    return questionCount * timePerQuestion;
-  }, [questionCount]);
+    return safeQuestionCount * timePerQuestion;
+  }, [safeQuestionCount, timePerQuestion]);
 
   const handleStartInterview = async () => {
     try {
       await uploadInterviewFiles();
-      navigate(`/interview/guide?type=${interviewType}&job=${job}&company=${company}&count=${questionCount}`);
+      navigate(`/interview/guide?type=${interviewType}&job=${job}&company=${company}&count=${safeQuestionCount}`);
     } catch (error) {
       console.error('Error during file processing before interview start:', error);
       alert('파일 처리 중 오류가 발생했습니다. 다시 시도해주세요.');
@@ -67,19 +71,19 @@ export default function Step4_Confirm() {
             <h3 className="font-semibold text-gray-800 mb-2">질문 개수</h3>
             <div className="p-4 border rounded-lg bg-gray-50/80">
               <div className="flex items-center justify-center space-x-4 mb-2">
-                <span className="text-2xl font-bold text-blue-600">{questionCount}개</span>
+                <span className="text-2xl font-bold text-blue-600">{safeQuestionCount}개</span>
               </div>
               <input
                 type="range"
                 min="1"
-                max="5" // 최대 질문 개수를 5개로 수정
-                value={questionCount}
+                max={maxQuestionCount}
+                value={safeQuestionCount}
                 onChange={(e) => setQuestionCount(Number(e.target.value))}
                 className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
               />
               <div className="flex justify-between text-xs text-gray-500 mt-1 px-1">
                 <span>1</span>
-                <span>5</span>
+                <span>{maxQuestionCount}</span>
               </div>
             </div>
           </div>
