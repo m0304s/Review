@@ -1,6 +1,5 @@
 package ssafy.i13e206.gpt.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -8,11 +7,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
+import reactor.core.publisher.Mono;
+import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.entity.InterviewSet;
+import ssafy.i13e206.interview.entity.Question;
+import ssafy.i13e206.files.entity.Portfolio;
+import ssafy.i13e206.files.entity.Resume;
+import ssafy.i13e206.files.entity.ScriptFile;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import ssafy.i13e206.interview.service.MockChatService;
 
 @Slf4j
 @Service
@@ -21,6 +30,7 @@ public class GmsDirectService {
 
     private final RestTemplate gmsRestTemplate;
     private final ObjectMapper objectMapper;
+    private final MockChatService mockChatService;
 
     @Value("${spring.ai.openai.base-url}")
     private String baseUrl;
@@ -31,12 +41,41 @@ public class GmsDirectService {
     @Value("${spring.ai.openai.chat.options.model}")
     private String chatModel;
 
-    @Value("${spring.ai.openai.embedding.options.model}")
-    private String embeddingModel;
-
     /**
-     * GMS ChatCompletion 호출
+     * 이전 질문 목록을 참고하여 중복되지 않는 새로운 질문 세트를 생성
+     * @param interviewSet 면접 세트 정보
+     * @param previousQuestions 이전에 생성된 질문 목록
+     * @return 새로운 질문이 담긴 응답 객체
      */
+    @Transactional(readOnly = true)
+    public Mono<InterviewQuestionResponseDto> generateGeneralQuestions(InterviewSet interviewSet, List<Question> previousQuestions) {
+        String ocrContext = buildOcrContext(interviewSet);
+        String previousQuestionsContext = buildPreviousQuestionsContext(previousQuestions);
+        String enterpriseName = interviewSet.getRecruit().getEnterprise().getEnterpriseName();
+        String position = interviewSet.getRecruit().getPosition();
+
+        return Mono.fromSupplier(() -> {
+            try {
+                String prompt = createInterviewPromptWithExclusions(enterpriseName, position, ocrContext, previousQuestionsContext);
+
+                String aiResponse;
+                try {
+                    aiResponse = callGmsChat(prompt);
+                    log.info("GMS API 신규 질문 생성 성공");
+                } catch (Exception e) {
+                    log.warn("GMS API 신규 질문 생성 실패, Mock 서비스 사용: {}", e.getMessage());
+                    aiResponse = mockChatService.generateMockResponse(prompt);
+                }
+
+                return parseAiResponse(aiResponse, interviewSet);
+
+            } catch (Exception e) {
+                log.error("신규 질문 생성 실패: interviewSetUuid={}", interviewSet.getInterviewSetsUuid(), e);
+                throw new RuntimeException("신규 질문 생성에 실패했습니다.", e);
+            }
+        });
+    }
+
     public String callGmsChat(String prompt) {
         String url = normalizeBaseUrl() + "/chat/completions";
 
@@ -55,14 +94,7 @@ public class GmsDirectService {
             String jsonBody = objectMapper.writeValueAsString(body);
             HttpEntity<String> request = new HttpEntity<>(jsonBody, headers);
 
-            log.info("▶ GMS Chat URL={}, model={}", url, chatModel);
-            log.info("▶ 요청 바디: {}", jsonBody);
-            log.info("▶ 요청 헤더: {}", headers);
-
             ResponseEntity<String> resp = gmsRestTemplate.exchange(url, HttpMethod.POST, request, String.class);
-
-            log.info("◀ GMS Chat 응답 상태={}", resp.getStatusCode());
-            log.info("◀ GMS Chat 응답 내용: {}", resp.getBody());
 
             JsonNode root = objectMapper.readTree(resp.getBody());
             JsonNode choices = root.path("choices");
@@ -76,48 +108,187 @@ public class GmsDirectService {
         }
     }
 
-    /**
-     * GMS 임베딩 호출
-     */
-    public float[] callGmsEmbedding(String text) {
-        String url = normalizeBaseUrl() + "/embeddings";
 
-        try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Content-Type", "application/json; charset=UTF-8");
-            headers.setBearerAuth(apiKey);
+    private String createInterviewPromptWithExclusions(String enterpriseName, String position, String ocrContext, String previousQuestionsContext) {
+        return String.format("""
+                당신은 %s의 '%s' 직무 전문 면접관입니다.
+                아래 채용 정보, 지원자 자료, 그리고 이전에 했던 질문 목록을 모두 참고하여, 아직 다루지 않은 **새로운 주제**의 주질문 **정확히 1개**와 그에 대한 꼬리질문 **정확히 2개**를 생성해주세요.
 
-            Map<String, Object> body = Map.of(
-                    "model", embeddingModel,
-                    "input", text
-            );
+                === 채용 정보 ===
+                회사: %s
+                직무: %s
 
-            String jsonBody = objectMapper.writeValueAsString(body);
-            HttpEntity<String> request = new HttpEntity<>(jsonBody, headers);
-
-            log.debug("▶ GMS Embedding URL={}, text[0..50]={}...", url, text.substring(0, Math.min(50, text.length())));
-
-            ResponseEntity<String> resp = gmsRestTemplate.exchange(url, HttpMethod.POST, request, String.class);
-            log.debug("◀ GMS Embedding 응답 상태={}", resp.getStatusCode());
-
-            JsonNode root = objectMapper.readTree(resp.getBody());
-            JsonNode data  = root.path("data");
-            if (data.isArray() && data.size() > 0) {
-                JsonNode embed = data.get(0).path("embedding");
-                float[] out = new float[embed.size()];
-                for (int i = 0; i < embed.size(); i++) {
-                    out[i] = (float) embed.get(i).asDouble();
+                %s
+                === 이전에 했던 질문 목록 (반드시 이 질문들과 다른 새로운 질문을 만들어주세요) ===
+                %s
+                === 질문 생성 지침 및 출력 형식 ===
+                - 이전에 했던 질문들과 중복되지 않는, 새로운 주제나 경험에 대해 질문해주세요.
+                - 주질문 1개와 그에 대한 followUps 배열로 꼬리질문 2개를 포함하여, 아래 예시와 동일한 JSON 형식으로만 출력해주세요.
+                - 설명 텍스트 없이 순수 JSON 객체만 반환해야 합니다.
+                
+                === 출력 형식 예시 ===
+                {
+                  "questions": [
+                    {
+                      "id": "q1",
+                      "type": "technical",
+                      "question": "새로운 주질문 내용",
+                      "intent": "질문 의도",
+                      "category": "질문 분류",
+                      "difficulty": "medium",
+                      "rationale": "이 질문이 중요한 이유",
+                      "relatedSources": ["resume"],
+                      "followUps": [
+                        {
+                          "id": "q1_f1",
+                          "question": "첫 번째 꼬리질문 내용",
+                          "intent": "꼬리질문 의도 1",
+                          "rationale": "꼬리질문이 중요한 이유 1",
+                          "relatedSources": ["resume"]
+                        },
+                        {
+                          "id": "q1_f2",
+                          "question": "두 번째 꼬리질문 내용",
+                          "intent": "꼬리질문 의도 2",
+                          "rationale": "꼬리질문이 중요한 이유 2",
+                          "relatedSources": ["portfolio"]
+                        }
+                      ]
+                    }
+                  ]
                 }
-                return out;
-            }
-            throw new IllegalStateException("data가 비어있습니다.");
-        } catch (Exception ex) {
-            log.error("GMS Embedding API 호출 실패", ex);
-            throw new RuntimeException("GMS Embedding API 호출 실패", ex);
+                """, enterpriseName, position, enterpriseName, position, ocrContext, previousQuestionsContext);
+    }
+
+    private String buildOcrContext(InterviewSet interviewSet) {
+        StringBuilder sb = new StringBuilder();
+        Resume resume = interviewSet.getResume();
+        Portfolio portfolio = interviewSet.getPortfolio();
+        ScriptFile scriptFile = interviewSet.getScriptFile();
+
+        sb.append("=== 지원자 자료 요약 (OCR 기반) ===\n");
+        if (resume != null && resume.getOcrText() != null && !resume.getOcrText().isBlank()) {
+            sb.append("이력서 내용: ").append(truncate(resume.getOcrText(), 1000)).append("\n\n");
         }
+        if (portfolio != null && portfolio.getOcrText() != null && !portfolio.getOcrText().isBlank()) {
+            sb.append("포트폴리오 내용: ").append(truncate(portfolio.getOcrText(), 1000)).append("\n\n");
+        }
+        if (scriptFile != null && scriptFile.getOcrText() != null && !scriptFile.getOcrText().isBlank()) {
+            sb.append("답변 스크립트 내용: ").append(truncate(scriptFile.getOcrText(), 1000)).append("\n\n");
+        }
+        return sb.toString();
+    }
+
+    private String truncate(String text, int maxChars) {
+        if (text == null) return "";
+        return text.length() > maxChars ? text.substring(0, maxChars) + "..." : text;
+    }
+
+    private String buildPreviousQuestionsContext(List<Question> questions) {
+        if (questions == null || questions.isEmpty()) {
+            return "이전에 했던 질문이 없습니다.\n";
+        }
+        return questions.stream()
+                .sorted(Comparator.comparingInt(Question::getQuestionNumber))
+                .map(q -> {
+                    String type = (q.getParent() == null) ? "주질문" : "꼬리질문";
+                    return String.format("- %s (No.%d): %s", type, q.getQuestionNumber(), q.getQuestion());
+                })
+                .collect(Collectors.joining("\n"));
+    }
+
+    private InterviewQuestionResponseDto parseAiResponse(String aiResponse, InterviewSet interviewSet) {
+        try {
+            String cleanedJson = extractJsonBlock(aiResponse);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode questionsNode = root.path("questions");
+
+            if (questionsNode.isArray() && !questionsNode.isEmpty()) {
+                JsonNode qNode = questionsNode.get(0);
+                InterviewQuestionResponseDto.Question question = parseQuestionNode(qNode, "q_new");
+
+                List<InterviewQuestionResponseDto.Question.FollowUp> followUps = new ArrayList<>();
+                JsonNode followUpsNode = qNode.path("followUps").isMissingNode() ? qNode.path("follow_up") : qNode.path("followUps");
+                if (followUpsNode.isArray()) {
+                    int fidx = 1;
+                    for (JsonNode fNode : followUpsNode) {
+                        followUps.add(parseFollowUpNode(fNode, question.getId() + "_f" + fidx++));
+                    }
+                }
+                question.setFollowUps(followUps);
+
+                return InterviewQuestionResponseDto.builder()
+                        .interviewSetUuid(interviewSet.getInterviewSetsUuid())
+                        .questions(List.of(question))
+                        .build();
+            }
+        } catch (Exception e) {
+            log.warn("AI 응답 JSON 파싱 실패: {}", e.getMessage());
+        }
+        return createDefaultQuestionResponse(interviewSet);
+    }
+
+    private InterviewQuestionResponseDto.Question parseQuestionNode(JsonNode qNode, String defaultId) {
+        return InterviewQuestionResponseDto.Question.builder()
+                .id(getTextOrDefault(qNode, "id", defaultId))
+                .type(getTextOrDefault(qNode, "type", "general"))
+                .question(getTextOrDefault(qNode, "question", ""))
+                .intent(getTextOrDefault(qNode, "intent", ""))
+                .category(getTextOrDefault(qNode, "category", "일반"))
+                .difficulty(getTextOrDefault(qNode, "difficulty", "medium"))
+                .rationale(getTextOrDefault(qNode, "rationale", ""))
+                .relatedSources(extractStringArrayVariant(qNode, "relatedSources", "related_sources"))
+                .build();
+    }
+
+    private InterviewQuestionResponseDto.Question.FollowUp parseFollowUpNode(JsonNode fNode, String defaultId) {
+        return InterviewQuestionResponseDto.Question.FollowUp.builder()
+                .id(getTextOrDefault(fNode, "id", defaultId))
+                .question(getTextOrDefault(fNode, "question", ""))
+                .intent(getTextOrDefault(fNode, "intent", ""))
+                .rationale(getTextOrDefault(fNode, "rationale", ""))
+                .relatedSources(extractStringArrayVariant(fNode, "relatedSources", "related_sources"))
+                .build();
+    }
+
+    private InterviewQuestionResponseDto createDefaultQuestionResponse(InterviewSet interviewSet) {
+        InterviewQuestionResponseDto.Question question = InterviewQuestionResponseDto.Question.builder()
+                .id("q_default")
+                .question("AI 질문 생성에 실패했습니다. 이력서에서 가장 강조하고 싶은 경험은 무엇인가요?")
+                .followUps(Collections.emptyList())
+                .build();
+        return InterviewQuestionResponseDto.builder()
+                .interviewSetUuid(interviewSet.getInterviewSetsUuid())
+                .questions(List.of(question))
+                .build();
+    }
+
+    private String extractJsonBlock(String raw) {
+        if (raw == null) return "{}";
+        Pattern fenced = Pattern.compile("```(?:json)?\\s*(\\{[\\s\\S]*?\\})\\s*```", Pattern.CASE_INSENSITIVE);
+        Matcher m = fenced.matcher(raw);
+        if (m.find()) return m.group(1);
+        int first = raw.indexOf('{');
+        int last = raw.lastIndexOf('}');
+        return (first != -1 && last != -1 && last > first) ? raw.substring(first, last + 1) : "{}";
+    }
+
+    private String getTextOrDefault(JsonNode node, String field, String defaultValue) {
+        return node.path(field).asText(defaultValue);
+    }
+
+    private List<String> extractStringArrayVariant(JsonNode node, String camelCase, String snakeCase) {
+        JsonNode arrNode = node.path(camelCase).isMissingNode() ? node.path(snakeCase) : node.path(camelCase);
+        List<String> result = new ArrayList<>();
+        if (arrNode.isArray()) {
+            for (JsonNode element : arrNode) {
+                result.add(element.asText());
+            }
+        }
+        return result;
     }
 
     private String normalizeBaseUrl() {
-        return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return baseUrl != null && baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
 }

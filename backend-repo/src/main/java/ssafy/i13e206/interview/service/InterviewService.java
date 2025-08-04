@@ -1,10 +1,12 @@
 package ssafy.i13e206.interview.service;
 
+import jakarta.transaction.Transactional;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.company.entity.Recruit;
 import ssafy.i13e206.company.repository.RecruitRepository;
@@ -14,8 +16,11 @@ import ssafy.i13e206.files.entity.ScriptFile;
 import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
+import ssafy.i13e206.gpt.service.GmsDirectService;
 import ssafy.i13e206.interview.dto.InterviewCreateRequestDto;
 import ssafy.i13e206.interview.dto.InterviewCreateResponseDto;
+import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.dto.RequestQuestionDto;
 import ssafy.i13e206.interview.entity.Interview;
 import ssafy.i13e206.interview.entity.InterviewSet;
 import ssafy.i13e206.interview.entity.Question;
@@ -27,6 +32,7 @@ import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class InterviewService {
     private final UserRepository userRepository;
@@ -37,6 +43,7 @@ public class InterviewService {
     private final InterviewSetRepository interviewSetRepository;
     private final InterviewRepository interviewRepository;
     private final QuestionRepository questionRepository;
+    private final GmsDirectService gmsDirectService;
 
     public InterviewCreateResponseDto createInterview(String userUuid, InterviewCreateRequestDto requestDto) {
         User user = userRepository.findById(userUuid)
@@ -60,7 +67,6 @@ public class InterviewService {
                     .orElseThrow(() -> new IllegalArgumentException("스크립트 파일을 찾을 수 없습니다."));
         }
 
-        // interviewType 값 검증
         if (requestDto.getInterviewType() == null || requestDto.getInterviewType().isBlank()) {
             throw new IllegalArgumentException("인터뷰 타입이 필요합니다.");
         }
@@ -72,18 +78,16 @@ public class InterviewService {
             throw new IllegalArgumentException("유효하지 않은 interviewType 입니다: " + requestDto.getInterviewType());
         }
 
-        // InterviewSet 생성 (interviewType 포함)
         InterviewSet interviewSet = InterviewSet.builder()
                 .interviewSetsUuid(UUID.randomUUID().toString())
                 .resume(resume)
                 .recruit(recruit)
                 .portfolio(portfolio)
                 .scriptFile(scriptFile)
-                .interviewType(interviewTypeEnum) // << 이 부분이 빠졌다면 누락되어 null로 들어감
+                .interviewType(interviewTypeEnum)
                 .build();
         interviewSetRepository.save(interviewSet);
 
-        // Interview 생성 (기존 구조 유지)
         Interview interview = Interview.builder()
                 .interviewUuid(UUID.randomUUID().toString())
                 .interviewSet(interviewSet)
@@ -96,46 +100,97 @@ public class InterviewService {
                 .build();
         interviewRepository.save(interview);
 
-        // 질문 생성 (현재는 mock)
-        List<Question> generatedQuestions = createMockQuestions(interview);
-        questionRepository.saveAll(generatedQuestions);
-
-        List<InterviewCreateResponseDto.QuestionDto> questionDtos = generatedQuestions.stream()
-                .map(q -> InterviewCreateResponseDto.QuestionDto.builder()
-                        .questionUuid(q.getQuestionUuid())
-                        .question(q.getQuestion())
-                        .purpose(q.getPurpose())
-                        .suggestedAnswer(q.getSuggestedAnswer())
-                        .build())
-                .collect(Collectors.toList());
-
         return InterviewCreateResponseDto.builder()
                 .interviewUuid(interview.getInterviewUuid())
-                .questions(questionDtos)
                 .build();
     }
 
-    private List<Question> createMockQuestions(Interview interview) {
-        Question q1 = Question.builder()
+    @Transactional
+    public InterviewQuestionResponseDto generateQuestions(RequestQuestionDto requestQuestionDto) {
+        long startTime = System.currentTimeMillis();
+
+        Interview interview = interviewRepository.findById(requestQuestionDto.getInterviewUuid())
+                .orElseThrow(() -> new IllegalArgumentException("생성된 인터뷰가 없습니다."));
+        List<Question> previousQuestions = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumber(requestQuestionDto.getInterviewUuid());
+
+        InterviewQuestionResponseDto aiResponseDto = gmsDirectService.generateGeneralQuestions(interview.getInterviewSet(), previousQuestions).block();
+
+        if (aiResponseDto == null || aiResponseDto.getQuestions() == null || aiResponseDto.getQuestions().isEmpty()) {
+            throw new RuntimeException("AI로부터 유효한 질문을 생성하지 못했습니다.");
+        }
+
+        InterviewQuestionResponseDto finalResponse = saveAndMapAiResponse(interview, previousQuestions, aiResponseDto);
+
+        long processingTime = System.currentTimeMillis() - startTime;
+        finalResponse.setProcessingTimeMs(processingTime);
+
+        return finalResponse;
+    }
+
+    private InterviewQuestionResponseDto saveAndMapAiResponse(Interview interview, List<Question> previousQuestions, InterviewQuestionResponseDto dtoFromAI) {
+        int currentMaxQuestionNumber = previousQuestions.stream()
+                .mapToInt(Question::getQuestionNumber)
+                .max()
+                .orElse(0);
+
+        List<Question> newQuestionsToSave = new ArrayList<>();
+        InterviewQuestionResponseDto.Question mainQuestionDtoFromAI = dtoFromAI.getQuestions().get(0);
+
+        Question mainQuestionEntity = Question.builder()
                 .questionUuid(UUID.randomUUID().toString())
-                .interview(interview) // 연관된 Interview 객체
-                .parent(null) // 초기 질문이므로 부모 없음
-                .questionNumber(1) // 첫 번째 질문
-                .question("가장 자신 있는 프로젝트에 대해 설명해 주세요.")
-                .purpose("지원자의 기술적 경험과 실무 기여도를 평가하기 위함")
-                .suggestedAnswer("SSAFY 부동산 플랫폼 프로젝트에서 백엔드를 맡아...")
+                .interview(interview)
+                .parent(null)
+                .questionNumber(currentMaxQuestionNumber + 1)
+                .question(mainQuestionDtoFromAI.getQuestion())
+                .purpose(mainQuestionDtoFromAI.getIntent())
+                .suggestedAnswer(mainQuestionDtoFromAI.getRationale())
+                .build();
+        newQuestionsToSave.add(mainQuestionEntity);
+
+        List<InterviewQuestionResponseDto.Question.FollowUp> followUpsForResponse = new ArrayList<>();
+        if (mainQuestionDtoFromAI.getFollowUps() != null) {
+            int followUpIndex = 1;
+            for (InterviewQuestionResponseDto.Question.FollowUp followUpDtoFromAI : mainQuestionDtoFromAI.getFollowUps()) {
+                Question followUpEntity = Question.builder()
+                        .questionUuid(UUID.randomUUID().toString())
+                        .interview(interview)
+                        .parent(mainQuestionEntity)
+                        .questionNumber(currentMaxQuestionNumber + 1 + followUpIndex)
+                        .question(followUpDtoFromAI.getQuestion())
+                        .purpose(followUpDtoFromAI.getIntent())
+                        .suggestedAnswer(followUpDtoFromAI.getRationale())
+                        .build();
+                newQuestionsToSave.add(followUpEntity);
+
+                followUpsForResponse.add(InterviewQuestionResponseDto.Question.FollowUp.builder()
+                        .id(followUpEntity.getQuestionUuid())
+                        .question(followUpEntity.getQuestion())
+                        .intent(followUpEntity.getPurpose())
+                        .rationale(followUpEntity.getSuggestedAnswer())
+                        .relatedSources(followUpDtoFromAI.getRelatedSources())
+                        .build());
+                followUpIndex++;
+            }
+        }
+
+        questionRepository.saveAll(newQuestionsToSave);
+        log.info("{}개의 새로운 질문이 인터뷰[{}]에 저장되었습니다.", newQuestionsToSave.size(), interview.getInterviewUuid());
+
+        InterviewQuestionResponseDto.Question mainQuestionForResponse = InterviewQuestionResponseDto.Question.builder()
+                .id(mainQuestionEntity.getQuestionUuid())
+                .type(mainQuestionDtoFromAI.getType())
+                .question(mainQuestionEntity.getQuestion())
+                .intent(mainQuestionEntity.getPurpose())
+                .category(mainQuestionDtoFromAI.getCategory())
+                .difficulty(mainQuestionDtoFromAI.getDifficulty())
+                .rationale(mainQuestionEntity.getSuggestedAnswer())
+                .relatedSources(mainQuestionDtoFromAI.getRelatedSources())
+                .followUps(followUpsForResponse)
                 .build();
 
-        Question q2 = Question.builder()
-                .questionUuid(UUID.randomUUID().toString())
-                .interview(interview) // 연관된 Interview 객체
-                .parent(null) // 초기 질문이므로 부모 없음
-                .questionNumber(2) // 두 번째 질문
-                .question("협업 중 갈등 상황이 있었던 경험이 있나요?")
-                .purpose("팀워크와 갈등 해결 능력, 커뮤니케이션 태도를 평가하기 위함")
-                .suggestedAnswer("같은 프로젝트에서 프론트 개발자와 데이터 구조에 대한 이견이 있었습니다...")
+        return InterviewQuestionResponseDto.builder()
+                .interviewSetUuid(dtoFromAI.getInterviewSetUuid())
+                .questions(List.of(mainQuestionForResponse))
                 .build();
-
-        return List.of(q1, q2);
     }
 }

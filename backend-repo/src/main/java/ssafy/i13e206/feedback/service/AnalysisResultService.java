@@ -1,0 +1,61 @@
+package ssafy.i13e206.feedback.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
+import ssafy.i13e206.feedback.dto.FeedbackResponseDto;
+import ssafy.i13e206.feedback.entity.Feedback;
+import ssafy.i13e206.feedback.repository.FeedbackResultRepository;
+import ssafy.i13e206.interview.entity.AnswerAttempt;
+import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
+
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class AnalysisResultService {
+
+    private final FeedbackResultRepository feedbackResultRepository;
+    private final AnswerAttemptRepository answerAttemptRepository;
+    private final ObjectMapper objectMapper;
+
+    @Transactional
+    public void saveAnalysisResult(AnalysisResultRequest request) {
+        AnswerAttempt answerAttempt = answerAttemptRepository.findById(request.answerAttemptUuid())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid answerAttemptUuid: " + request.answerAttemptUuid()));
+
+        String segmentJson = null;
+        String expressionJson = null;
+
+        try {
+            if (request.analysisResult() != null) {
+                if (request.analysisResult().segments() != null) {
+                    segmentJson = objectMapper.writeValueAsString(request.analysisResult().segments());
+                }
+                if (request.analysisResult().expressions() != null) {
+                    expressionJson = objectMapper.writeValueAsString(request.analysisResult().expressions());
+                }
+            }
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to process analysis result JSON", e);
+        }
+
+        Feedback feedback = Feedback.builder()
+                .answerAttempt(answerAttempt)
+                .transcript(request.transcript())
+                .segment(segmentJson)
+                .expression(expressionJson)
+                .build();
+
+        feedbackResultRepository.save(feedback);
+    }
+
+    public Optional<FeedbackResponseDto> getAnalysisResult(String feedbackUuid) {
+        return feedbackResultRepository.findById(feedbackUuid)
+                .map(FeedbackResponseDto::fromEntity);
+    }
+}
