@@ -49,6 +49,6 @@ public class Interview {
     @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Question> questions;
 
-    @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<PTInterview> ptInterviews;
+    @OneToOne(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true)
+    private PTInterview ptInterview;
 }

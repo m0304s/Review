@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -217,4 +219,41 @@ public class InterviewService {
                 .questions(List.of(mainQuestionForResponse))
                 .build();
     }
+
+    public InterviewQuestionResponseDto getRetryQuestion(String questionUuid) {
+        long startTime = System.currentTimeMillis();
+
+        Question mainQuestion = questionRepository.findById(questionUuid)
+                .orElseThrow(() -> new IllegalArgumentException("해당 질문을 찾을 수 없습니다."));
+
+        List<Question> followUpEntities = questionRepository.findByParent_QuestionUuid(questionUuid);
+
+        List<InterviewQuestionResponseDto.Question.FollowUp> followUpsForResponse = followUpEntities.stream()
+                .map(followUpEntity -> InterviewQuestionResponseDto.Question.FollowUp.builder()
+                        .id(followUpEntity.getQuestionUuid())
+                        .question(followUpEntity.getQuestion())
+                        .intent(followUpEntity.getPurpose())
+                        .rationale(followUpEntity.getSuggestedAnswer())
+                        .build())
+                .collect(Collectors.toList());
+
+        InterviewQuestionResponseDto.Question mainQuestionForResponse = InterviewQuestionResponseDto.Question.builder()
+                .id(mainQuestion.getQuestionUuid())
+                .question(mainQuestion.getQuestion())
+                .intent(mainQuestion.getPurpose())
+                .rationale(mainQuestion.getSuggestedAnswer())
+                .followUps(followUpsForResponse)
+                .build();
+
+        InterviewQuestionResponseDto responseDto = InterviewQuestionResponseDto.builder()
+                .questions(List.of(mainQuestionForResponse))
+                .interviewSetUuid(mainQuestion.getInterview().getInterviewSet().getInterviewSetsUuid())
+                .processingTimeMs(System.currentTimeMillis() - startTime)
+                .build();
+
+        log.info("질문 UUID [{}]에 대한 조회(1단계 꼬리 질문 포함)가 완료되었습니다. 소요 시간: {}ms", questionUuid, responseDto.getProcessingTimeMs());
+
+        return responseDto;
+    }
+
 }
