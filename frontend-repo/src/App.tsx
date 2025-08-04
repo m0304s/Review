@@ -1,4 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import { useAuthStore } from "@/shared/store/authStore";
+import { refreshTokenAPI } from "@/shared/api/auth";
 import LandingPage from "./pages/Landing/LandingPage";
 import ProfilePage from "./pages/Profile/ProfilePage";
 // 인증 관련 페이지 import
@@ -17,6 +20,26 @@ import ResultDetailPage from "@/pages/ResultDetail/ResultDetailPage"; // 결과 
 import NotFoundPage from "@/pages/NotFound/NotFoundPage";
 
 function App() {
+  const { isLoggedIn, accessToken, refreshAccessToken, logout } = useAuthStore();
+  
+  useEffect(() => {
+    // 로그인 상태이지만 토큰이 없는 경우 토큰 갱신 시도
+    if (isLoggedIn && !accessToken) {
+      console.log('Attempting to refresh token on app startup...');
+      refreshTokenAPI()
+        .then((response) => {
+          const newAccessToken = response.data.result.accessToken;
+          refreshAccessToken(newAccessToken);
+          console.log('Token refreshed successfully on startup');
+        })
+        .catch((error) => {
+          console.error('Token refresh failed on startup:', error);
+          // Refresh token도 만료된 경우 로그아웃 처리
+          logout();
+        });
+    }
+  }, [isLoggedIn, accessToken, refreshAccessToken, logout]);
+
   return (
     <BrowserRouter>
       <Routes>

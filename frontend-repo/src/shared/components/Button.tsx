@@ -1,24 +1,14 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 
-interface ButtonProps {
+export type ButtonProps = {
   children: React.ReactNode;
-  asLink?: boolean;
-  href?: string;
   variant?: 'primary' | 'outline' | 'danger' | 'ghost';
   size?: 'sm' | 'default' | 'lg';
   className?: string;
-  onClick?: (
-    event: React.MouseEvent<HTMLButtonElement, MouseEvent> | React.MouseEvent<HTMLAnchorElement, MouseEvent>
-  ) => void;
-  disabled?: boolean;
-  [x: string]: any;
-}
+} & React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 export default function Button({
   children,
-  asLink = false,
-  href = '#',
   variant = 'primary',
   size = 'default',
   className = '',
@@ -45,14 +35,6 @@ export default function Button({
     sizeClasses[size],
     className
   ].join(' ');
-
-  if (asLink) {
-    return (
-      <Link to={href} className={combinedClasses} {...props}>
-        {children}
-      </Link>
-    );
-  }
 
   return (
     <button className={combinedClasses} {...props}>
