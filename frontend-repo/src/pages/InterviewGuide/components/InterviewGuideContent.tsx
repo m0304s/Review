@@ -50,7 +50,7 @@ export default function InterviewGuideContent() {
   }, [countdown, navigate, interviewType, job, company, count]);
 
   const handleStartCountdown = () => {
-    setCountdown(5);
+    setCountdown(10);
   };
 
   return (

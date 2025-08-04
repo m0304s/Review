@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import Header from '@/shared/layout/Header';
 import InterviewSetup from './components/InterviewSetup';
-import { useInterviewSetupStore } from './store';
+import { useInterviewSetupStore } from './InterviewSetupStore';
 
 export default function InterviewSetupPage() {
   const reset = useInterviewSetupStore((state) => state.reset);

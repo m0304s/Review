@@ -2,7 +2,7 @@
 'use client';
 
 import type { ChangeEvent } from 'react';
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Button from '@/shared/components/Button';
 import FileInput from './FileInput'; // FileInput 컴포넌트를 import
 

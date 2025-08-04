@@ -18,7 +18,6 @@ interface InterviewSessionProps {
   sessionId: string;        // 페이지에서 내려주는 고유 세션 ID
 }
 
-
 // --- 상태 및 리듀서 단순화 ---
 interface InterviewState {
   step: 'loading' | 'answering' | 'complete';

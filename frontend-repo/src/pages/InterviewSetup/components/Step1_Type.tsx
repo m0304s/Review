@@ -2,7 +2,7 @@
 'use client';
 
 import { User, Briefcase, Presentation } from 'lucide-react';
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '@/pages/InterviewSetup/InterviewSetupStore';
 import Button from '@/shared/components/Button';
 
 const interviewTypes = [

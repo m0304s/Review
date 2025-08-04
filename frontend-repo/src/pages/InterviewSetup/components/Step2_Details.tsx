@@ -1,7 +1,7 @@
 // src/pages/InterviewSetup/components/Step2_Details.tsx
 'use client';
 
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Button from '@/shared/components/Button';
 
 const mockCompanies = ['네이버', '카카오', '라인', '쿠팡', '토스'];
