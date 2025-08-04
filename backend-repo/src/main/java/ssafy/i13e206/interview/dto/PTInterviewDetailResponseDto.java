@@ -12,7 +12,6 @@ import java.util.List;
 public class PTInterviewDetailResponseDto {
     private String title;
     private String situation;
-    private String whiteboard;
     private String enterpriseName;
     private String position;
     private InterviewType interviewType;

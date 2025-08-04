@@ -35,6 +35,10 @@ public class PTAnswerAttempt {
     @Column(name = "status", nullable = false, length = 20)
     private AttemptStatus status;
 
+    @Lob
+    @Column(nullable = true)
+    private String whiteboard;
+
     @OneToOne(mappedBy = "ptAnswerAttempt", cascade = CascadeType.ALL, orphanRemoval = true)
     private PtFeedback ptFeedback;
 }

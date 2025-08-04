@@ -18,15 +18,18 @@ import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.gpt.service.GmsDirectService;
 import ssafy.i13e206.interview.dto.InterviewCreateRequestDto;
-import ssafy.i13e206.interview.dto.InterviewCreateResponseDto;
+import ssafy.i13e206.interview.dto.InterviewStartResponseDto;
 import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.dto.PTProblemDto;
 import ssafy.i13e206.interview.dto.RequestQuestionDto;
 import ssafy.i13e206.interview.entity.Interview;
 import ssafy.i13e206.interview.entity.InterviewSet;
+import ssafy.i13e206.interview.entity.PTInterview;
 import ssafy.i13e206.interview.entity.Question;
 import ssafy.i13e206.interview.entity.enums.InterviewType;
 import ssafy.i13e206.interview.repository.InterviewRepository;
 import ssafy.i13e206.interview.repository.InterviewSetRepository;
+import ssafy.i13e206.interview.repository.PTInterviewRepository;
 import ssafy.i13e206.interview.repository.QuestionRepository;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
@@ -38,18 +41,20 @@ public class InterviewService {
     private final UserRepository userRepository;
     private final PortfolioRepository portfolioRepository;
     private final ResumeRepository resumeRepository;
-    private final ScriptRepository scriptRepository;
+    private final ScriptRepository scriptFileRepository;
     private final RecruitRepository recruitRepository;
     private final InterviewSetRepository interviewSetRepository;
     private final InterviewRepository interviewRepository;
     private final QuestionRepository questionRepository;
     private final GmsDirectService gmsDirectService;
+    private final PTInterviewRepository ptInterviewRepository;
 
-    public InterviewCreateResponseDto createInterview(String userUuid, InterviewCreateRequestDto requestDto) {
+    @Transactional
+    public InterviewStartResponseDto createInterview(String userUuid, InterviewCreateRequestDto requestDto) {
         User user = userRepository.findById(userUuid)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-        Resume resume = resumeRepository.findByResumeUuid(requestDto.getResumeUuid())
+        Resume resume = resumeRepository.findById(requestDto.getResumeUuid())
                 .orElseThrow(() -> new IllegalArgumentException("이력서를 찾을 수 없습니다."));
 
         Recruit recruit = recruitRepository.findById(requestDto.getRecruitUuid())
@@ -57,14 +62,12 @@ public class InterviewService {
 
         Portfolio portfolio = null;
         if (requestDto.getPortfolioUuid() != null) {
-            portfolio = portfolioRepository.findById(requestDto.getPortfolioUuid())
-                    .orElseThrow(() -> new IllegalArgumentException("포트폴리오를 찾을 수 없습니다."));
+            portfolio = portfolioRepository.findById(requestDto.getPortfolioUuid()).orElse(null);
         }
 
         ScriptFile scriptFile = null;
         if (requestDto.getScriptFileUuid() != null) {
-            scriptFile = scriptRepository.findById(requestDto.getScriptFileUuid())
-                    .orElseThrow(() -> new IllegalArgumentException("스크립트 파일을 찾을 수 없습니다."));
+            scriptFile = scriptFileRepository.findById(requestDto.getScriptFileUuid()).orElse(null);
         }
 
         if (requestDto.getInterviewType() == null || requestDto.getInterviewType().isBlank()) {
@@ -73,7 +76,7 @@ public class InterviewService {
 
         InterviewType interviewTypeEnum;
         try {
-            interviewTypeEnum = InterviewType.valueOf(requestDto.getInterviewType());
+            interviewTypeEnum = InterviewType.valueOf(requestDto.getInterviewType().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("유효하지 않은 interviewType 입니다: " + requestDto.getInterviewType());
         }
@@ -92,17 +95,38 @@ public class InterviewService {
                 .interviewUuid(UUID.randomUUID().toString())
                 .interviewSet(interviewSet)
                 .user(user)
-                .enterpriseName(requestDto.getEnterpriseName())
-                .position(requestDto.getPosition())
+                .enterpriseName(recruit.getEnterprise().getEnterpriseName())
+                .position(recruit.getPosition())
                 .interviewType(interviewTypeEnum)
                 .interviewCount(1)
                 .createdAt(LocalDateTime.now())
                 .build();
         interviewRepository.save(interview);
 
-        return InterviewCreateResponseDto.builder()
-                .interviewUuid(interview.getInterviewUuid())
-                .build();
+        InterviewStartResponseDto.InterviewStartResponseDtoBuilder interviewStartResponseDtoBuilder = InterviewStartResponseDto.builder()
+                .interviewUuid(interview.getInterviewUuid());
+
+        if (interviewTypeEnum == InterviewType.PT) {
+            PTProblemDto ptProblem = gmsDirectService.generatePtProblem(interviewSet).block();
+
+            if (ptProblem == null) {
+                throw new RuntimeException("AI로부터 PT 문제를 생성하는 데 실패했습니다.");
+            }
+
+            PTInterview ptInterview = PTInterview.builder()
+                    .ptUuid(UUID.randomUUID().toString())
+                    .interview(interview)
+                    .title(ptProblem.getTitle())
+                    .situation(ptProblem.getSituation())
+                    .build();
+            ptInterviewRepository.save(ptInterview);
+
+            interviewStartResponseDtoBuilder.questionUuid(ptInterview.getPtUuid());
+            interviewStartResponseDtoBuilder.title(ptInterview.getTitle());
+            interviewStartResponseDtoBuilder.situation(ptInterview.getSituation());
+        }
+
+        return interviewStartResponseDtoBuilder.build();
     }
 
     @Transactional

@@ -162,7 +162,6 @@ public class InterviewHistoryService {
         return new PTInterviewDetailResponseDto(
                 ptInterview.getTitle(),
                 ptInterview.getSituation(),
-                ptInterview.getWhiteboard(),
                 interview.getEnterpriseName(),
                 interview.getPosition(),
                 interview.getInterviewType(),
