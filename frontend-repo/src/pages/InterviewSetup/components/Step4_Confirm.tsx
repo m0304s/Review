@@ -1,12 +1,11 @@
 // src/pages/InterviewSetup/components/Step4_Confirm.tsx
-'use client';
 
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '@/pages/InterviewSetup/store';
 import Button from '@/shared/components/Button';
 import { Clock } from 'lucide-react';
-import InfoItem from './InfoItem'; // InfoItem 컴포넌트를 import
+import InfoItem from '@/pages/InterviewSetup/components/InfoItem'; // InfoItem 컴포넌트를 import
 
 export default function Step4_Confirm() {
   const navigate = useNavigate();

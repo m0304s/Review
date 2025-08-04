@@ -28,7 +28,7 @@ function App() {
       console.log('Attempting to refresh token on app startup...');
       refreshTokenAPI()
         .then((response) => {
-          const newAccessToken = response.data.result.accessToken;
+          const newAccessToken = response.result.accessToken;
           refreshAccessToken(newAccessToken);
           console.log('Token refreshed successfully on startup');
         })

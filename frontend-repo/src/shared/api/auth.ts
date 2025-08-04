@@ -21,7 +21,6 @@ export const loginAPI = async ({
 }) => {
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('api/auth/login', { id, password });
-  console.log(`auth.ts >>> ${response}`)
   return response;
 };
 // 아이디 중복확인 API
@@ -109,9 +108,18 @@ export const changePasswordAPI = async ({
   return response;
 };
 
+// 토큰 갱신 API 응답 타입
+interface RefreshTokenResponse {
+  status: number;
+  message: string;
+  result: {
+    accessToken: string;
+  };
+}
+
 // 토큰 갱신 API
-export const refreshTokenAPI = async () => {
-  const response = await apiClient.post('/api/auth/refresh');
-  return response;
+export const refreshTokenAPI = async (): Promise<RefreshTokenResponse> => {
+  const response = await apiClient.post<RefreshTokenResponse>('/api/auth/refresh');
+  return response.data;
 };
 

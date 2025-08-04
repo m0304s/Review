@@ -1,10 +1,9 @@
 // src/pages/interview/InterviewSetupPage.tsx
-'use client';
 
 import { useEffect } from 'react';
 import Header from '@/shared/layout/Header';
-import InterviewSetup from './components/InterviewSetup';
-import { useInterviewSetupStore } from './store';
+import InterviewSetup from '@/pages/InterviewSetup/components/InterviewSetup';
+import { useInterviewSetupStore } from '@/pages/InterviewSetup/store';
 
 export default function InterviewSetupPage() {
   const reset = useInterviewSetupStore((state) => state.reset);

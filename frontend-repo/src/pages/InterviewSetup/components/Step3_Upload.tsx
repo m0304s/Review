@@ -1,10 +1,9 @@
 // src/pages/InterviewSetup/components/Step3_Upload.tsx
-'use client';
 
 import type { ChangeEvent } from 'react';
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '@/pages/InterviewSetup/store';
 import Button from '@/shared/components/Button';
-import FileInput from './FileInput'; // FileInput 컴포넌트를 import
+import FileInput from '@/pages/InterviewSetup/components/FileInput'; // FileInput 컴포넌트를 import
 
 export default function Step3_Upload() {
   const application = useInterviewSetupStore((state) => state.application);

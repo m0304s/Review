@@ -12,5 +12,11 @@ export interface UploadFileResponse {
   fileUuid: string;
   fileUrl: string;
   uploadedAt: string;
-  fileType: 'script' | 'resume' | 'portfolio' | 'unknown';
+  fileType: string;
+}
+
+export interface UploadApiResponse {
+  status: number;
+  message: string;
+  result: UploadFileResponse[];
 }

@@ -1,8 +1,6 @@
 // src/api/documents.ts
 import apiClient from '@/shared/api/client';
-import type { UploadFileResponse } from '@/shared/types/document';
-
-const API_MOCKING_ENABLED = import.meta.env.VITE_API_MOCKING === 'enabled';
+import type { UploadFileResponse, UploadApiResponse } from '@/shared/types/document';
 
 /**
  * 파일을 업로드하는 API
@@ -12,58 +10,14 @@ const API_MOCKING_ENABLED = import.meta.env.VITE_API_MOCKING === 'enabled';
  * @param fileTypes - 각 파일에 해당하는 타입 배열 (script, resume, portfolio)
  * @returns {Promise<UploadFileResponse[]>} - 업로드된 파일 정보 배열
  */
+
+
 export const uploadFilesAPI = async (
   files: File[],
   company: string,
   job: string,
   fileTypes: ('script' | 'resume' | 'portfolio')[]
 ): Promise<UploadFileResponse[]> => {
-  if (API_MOCKING_ENABLED) {
-    console.log('✅ Mocking enabled: uploadFilesAPI');
-    return new Promise(resolve => {
-      setTimeout(() => {
-        const mockResponses: UploadFileResponse[] = files.map((file, index) => ({
-          fileUuid: `mock-uuid-${file.name}-${Date.now()}-${index}`,
-          fileUrl: `mock-url-${file.name}`,
-          uploadedAt: new Date().toISOString(),
-          fileType: fileTypes[index] || 'unknown',
-        }));
-        resolve(mockResponses);
-      }, 500);
-    });
-  }
-
-  // 파일을 Base64로 인코딩하는 함수
-  const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => {
-        // data:image/png;base64,iVBORw0KGgoA... 형태에서 base64 부분만 추출
-        const base64 = (reader.result as string).split(',')[1];
-        resolve(base64);
-      };
-      reader.onerror = error => reject(error);
-    });
-  };
-
-  // 모든 파일을 Base64로 변환
-  const base64Files = await Promise.all(files.map(file => fileToBase64(file)));
-  
-  // JSON 형태로 데이터 구성 (task.md 요구사항에 맞춤)
-  const requestData = {
-    enterpriseName: company,
-    position: job,
-    file: base64Files,
-    fileType: fileTypes
-  };
-  
-  console.log('Request data:', requestData);
-  
-  // 현재 인증 상태 확인
-  const authStore = (await import('@/shared/store/authStore')).useAuthStore;
-  const { accessToken, isLoggedIn } = authStore.getState();
-  console.log('Auth status:', { isLoggedIn, hasToken: !!accessToken });
   
   try {
     // FormData로 전송 (multipart/form-data)
@@ -80,24 +34,17 @@ export const uploadFilesAPI = async (
     const fileTypeString = fileTypes.join(', ').toUpperCase();
     formData.append('fileType', fileTypeString);
     
-    console.log('Sending FormData:', {
-      enterpriseName: company,
-      position: job,
-      files: files.map(f => f.name),
-      fileType: fileTypeString
-    });
-    
     const response = await apiClient.post('/api/files', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
-    return response.data;
+    // client.ts의 응답 인터셉터가 이미 response.data를 반환하므로
+    // response는 UploadApiResponse 타입
+    return (response as unknown as UploadApiResponse).result;
   } catch (error) {
     console.error('Upload error details:', {
-      error,
-      authStatus: { isLoggedIn, hasToken: !!accessToken },
-      requestData: { ...requestData, file: 'Base64 files (hidden for brevity)' }
+      error
     });
     throw error;
   }

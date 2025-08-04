@@ -10,8 +10,17 @@ interface InterviewSetupState {
   job: string;
   application: File | null;
   portfolio: File | null;
-  scriptFile: File | null; // 답변 스크립트 파일 추가
+  scriptFile: File | null;
   questionCount: number;
+  uploadedFiles: Array<{
+    fileUuid: string;
+    fileUrl: string;
+    uploadedAt: string;
+    fileType: string;
+    originalName: string;
+  }>;
+  isUploading: boolean;
+  uploadError: string | null;
 }
 
 // 상태를 변경하는 액션의 타입 정의
@@ -40,6 +49,9 @@ const initialState: InterviewSetupState = {
   portfolio: null,
   scriptFile: null,
   questionCount: 5,
+  uploadedFiles: [],
+  isUploading: false,
+  uploadError: null,
 };
 
 // Zustand 스토어 생성
@@ -80,8 +92,8 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
     }
 
     if (filesToUpload.length > 0) {
+      set({ isUploading: true, uploadError: null });
       try {
-        // TODO: 업로드 로딩 상태 관리 필요
         console.log('Uploading files...', filesToUpload.map(f => f.name));
         const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
           filesToUpload,
@@ -89,12 +101,27 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
           state.job,
           fileTypes
         );
-        console.log('Files uploaded successfully:', uploadedResponses);
-        // 업로드 성공 후 필요한 추가 로직 (예: 업로드된 파일 정보 저장 등)
+        
+        // 업로드된 파일 정보를 원본 파일명과 함께 저장
+        const uploadedFilesWithNames = uploadedResponses.map((response, index) => ({
+          ...response,
+          originalName: filesToUpload[index].name,
+        }));
+        
+        set({ 
+          uploadedFiles: uploadedFilesWithNames,
+          isUploading: false,
+          uploadError: null 
+        });
+        
+        console.log('Files uploaded successfully:', uploadedFilesWithNames);
       } catch (error) {
         console.error('File upload failed:', error);
-        // TODO: 에러 처리 로직 (사용자에게 알림 등)
-        throw error; // 에러를 다시 던져서 상위 컴포넌트에서 처리할 수 있도록 함
+        set({ 
+          isUploading: false, 
+          uploadError: error instanceof Error ? error.message : '파일 업로드 중 오류가 발생했습니다.' 
+        });
+        throw error;
       }
     }
   },

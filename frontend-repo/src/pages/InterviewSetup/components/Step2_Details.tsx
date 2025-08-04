@@ -1,9 +1,9 @@
 // src/pages/InterviewSetup/components/Step2_Details.tsx
-'use client';
 
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '@/pages/InterviewSetup/store';
 import Button from '@/shared/components/Button';
 
+// 백엔드 API 연동으로 데이터 교체 예정
 const mockCompanies = ['네이버', '카카오', '라인', '쿠팡', '토스'];
 const mockJobs = ['프론트엔드 개발자', '백엔드 개발자', '데브옵스 엔지니어', '데이터 분석가', 'iOS 개발자'];
 

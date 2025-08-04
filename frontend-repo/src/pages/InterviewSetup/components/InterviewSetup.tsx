@@ -1,12 +1,11 @@
 // src/pages/InterviewSetup/components/InterviewSetup.tsx
-'use client';
 
-import { useInterviewSetupStore } from '../store';
-import Step1_Type from './Step1_Type';
-import Step2_Details from './Step2_Details';
-import Step3_Upload from './Step3_Upload';
-import Step4_Confirm from './Step4_Confirm';
-import Stepper from './Stepper';
+import { useInterviewSetupStore } from '@/pages/InterviewSetup/store';
+import Step1_Type from '@/pages/InterviewSetup/components/Step1_Type';
+import Step2_Details from '@/pages/InterviewSetup/components/Step2_Details';
+import Step3_Upload from '@/pages/InterviewSetup/components/Step3_Upload';
+import Step4_Confirm from '@/pages/InterviewSetup/components/Step4_Confirm';
+import Stepper from '@/pages/InterviewSetup/components/Stepper';
 
 const stepComponents = [
   { number: 1, component: Step1_Type },
