@@ -33,16 +33,72 @@ export const uploadFilesAPI = async (
     });
   }
 
-  const formData = new FormData();
-  files.forEach((file, index) => {
-    formData.append('file[]', file);
-    formData.append('fileType[]', fileTypes[index]);
-  });
-  formData.append('company', company);
-  formData.append('job', job);
+  // 파일을 Base64로 인코딩하는 함수
+  const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => {
+        // data:image/png;base64,iVBORw0KGgoA... 형태에서 base64 부분만 추출
+        const base64 = (reader.result as string).split(',')[1];
+        resolve(base64);
+      };
+      reader.onerror = error => reject(error);
+    });
+  };
 
-  // apiClient는 기본적으로 application/json을 처리하지만, FormData를 보내면 자동으로 multipart/form-data로 설정됩니다.
-  // Authorization 헤더는 apiClient의 인터셉터에서 처리될 것으로 가정합니다.
-  const response = await apiClient.post<UploadFileResponse[]>('/documents/upload', formData); // TODO: 실제 API 엔드포인트 확인 필요
-  return response.data;
+  // 모든 파일을 Base64로 변환
+  const base64Files = await Promise.all(files.map(file => fileToBase64(file)));
+  
+  // JSON 형태로 데이터 구성 (task.md 요구사항에 맞춤)
+  const requestData = {
+    enterpriseName: company,
+    position: job,
+    file: base64Files,
+    fileType: fileTypes
+  };
+  
+  console.log('Request data:', requestData);
+  
+  // 현재 인증 상태 확인
+  const authStore = (await import('@/shared/store/authStore')).useAuthStore;
+  const { accessToken, isLoggedIn } = authStore.getState();
+  console.log('Auth status:', { isLoggedIn, hasToken: !!accessToken });
+  
+  try {
+    // FormData로 전송 (multipart/form-data)
+    const formData = new FormData();
+    formData.append('enterpriseName', company);
+    formData.append('position', job);
+    
+    // 파일들을 하나씩 추가
+    files.forEach((file) => {
+      formData.append('file', file);
+    });
+    
+    // fileType을 쉼표로 구분된 문자열로 전송
+    const fileTypeString = fileTypes.join(', ').toUpperCase();
+    formData.append('fileType', fileTypeString);
+    
+    console.log('Sending FormData:', {
+      enterpriseName: company,
+      position: job,
+      files: files.map(f => f.name),
+      fileType: fileTypeString
+    });
+    
+    const response = await apiClient.post('/api/files', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Upload error details:', {
+      error,
+      authStatus: { isLoggedIn, hasToken: !!accessToken },
+      requestData: { ...requestData, file: 'Base64 files (hidden for brevity)' }
+    });
+    throw error;
+  }
 };
