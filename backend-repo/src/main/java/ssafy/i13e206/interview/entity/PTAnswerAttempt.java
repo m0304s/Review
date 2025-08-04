@@ -33,4 +33,8 @@ public class PTAnswerAttempt {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private AttemptStatus status;
+
+    @Lob
+    @Column(nullable = true)
+    private String whiteboard;
 }

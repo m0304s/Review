@@ -37,8 +37,8 @@ public class Interview {
     @Column(name = "position", nullable = false)
     private String position;
 
-//    @Column(name = "interview_count", nullable = false)
-//    private int interviewCount;
+    @Column(name = "interview_count", nullable = false)
+    private int interviewCount;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;

@@ -27,9 +27,7 @@ public class PTInterview {
     @Column(name = "title", nullable = false)
     private String title;
 
-    @Column(name = "situation", nullable = false)
+    @Lob
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String situation;
-
-    @Column(name = "whiteboard", nullable = false)
-    private String whiteboard;
 }

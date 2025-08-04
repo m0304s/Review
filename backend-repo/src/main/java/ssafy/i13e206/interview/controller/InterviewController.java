@@ -11,10 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 import ssafy.i13e206.global.dto.ApiResponse;
-import ssafy.i13e206.interview.dto.InterviewCreateRequestDto;
-import ssafy.i13e206.interview.dto.InterviewCreateResponseDto;
-import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
-import ssafy.i13e206.interview.dto.RequestQuestionDto;
+import ssafy.i13e206.interview.dto.*;
 import ssafy.i13e206.interview.service.InterviewService;
 
 @RestController
@@ -23,11 +20,17 @@ import ssafy.i13e206.interview.service.InterviewService;
 public class InterviewController {
     public final InterviewService interviewService;
 
-    @PostMapping("/generateInterview")
-    public ResponseEntity<ApiResponse<InterviewCreateResponseDto>> startInterview(@RequestBody InterviewCreateRequestDto requestDto,
-                                                                                  @AuthenticationPrincipal UserDetails userDetails){
-        InterviewCreateResponseDto responseDto = interviewService.createInterview(userDetails.getUsername(), requestDto);
-        ApiResponse<InterviewCreateResponseDto> response = ApiResponse.success(
+    @PostMapping("/start")
+    public ResponseEntity<ApiResponse<InterviewStartResponseDto>> startInterview(
+            @RequestBody InterviewCreateRequestDto requestDto,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        // 1. 서비스의 통합된 createInterview 메서드를 호출합니다.
+        // 이 메서드 내부에서 interviewType에 따라 알아서 분기 처리됩니다.
+        InterviewStartResponseDto responseDto = interviewService.createInterview(userDetails.getUsername(), requestDto);
+
+        // 2. 결과를 공통 응답 객체에 담아 반환합니다.
+        ApiResponse<InterviewStartResponseDto> response = ApiResponse.success(
                 "면접이 시작되었습니다.",
                 responseDto
         );
@@ -44,4 +47,15 @@ public class InterviewController {
         );
         return ResponseEntity.ok(response);
     }
+
+//    @PostMapping("/startPTInterview")
+//    public ResponseEntity<ApiResponse<PTInterviewCreateResponseDto>> startPTInterview(@RequestBody InterviewCreateRequestDto requestDto,
+//                                              @AuthenticationPrincipal UserDetails userDetails){
+//        PTInterviewCreateResponseDto responseDto = interviewService.createPTInterview(userDetails.getUsername(), requestDto);
+//        ApiResponse<PTInterviewCreateResponseDto> response = ApiResponse.success(
+//                "면접이 시작되었습니다.",
+//                responseDto
+//        );
+//        return ResponseEntity.ok(response);
+//    }
 }

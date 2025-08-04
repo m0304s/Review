@@ -11,5 +11,5 @@ import java.util.List;
 @Repository
 public interface PTAnswerAttemptRepository extends JpaRepository<PTAnswerAttempt, String> {
     List<PTAnswerAttempt> findByptInterviewOrderByAttemptNumber(PTInterview ptInterview);
-
+    long countByPtInterview(PTInterview ptInterview);
 }

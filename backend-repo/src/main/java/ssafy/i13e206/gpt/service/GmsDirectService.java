@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import reactor.core.publisher.Mono;
 import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
+import ssafy.i13e206.interview.dto.PTProblemDto;
 import ssafy.i13e206.interview.entity.InterviewSet;
 import ssafy.i13e206.interview.entity.Question;
 import ssafy.i13e206.files.entity.Portfolio;
@@ -104,6 +105,40 @@ public class GmsDirectService {
         }
     }
 
+    /**
+     * PT 면접을 위한 문제(제목, 상황)를 생성합니다.
+     * @param interviewSet 면접 세트 정보
+     * @return PT 문제 DTO를 담은 Mono
+     */
+    @Transactional(readOnly = true)
+    public Mono<PTProblemDto> generatePtProblem(InterviewSet interviewSet) {
+        String enterpriseName = interviewSet.getRecruit().getEnterprise().getEnterpriseName();
+        String position = interviewSet.getRecruit().getPosition();
+        String task = interviewSet.getRecruit().getTask();
+
+        return Mono.fromSupplier(() -> {
+            try {
+                String prompt = createPtProblemPrompt(enterpriseName, position, task);
+
+                String aiResponse = null;
+                try {
+                    aiResponse = callGmsChat(prompt);
+                    log.info("GMS API PT 문제 생성 성공");
+                } catch (Exception e) {
+                    log.warn("GMS API PT 문제 생성 실패, Mock 서비스 사용: {}", e.getMessage());
+                }
+
+                System.out.println("aiResponse = " + aiResponse);
+                return parsePtProblemResponse(aiResponse);
+
+            } catch (Exception e) {
+                log.error("PT 문제 생성 실패: interviewSetUuid={}", interviewSet.getInterviewSetsUuid(), e);
+                throw new RuntimeException("PT 문제 생성에 실패했습니다.", e);
+            }
+        });
+    }
+
+
     private String createInterviewPromptWithExclusions(InterviewSet interviewSet, String enterpriseName, String position, String task, String ocrContext, String previousQuestionsContext) {
         InterviewType interviewType = interviewSet.getInterviewType();
 
@@ -177,7 +212,48 @@ public class GmsDirectService {
                 """, enterpriseName, position, interviewType.name(), typeSpecificInstructions, enterpriseName, position, task, ocrContext, previousQuestionsContext);
     }
 
-    // --- 나머지 private 헬퍼 메서드들은 기존과 동일 ---
+    private String createPtProblemPrompt(String enterpriseName, String position, String task) {
+        return String.format("""
+                당신은 %s의 '%s' 직무 팀장입니다.
+                신입사원이 해결해야 할 현실적인 비즈니스 문제 또는 기술 과제를 PT 면접용으로 출제해주세요.
+                
+                === 채용 정보 ===
+                회사: %s
+                직무: %s
+                주요 업무: %s
+
+                === PT 문제 생성 지침 ===
+                - 지원자가 자신의 문제 해결 능력과 직무 이해도를 보여줄 수 있는 구체적인 상황을 제시해주세요.
+                - 아래 예시와 동일한 JSON 형식으로만 출력해주세요. 설명 텍스트는 섞지 마세요.
+
+                === 출력 형식 예시 ===
+                {
+                  "title": "신규 서비스의 초기 사용자 확보를 위한 마케팅 전략 제안",
+                  "situation": "최근 우리 회사는 20대 대학생을 타겟으로 하는 새로운 모바일 앱 'StudyBuddy'를 출시했습니다. 현재 앱 다운로드 수는 1,000회 미만으로 저조한 상황입니다. 당신은 이 서비스의 마케팅 담당자로서, 3개월 안에 활성 사용자 수를 5만 명으로 늘리기 위한 구체적인 실행 방안을 제시해야 합니다. 제한된 예산(1,000만 원)을 고려하여 가장 효율적인 전략을 제안해주세요."
+                }
+                """, enterpriseName, position, enterpriseName, position, task);
+    }
+
+    private PTProblemDto parsePtProblemResponse(String aiResponse) {
+        try {
+            String cleanedJson = extractJsonBlock(aiResponse);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+
+            String title = root.path("title").asText("AI 제목 생성 실패");
+            String situation = root.path("situation").asText("AI 상황 생성에 실패했습니다.");
+
+            return PTProblemDto.builder()
+                    .title(title)
+                    .situation(situation)
+                    .build();
+        } catch (Exception e) {
+            log.warn("AI PT 문제 응답 파싱 실패: {}", e.getMessage());
+            return PTProblemDto.builder()
+                    .title("기본 PT 제목")
+                    .situation("AI 응답 파싱에 실패하여 기본 상황이 제공됩니다.")
+                    .build();
+        }
+    }
     private String buildOcrContext(InterviewSet interviewSet) {
         StringBuilder sb = new StringBuilder();
         Resume resume = interviewSet.getResume();
