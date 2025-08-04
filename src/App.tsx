@@ -7,7 +7,7 @@ import ForgotPasswordPage from "@/pages/ForgotPassword";
 import RegisterPage from "@/pages/Register"; // 추후 구현
 import OAuthCallbackPage from "@/pages/OAuthCallback";
 // 면접 준비 플로우 페이지 import
-import InterviewSetupPage from "@/pages/InterviewSetup";
+import InterviewSetupPage from "@/pages/InterviewSetup/InterviewSetupPage";
 import InterviewSessionPage from "@/pages/InterviewSession";
 import InterviewGuidePage from "@/pages/InterviewGuide";
 // 결과 관련 페이지 import

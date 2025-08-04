@@ -35,11 +35,11 @@ export const uploadFilesAPI = async (
 
   const formData = new FormData();
   files.forEach((file, index) => {
-    formData.append('file[]', file);
-    formData.append('fileType[]', fileTypes[index]);
+    formData.append('file', file);
+    formData.append('fileType', fileTypes[index]);
   });
-  formData.append('company', company);
-  formData.append('job', job);
+  formData.append('enterpriseName', company);
+  formData.append('position', job);
 
   // apiClient는 기본적으로 application/json을 처리하지만, FormData를 보내면 자동으로 multipart/form-data로 설정됩니다.
   // Authorization 헤더는 apiClient의 인터셉터에서 처리될 것으로 가정합니다.

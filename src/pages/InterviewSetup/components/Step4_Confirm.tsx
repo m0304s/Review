@@ -18,12 +18,11 @@ export default function Step4_Confirm() {
   const scriptFile = useInterviewSetupStore((state) => state.scriptFile);
   const questionCount = useInterviewSetupStore((state) => state.questionCount);
   const setQuestionCount = useInterviewSetupStore((state) => state.setQuestionCount);
-  const uploadInterviewFiles = useInterviewSetupStore((state) => state.uploadInterviewFiles);
 
   const interviewTypeMap: { [key: string]: string } = {
-    'behavioral': '인성 면접',
-    'tech': '직무 면접',
-    'presentation': 'PT 면접',
+    behavioral: '인성 면접',
+    tech: '직무 면접',
+    presentation: 'PT 면접',
   };
   const displayInterviewType = interviewTypeMap[interviewType] || interviewType;
 
@@ -33,14 +32,9 @@ export default function Step4_Confirm() {
     return questionCount * timePerQuestion;
   }, [questionCount]);
 
-  const handleStartInterview = async () => {
-    try {
-      await uploadInterviewFiles();
-      navigate(`/interview/guide?type=${interviewType}&job=${job}&company=${company}&count=${questionCount}`);
-    } catch (error) {
-      console.error('Error during file processing before interview start:', error);
-      alert('파일 처리 중 오류가 발생했습니다. 다시 시도해주세요.');
-    }
+  const handleStartInterview = () => {
+    // 파일은 이전 단계에서 이미 업로드되었습니다.
+    navigate(`/interview/guide?type=${interviewType}&job=${job}&company=${company}&count=${questionCount}`);
   };
 
   return (

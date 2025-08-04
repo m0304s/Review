@@ -1,4 +1,3 @@
-// src/pages/auth/LoginPage.tsx
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
@@ -7,17 +6,7 @@ import { useAuthStore } from '@/shared/store/authStore';
 import { loginAPI } from '@/shared/api/auth';
 import AuthLayout from '@/shared/layout/AuthLayout';
 import SocialLoginButtons from '@/shared/components/SocialLoginButtons';
-
-// LoginResponse 타입 정의 (authStore와 동일)
-interface LoginResponse {
-  result: {
-    userInfo: {
-      id: string;
-      username: string;
-      loginType: string;
-    };
-  };
-}
+import type { LoginResponse } from '@/shared/types/user';
 
 const LoginPage = () => {
   const [id, setId] = useState('');
@@ -28,7 +17,7 @@ const LoginPage = () => {
   const { mutate, isPending, error } = useMutation({
     mutationFn: loginAPI,
     onSuccess: (data) => {
-      // 새로운 응답 구조에 맞게 전체 응답을 login 함수에 전달
+      // 응답을 login 함수에 전달
       login(data as unknown as LoginResponse);
       // 로그인 성공 후, 사용자를 랜딩 페이지로 이동시킵니다.
       navigate('/');

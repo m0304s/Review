@@ -1,7 +1,6 @@
-// src/pages/auth/RegisterPage.tsx
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useRegisterStore } from '@/shared/store/authStore';
+import { useRegisterStore, useAuthStore } from '@/shared/store/authStore';
 import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI, loginAPI } from '@/shared/api/auth';
 import AuthLayout from '@/shared/layout/AuthLayout';
 
@@ -16,13 +15,14 @@ interface CheckIdResponse {
 // API 응답 타입 설정: 이메일 중복
 interface VerifyEmailResponse {
   result?: {
-    isVerified: boolean;
+    verified: boolean;
   };
   message?: string;
 }
 
 const RegisterPage = () => {
   const { step, formData, setStep, updateFormData, reset } = useRegisterStore();
+  const { login } = useAuthStore();
   const navigate = useNavigate();
   
   // Step 1 states
@@ -186,11 +186,10 @@ const RegisterPage = () => {
     }
   };
 
-  const handleVerifyCode = async () => {
+  const handleVerifyCode = async () => {    
     try {
-      const response = await verifyEmailCodeAPI(formData.email, verificationCode) as unknown as VerifyEmailResponse;
-      
-      if (response.result?.isVerified) {
+      const response = await verifyEmailCodeAPI(formData.email, verificationCode) as unknown as VerifyEmailResponse;      
+      if (response.result?.verified) {
         setIsVerified(true);
         setTimer(0); // Stop timer when verification is successful
         setErrors(prev => ({ ...prev, verificationCode: undefined }));
@@ -248,7 +247,8 @@ const RegisterPage = () => {
       await registerAPI(formData);
       
       // 회원가입 성공 후 자동 로그인
-      await loginAPI({ id: formData.id, password: formData.password });
+      const loginResponse = await loginAPI({ id: formData.id, password: formData.password });
+      login(loginResponse.data);
       
       alert('회원가입이 완료되었습니다!');
       navigate('/'); // 랜딩페이지로 이동

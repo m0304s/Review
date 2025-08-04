@@ -1,10 +1,12 @@
 // src/types/document.ts
 export interface Document {
-  id: string;                           // documentId → id
+  id: string; // documentId → id
   fileName: string;
   fileType: 'resume' | 'portfolio' | 'script';
   fileUrl: string;
-  uploadDate: string;                   // uploadedAt → uploadDate
+  uploadDate: string; // uploadedAt → uploadDate
+  company: string;
+  job: string;
 }
 
 // API 응답에서 오는 문서 데이터 타입
@@ -44,7 +46,7 @@ export interface MyPageData {
 
 // 모든 API 응답의 기본 구조
 export interface ApiResponse<T> {
-  status: string;
+  status: string | number;
   message: string;
   result: T;
 }

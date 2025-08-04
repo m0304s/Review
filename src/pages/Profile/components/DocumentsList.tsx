@@ -1,11 +1,9 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { deleteFile, getPreviewUrl } from '../api';
 import Button from '@/shared/components/Button';
-import type { Document, ApiDocument } from '@/shared/types/document';
+import type { Document } from '@/shared/types/document';
 import { RiFileTextLine, RiFolderLine, RiFileEditLine, RiDeleteBinLine } from 'react-icons/ri';
 
 const iconMap = {
@@ -15,61 +13,44 @@ const iconMap = {
 };
 
 interface DocumentsListProps {
-  initialDocuments: ApiDocument[];
+  documents: Document[];
+  onDelete: (fileUuid: string) => void;
+  onPreview: (fileUuid: string, fileType: 'resume' | 'portfolio' | 'script') => void;
 }
 
-export default function DocumentsList({ initialDocuments }: DocumentsListProps) {
+export default function DocumentsList({ documents, onDelete, onPreview }: DocumentsListProps) {
+  // documents가 배열이 아니면 렌더링하지 않거나 대체 UI를 표시
+  if (!Array.isArray(documents)) {
+    return (
+      <div className="space-y-6">
+        <h2 className="text-2xl font-bold text-gray-900">서류 관리</h2>
+        <div className="text-center p-8 bg-white rounded-lg shadow-sm border">
+          <p className="text-gray-500">문서 정보를 불러오는 데 실패했거나, 업로드된 문서가 없습니다.</p>
+        </div>
+      </div>
+    );
+  }
+
   const [typeFilter, setTypeFilter] = useState<'resume' | 'portfolio' | 'script' | ''>('');
-  const queryClient = useQueryClient();
 
-  // ProfileView에서 내려준 초기 데이터를 컴포넌트에서 사용할 형태로 매핑
-  const documents: Document[] = useMemo(() => 
-    initialDocuments.map(doc => ({
-      id: doc.fileUuid,
+  const formattedDocuments = useMemo(() => 
+    documents.map(doc => ({
+      ...doc,
+      uploadDate: format(new Date(doc.uploadDate), 'yyyy년 MM월 dd일'),
+      // fileName을 company와 job으로 조합하여 표시
       fileName: `${doc.company} - ${doc.job}`,
-      fileType: doc.fileType,
-      fileUrl: doc.fileUrl,
-      uploadDate: format(new Date(doc.uploadedAt), 'yyyy년 MM월 dd일'),
-    })), [initialDocuments]);
+    })), [documents]);
 
-  const deleteMutation = useMutation({
-    mutationFn: deleteFile,
-    onSuccess: () => {
-      // 파일 삭제 성공 시, 'myPageData' 쿼리를 무효화하여 전체 데이터를 다시 불러옴
-      queryClient.invalidateQueries({ queryKey: ['myPageData'] });
-    },
-    onError: (error) => {
-      console.error("파일 삭제 실패:", error);
-      alert("파일 삭제에 실패했습니다.");
-    },
-  });
-
-  const previewMutation = useMutation({
-    mutationFn: ({ fileUuid, fileType }: { fileUuid: string; fileType: 'resume' | 'portfolio' | 'script' }) => 
-      getPreviewUrl(fileUuid, fileType),
-    onSuccess: (data) => {
-      window.open(data.url, '_blank', 'noopener,noreferrer');
-    },
-    onError: (error) => {
-      console.error("미리보기 실패:", error);
-      alert("미리보기를 불러오는 데 실패했습니다.");
-    },
-  });
+  const filteredDocuments = useMemo(() => {
+    if (!typeFilter) return formattedDocuments;
+    return formattedDocuments.filter(doc => doc.fileType === typeFilter);
+  }, [formattedDocuments, typeFilter]);
 
   const handleDelete = (docId: string, docName: string) => {
     if (window.confirm(`'${docName}' 파일을 정말로 삭제하시겠습니까?`)) {
-      deleteMutation.mutate(docId);
+      onDelete(docId);
     }
   };
-
-  const handlePreview = (doc: Document) => {
-    previewMutation.mutate({ fileUuid: doc.id, fileType: doc.fileType });
-  };
-
-  const filteredDocuments = useMemo(() => {
-    if (!typeFilter) return documents;
-    return documents.filter(doc => doc.fileType === typeFilter);
-  }, [documents, typeFilter]);
 
   return (
     <div className="space-y-6">
@@ -94,6 +75,9 @@ export default function DocumentsList({ initialDocuments }: DocumentsListProps) 
                   {iconMap[doc.fileType]}
                   <div>
                     <p className="font-semibold">{doc.fileName}</p>
+                    <p className="text-sm text-gray-500">
+                      {doc.company} - {doc.job}
+                    </p>
                     <p className="text-sm text-gray-500">업로드: {doc.uploadDate}</p>
                   </div>
                 </div>
@@ -101,16 +85,14 @@ export default function DocumentsList({ initialDocuments }: DocumentsListProps) 
                   <Button 
                     variant="outline" 
                     className="text-sm py-1 px-2"
-                    onClick={() => handlePreview(doc)}
-                    disabled={previewMutation.isPending && previewMutation.variables?.fileUuid === doc.id}
+                    onClick={() => onPreview(doc.id, doc.fileType)}
                   >
-                    {previewMutation.isPending && previewMutation.variables?.fileUuid === doc.id ? '로딩중...' : '미리보기'}
+                    미리보기
                   </Button>
                   <Button 
                     variant="danger" 
                     className="text-sm py-1 px-2"
                     onClick={() => handleDelete(doc.id, doc.fileName)}
-                    disabled={deleteMutation.isPending}
                   >
                     <RiDeleteBinLine />
                   </Button>
