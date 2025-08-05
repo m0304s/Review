@@ -146,7 +146,7 @@ async def process_analysis_request(request: dict):
 
         # --- 최종 결과 발행 ---
         analysis_result = {
-            "answerAttemptUuid": vid,
+            "recordingId": vid,
             "transcript": transcript,
             "analysisResult": {
                 "segments": segment_intents,
