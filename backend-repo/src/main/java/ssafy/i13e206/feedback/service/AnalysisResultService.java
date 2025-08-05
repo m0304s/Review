@@ -38,7 +38,6 @@ public class AnalysisResultService {
         if (answerAttemptOptional.isPresent()) {
             // --- 일반/직무 면접 처리 ---
             AnswerAttempt answerAttempt = answerAttemptOptional.get();
-            answerAttempt.setVideoPath(videoPath);
             answerAttempt.setStatus(AttemptStatus.COMPLETED);
             feedbackBuilder.answerAttempt(answerAttempt);
         } else {
@@ -47,7 +46,6 @@ public class AnalysisResultService {
             if (ptAnswerAttemptOptional.isPresent()) {
                 // --- PT 면접 처리 ---
                 PTAnswerAttempt ptAnswerAttempt = ptAnswerAttemptOptional.get();
-                ptAnswerAttempt.setVideoPath(videoPath);
                 ptAnswerAttempt.setStatus(AttemptStatus.COMPLETED);
                 feedbackBuilder.ptAnswerAttempt(ptAnswerAttempt);
             } else {
