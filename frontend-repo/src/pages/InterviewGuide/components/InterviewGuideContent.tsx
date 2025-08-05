@@ -46,11 +46,11 @@ export default function InterviewGuideContent() {
     if (!isReady) return;
     // 1. 목 데이터 선언
     const startPayload = {
-      "recruitUuid": "93b96c4e-817d-4b45-9a8b-25d19eb75da3",
-      "resumeUuid": "93b96c4e-817d-4b45-9a8b-25d19eb75da3",
-      "portfolioUuid": "2eeb2cee-f000-400d-b59e-49babae5453f",
-      "scriptFileUuid": "93b96c4e-817d-4b45-9a8b-25d19eb75da3",
-      "interviewType": "JOB"
+      "recruitUuid": "027d4065-352f-45d7-8078-444ef6543163",
+      "resumeUuid": "816745c2-5069-4f29-b4de-29a947477d1e",
+      "portfolioUuid": "79a8bf21-a55b-4386-881c-1b1475c0fadd",
+      "scriptFileUuid": "ca49af43-d7cd-4cd2-b1b7-d0a4346ff831",
+      "interviewType": "JOB" 
     };
     try {
       // 2. API 호출
