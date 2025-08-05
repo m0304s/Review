@@ -34,6 +34,13 @@ public class PTAnswerAttempt {
     @Column(nullable = true)
     private String whiteboard;
 
-    @OneToOne(mappedBy = "ptAnswerAttempt", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToOne(mappedBy = "ptAnswerAttempt", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private Feedback feedback;
+
+    public void setFeedback(Feedback feedback) {
+        this.feedback = feedback;
+        if (feedback != null) {
+            feedback.setPtAnswerAttempt(this);
+        }
+    }
 }

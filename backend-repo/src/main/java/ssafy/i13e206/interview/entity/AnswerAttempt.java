@@ -33,7 +33,13 @@ public class AnswerAttempt {
     @Column(name = "status", nullable = false, length = 20)
     private AttemptStatus status;
 
-    @OneToMany(mappedBy = "answerAttempt", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
-    private List<Feedback> feedbacks = new ArrayList<>();
+    @OneToOne(mappedBy = "answerAttempt", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private Feedback feedback;
+
+    public void setFeedback(Feedback feedback) {
+        this.feedback = feedback;
+        if (feedback != null) {
+            feedback.setAnswerAttempt(this);
+        }
+    }
 }
