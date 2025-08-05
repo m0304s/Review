@@ -22,7 +22,7 @@ public class OpenviduWebhookService {
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
     private final KafkaProducerService kafkaProducerService;
-    private static final String OPENVIDU_RECORDING_BASE_URL = "https://i13e206.p.ssafy.io/recordings/";
+    private static final String OPENVIDU_RECORDING_BASE_URL = "https://i13e206.p.ssafy.io:8442/recordings/";
     private static final String RECORDING_FILE_BASE_PATH = "/home/ubuntu/openvidu_recordings/";
 
     @Transactional
