@@ -33,4 +33,4 @@ COPY .env   .env
 EXPOSE 8000
 
 # uvicorn 실행 커맨드
-CMD ["tini", "--", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["tini", "--", "uvicorn", "main:app", "--app-dir", "api", "--host", "0.0.0.0", "--port", "8000", "--reload"]
