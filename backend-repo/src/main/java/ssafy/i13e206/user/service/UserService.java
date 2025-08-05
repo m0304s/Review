@@ -1,0 +1,265 @@
+package ssafy.i13e206.user.service;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.mail.MailException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import ssafy.i13e206.auth.service.AuthService;
+import ssafy.i13e206.files.entity.Portfolio;
+import ssafy.i13e206.files.entity.Resume;
+import ssafy.i13e206.files.entity.ScriptFile;
+import ssafy.i13e206.files.repository.PortfolioRepository;
+import ssafy.i13e206.files.repository.ResumeRepository;
+import ssafy.i13e206.files.repository.ScriptRepository;
+import ssafy.i13e206.user.constant.LoginType;
+import ssafy.i13e206.user.dto.request.SignupRequest;
+import ssafy.i13e206.user.dto.request.VerifyRequest;
+import ssafy.i13e206.user.dto.response.EmailSendResponse;
+import ssafy.i13e206.user.dto.response.FileDto;
+import ssafy.i13e206.user.dto.response.MyPageResponseDto;
+import ssafy.i13e206.user.dto.response.ProfileDto;
+import ssafy.i13e206.user.entity.LocalLogin;
+import ssafy.i13e206.user.entity.SocialLogin;
+import ssafy.i13e206.user.entity.User;
+import ssafy.i13e206.user.repository.LocalLoginRepository;
+import ssafy.i13e206.user.repository.SocialLoginRepository;
+import ssafy.i13e206.user.repository.UserRepository;
+
+import java.io.UnsupportedEncodingException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final UserRepository userRepository;
+    private final LocalLoginRepository localLoginRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JavaMailSender mailSender;
+    private final AuthService authService;
+    private final PortfolioRepository portfolioRepository;
+    private final ResumeRepository resumeRepository;
+    private final ScriptRepository scriptRepository;
+
+    private String code;
+
+    @Transactional
+    public String signup(SignupRequest signupRequest) {
+
+        if (signupRequest.getLoginType() == LoginType.LOCAL) {
+            if (localLoginRepository.existsById(signupRequest.getId())) {
+                throw new IllegalArgumentException("이미 존재하는 아이디입니다.");
+            }
+        }
+
+        User user = User.builder()
+                .username(signupRequest.getUsername())
+                .email(signupRequest.getEmail())
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        if (signupRequest.getLoginType() == LoginType.LOCAL) {
+            String encodedPassword = passwordEncoder.encode(signupRequest.getPassword());
+
+            LocalLogin localLogin = LocalLogin.builder()
+                    .id(signupRequest.getId())
+                    .password(encodedPassword)
+                    .build();
+
+            user.setLocalLogin(localLogin);
+
+        } else {
+            SocialLogin socialLogin = SocialLogin.builder()
+                    .provider(signupRequest.getLoginType())
+                    .build();
+
+            user.addSocialLogin(socialLogin);
+        }
+
+        // 4. 부모 엔티티인 User만 저장합니다. Cascade 설정에 따라 자식들도 함께 저장됩니다.
+        userRepository.save(user);
+
+        return user.getUserUuid();
+    }
+
+    public EmailSendResponse sendSimpleMessage(VerifyRequest verifyRequest) throws Exception {
+        code = createKey();
+        MimeMessage message = createMessage(verifyRequest.getEmail());
+        try{
+            mailSender.send(message);
+            return new EmailSendResponse(verifyRequest.getEmail(), LocalDateTime.now());
+        }catch(MailException e){
+            e.printStackTrace();
+            throw new IllegalArgumentException();
+        }
+    }
+
+    public MimeMessage createMessage(String to) throws MessagingException, UnsupportedEncodingException {
+        MimeMessage message = mailSender.createMimeMessage();
+
+        message.addRecipients(MimeMessage.RecipientType.TO, to);
+        message.setSubject("회원가입 인증번호");
+
+        String msg = "";
+        msg += "<div style='margin: 50px; font-family: Arial, sans-serif;'>";
+        msg += "    <div style='text-align: center;'>";
+        msg += "        <h1 style='color: #4CAF50;'>안녕하세요!</h1>";
+        msg += "        <p style='font-size: 18px; color: #333;'>회원가입을 위한 인증 코드를 아래에 입력해주세요.</p>";
+        msg += "        <hr style='border: 1px solid #ddd; width: 80%; margin: 30px auto;'>";
+        msg += "    </div>";
+        msg += "    <div style='background-color: #f9f9f9; border-radius: 8px; padding: 40px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); text-align: center;'>";
+        msg += "        <h3 style='color: #FF5722; font-size: 24px;'>회원가입 인증 코드</h3>";
+        msg += "        <p style='font-size: 22px; font-weight: bold; color: #333;'>CODE: <span style='color: #FF9800;'>" + code + "</span></p>";
+        msg += "        <div style='font-size: 16px; color: #555; margin-top: 20px;'>";
+        msg += "            <p>위 코드를 회원가입 페이지에 입력해 주세요.</p>";
+        msg += "        </div>";
+        msg += "    </div>";
+        msg += "    <div style='margin-top: 30px; text-align: center; font-size: 14px; color: #888;'>";
+        msg += "        <p>본 이메일은 자동으로 발송된 메시지입니다. 답변을 보내지 마십시오.</p>";
+        msg += "    </div>";
+        msg += "</div>";
+
+
+        message.setText(msg, "utf-8", "html");
+        message.setFrom(new InternetAddress("heesan6615@naver.com", "AI 면접 서비스"));
+
+        return message;
+    }
+
+    public String createKey() {
+        Random random = new Random();
+        int key = 100000 + random.nextInt(900000);
+        return String.valueOf(key);
+    }
+
+    public boolean verifyCode(String inputCode) {
+        return code != null && code.equals(inputCode);
+    }
+
+    public boolean isIdDuplicate (String id) {
+        boolean isDuplicate = localLoginRepository.existsById(id);
+        return isDuplicate;
+    }
+
+    @Transactional
+    public void deleteUser(String username, String accessToken) {
+
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        userRepository.delete(user);
+        authService.logout(accessToken);
+    }
+
+    public void updatePwd(String username, String currentPassword, String newPassword) {
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        LocalLogin localLogin = user.getLocalLogin();
+        if (localLogin == null) {
+            throw new IllegalStateException("소셜 로그인 사용자는 비밀번호를 변경할 수 없습니다.");
+        }
+
+        // 현재 비밀번호 검증
+        if (!passwordEncoder.matches(currentPassword, localLogin.getPassword())) {
+            throw new IllegalArgumentException("현재 비밀번호가 일치하지 않습니다.");
+        }
+
+        if (newPassword.length() < 8) {
+            throw new IllegalArgumentException("비밀번호는 최소 8자 이상이어야 합니다.");
+        }
+
+        String encodedNewPassword = passwordEncoder.encode(newPassword);
+        localLogin.changePassword(encodedNewPassword);
+
+        user.updateLastModifiedDate();
+
+        localLoginRepository.save(localLogin);
+        userRepository.save(user);
+    }
+
+    public MyPageResponseDto getMyPageData(String username) {
+        User user = userRepository.findById(username)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        ProfileDto profileDto;
+
+        // 로컬 사용자
+        if (user.getLocalLogin() != null) {
+            profileDto = ProfileDto.builder()
+                    .id(user.getLocalLogin().getId())
+                    .email(user.getEmail())
+                    .username(user.getUsername())
+                    .loginType(LoginType.LOCAL)
+                    .build();
+        }
+        // 소셜 로그인 사용자
+        else {
+            profileDto = ProfileDto.builder()
+                    .id(null)
+                    .email(null)
+                    .username(user.getUsername())
+                    .loginType(LoginType.GOOGLE)
+                    .build();
+        }
+
+        List<Portfolio> portfolios = portfolioRepository.findByUser(user);
+        List<Resume> resumes = resumeRepository.findByUser(user);
+        List<ScriptFile> scriptFiles = scriptRepository.findByUser(user);
+
+        List<FileDto> portfolioDtos = portfolios.stream()
+                .map(portfolio -> FileDto.builder()
+                        .fileUuid(portfolio.getPortfolioUuid())
+                        .fileType("portfolio")
+                        .fileUrl(portfolio.getPortfolioUrl())
+                        .uploadedAt(portfolio.getPortfolioUploadedAt().toString())
+                        .build())
+                .toList();
+
+        List<FileDto> resumeDtos = resumes.stream()
+                .map(resume -> FileDto.builder()
+                        .fileUuid(resume.getResumeUuid())
+                        .fileType("resume")
+                        .fileUrl(resume.getResumeUrl())
+                        .uploadedAt(resume.getResumeUploadedAt().toString())
+                        .build())
+                .toList();
+
+        List<FileDto> scriptDtos = scriptFiles.stream()
+                .map(script -> FileDto.builder()
+                        .fileUuid(script.getScriptFileUuid())
+                        .fileType("script")
+                        .fileUrl(script.getScriptUrl())
+                        .uploadedAt(script.getScriptUploadedAt().toString())
+                        .build())
+                .toList();
+
+        List<FileDto> allFiles = new ArrayList<>();
+        allFiles.addAll(portfolioDtos);
+        allFiles.addAll(resumeDtos);
+        allFiles.addAll(scriptDtos);
+
+        // 최신순으로 정렬
+        allFiles.sort(Comparator.comparing(FileDto::getUploadedAt).reversed());
+
+        MyPageResponseDto myPageResponseDto = MyPageResponseDto.builder()
+                .profile(profileDto)
+                .summary(null)
+                .file(allFiles) // 통합된 파일 리스트를 전달
+                .build();
+
+        return myPageResponseDto;
+
+    }
+}
