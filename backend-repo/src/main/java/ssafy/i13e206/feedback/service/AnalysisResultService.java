@@ -34,7 +34,6 @@ public class AnalysisResultService {
         String videoPath = OPENVIDU_BASE_URL + request.answerAttemptUuid() + "/" + request.answerAttemptUuid() + ".mp4";
 
         Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository.findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(request.answerAttemptUuid());
-
         if (answerAttemptOptional.isPresent()) {
             // --- 일반/직무 면접 처리 ---
             AnswerAttempt answerAttempt = answerAttemptOptional.get();
