@@ -12,7 +12,6 @@ public interface AnswerAttemptRepository extends JpaRepository<AnswerAttempt, St
     boolean existsByQuestion(Question question);
     long countByQuestion(Question question);
 
-    List<AnswerAttempt> findByQuestion_QuestionUuidOrderByAttemptNumber(String questionQuestionUuid);
-
-    Optional<AnswerAttempt> findTopByQuestion_QuestionUuidOrderByAttemptNumberDesc(String questionUuid);
+    List<AnswerAttempt> findByQuestion_QuestionUuidOrderById_AttemptNumber(String questionQuestionUuid);
+    Optional<AnswerAttempt> findTopByQuestion_QuestionUuidOrderById_AttemptNumberDesc(String questionUuid);
 }

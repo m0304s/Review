@@ -11,8 +11,7 @@ import java.util.Optional;
 
 @Repository
 public interface PTAnswerAttemptRepository extends JpaRepository<PTAnswerAttempt, String> {
-    List<PTAnswerAttempt> findByptInterviewOrderByAttemptNumber(PTInterview ptInterview);
+    List<PTAnswerAttempt> findByPtInterviewOrderById_AttemptNumber(PTInterview ptInterview);
     long countByPtInterview(PTInterview ptInterview);
-    Optional<PTAnswerAttempt> findTopByPtInterview_PtUuidOrderByAttemptNumberDesc(String ptUuid);
-
+    Optional<PTAnswerAttempt> findTopByPtInterview_PtUuidOrderById_AttemptNumberDesc(String ptUuid);
 }

@@ -123,7 +123,7 @@ public class InterviewHistoryService {
         String time = calculateDuration(interview.getCreatedAt(), interview.getFinishedAt());
 
         List<RetryDto> ptRetries = ptAnswerAttemptRepository
-                .findByptInterviewOrderByAttemptNumber(ptInterview)
+                .findByPtInterviewOrderById_AttemptNumber(ptInterview)
                 .stream()
                 .map(a -> new RetryDto(
                         a.getVideoPath(),
@@ -142,7 +142,7 @@ public class InterviewHistoryService {
                 .stream()
                 .map(q -> {
                     List<RetryDto> retries = answerAttemptRepository
-                            .findByQuestion_QuestionUuidOrderByAttemptNumber(q.getQuestionUuid())
+                            .findByQuestion_QuestionUuidOrderById_AttemptNumber(q.getQuestionUuid())
                             .stream()
                             .map(a -> new RetryDto(
                                     a.getVideoPath(),
@@ -184,7 +184,7 @@ public class InterviewHistoryService {
                 .stream()
                 .map(q -> {
                     List<RetryDto> retries = answerAttemptRepository
-                            .findByQuestion_QuestionUuidOrderByAttemptNumber(q.getQuestionUuid())
+                            .findByQuestion_QuestionUuidOrderById_AttemptNumber(q.getQuestionUuid())
                             .stream()
                             .map(a -> new RetryDto(
                                     a.getVideoPath(),
