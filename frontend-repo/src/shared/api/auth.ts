@@ -21,7 +21,6 @@ export const loginAPI = async ({
 }) => {
   // API 요청: body에 데이터 담아 전송
   const response = await apiClient.post('/api/auth/login', { id, password });
-  console.log(`auth.ts >>> ${response}`)
   return response;
 };
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRegisterStore, useAuthStore } from '@/shared/store/authStore';
 import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI, loginAPI } from '@/shared/api/auth';
+import type { LoginResponse } from '@/shared/types/user';
 import AuthLayout from '@/shared/layout/AuthLayout';
 
 // API 응답 타입 설정: 아이디 중복 확인 
@@ -248,7 +249,7 @@ const RegisterPage = () => {
       
       // 회원가입 성공 후 자동 로그인
       const loginResponse = await loginAPI({ id: formData.id, password: formData.password });
-      login(loginResponse.data);
+      login(loginResponse as unknown as LoginResponse);
       
       alert('회원가입이 완료되었습니다!');
       navigate('/'); // 랜딩페이지로 이동

@@ -1,9 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  
+  return {
   plugins: [react()],
   resolve: {
     alias: {
@@ -13,11 +16,12 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://i13e206.p.ssafy.io:8445',
+        target: env.VITE_API_BASE_URL || 'http://localhost:8080',
         changeOrigin: true,
         secure: true,
         cookieDomainRewrite: 'localhost'
       }
     }
+  }
   }
 })
