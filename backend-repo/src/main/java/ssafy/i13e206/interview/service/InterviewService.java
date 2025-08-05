@@ -4,6 +4,7 @@ import jakarta.transaction.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -19,20 +20,10 @@ import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
 import ssafy.i13e206.gpt.service.GmsDirectService;
-import ssafy.i13e206.interview.dto.InterviewCreateRequestDto;
-import ssafy.i13e206.interview.dto.InterviewStartResponseDto;
-import ssafy.i13e206.interview.dto.InterviewQuestionResponseDto;
-import ssafy.i13e206.interview.dto.PTProblemDto;
-import ssafy.i13e206.interview.dto.RequestQuestionDto;
-import ssafy.i13e206.interview.entity.Interview;
-import ssafy.i13e206.interview.entity.InterviewSet;
-import ssafy.i13e206.interview.entity.PTInterview;
-import ssafy.i13e206.interview.entity.Question;
+import ssafy.i13e206.interview.dto.*;
+import ssafy.i13e206.interview.entity.*;
 import ssafy.i13e206.interview.entity.enums.InterviewType;
-import ssafy.i13e206.interview.repository.InterviewRepository;
-import ssafy.i13e206.interview.repository.InterviewSetRepository;
-import ssafy.i13e206.interview.repository.PTInterviewRepository;
-import ssafy.i13e206.interview.repository.QuestionRepository;
+import ssafy.i13e206.interview.repository.*;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.UserRepository;
 
@@ -50,6 +41,7 @@ public class InterviewService {
     private final QuestionRepository questionRepository;
     private final GmsDirectService gmsDirectService;
     private final PTInterviewRepository ptInterviewRepository;
+    private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
 
     @Transactional
     public InterviewStartResponseDto createInterview(String userUuid, InterviewCreateRequestDto requestDto) {
@@ -259,6 +251,51 @@ public class InterviewService {
                 .build();
 
         log.info("질문 UUID [{}]에 대한 조회(1단계 꼬리 질문 포함)가 완료되었습니다. 소요 시간: {}ms", questionUuid, responseDto.getProcessingTimeMs());
+
+        return responseDto;
+    }
+
+    public RetryPtQuestionResponseDto getRetryPtQuestions(String interviewUuid) {
+        long startTime = System.currentTimeMillis();
+
+        PTInterview ptInterview = ptInterviewRepository.findByInterview_InterviewUuid(interviewUuid)
+                .orElseThrow(() -> new IllegalArgumentException("해당 PT 면접을 찾을 수 없습니다."));
+
+        Optional<Integer> maxPtAttemptNumber = ptAnswerAttemptRepository.findTopByPtInterview_PtUuidOrderByAttemptNumberDesc(ptInterview.getPtUuid())
+                .map(PTAnswerAttempt::getAttemptNumber);
+
+        int nextPtAttemptNumber = maxPtAttemptNumber.orElse(0) + 1;
+
+        List<Question> questionEntities = questionRepository.findByInterview_InterviewUuid(ptInterview.getInterview().getInterviewUuid());
+
+        RetryPtQuestionResponseDto.PtInterviewDto ptInterviewDto = RetryPtQuestionResponseDto.PtInterviewDto.builder()
+                .id(ptInterview.getPtUuid())
+                .title(ptInterview.getTitle())
+                .situation(ptInterview.getSituation())
+                .attemptNumber(nextPtAttemptNumber)
+                .build();
+
+
+        List<RetryPtQuestionResponseDto.followUps> questionsForResponse = questionEntities.stream()
+                .map(entity -> {
+                    return RetryPtQuestionResponseDto.followUps.builder()
+                            .id(entity.getQuestionUuid())
+                            .question(entity.getQuestion())
+                            .intent(entity.getPurpose())
+                            .rationale(entity.getSuggestedAnswer())
+                            .attemptNumber(nextPtAttemptNumber)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        RetryPtQuestionResponseDto responseDto = RetryPtQuestionResponseDto.builder()
+                .interviewSetUuid(ptInterview.getInterview().getInterviewSet().getInterviewSetsUuid())
+                .ptInterview(List.of(ptInterviewDto))
+                .questions(questionsForResponse)
+                .processingTimeMs(System.currentTimeMillis() - startTime)
+                .build();
+
+        log.info("PT 면접 UUID [{}]에 대한 질문 조회가 완료되었습니다. 소요 시간: {}ms", interviewUuid, responseDto.getProcessingTimeMs());
 
         return responseDto;
     }

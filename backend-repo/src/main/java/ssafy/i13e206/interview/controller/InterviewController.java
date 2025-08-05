@@ -67,4 +67,26 @@ public class InterviewController {
                     .body(ApiResponse.error(500, "server error!"));
         }
     }
+
+    @GetMapping("/pt/retry/{interviewUuid}")
+    public ResponseEntity<ApiResponse<RetryPtQuestionResponseDto>> getPTRetryQuestion(@PathVariable String interviewUuid) {
+        try {
+            if (interviewUuid == null || interviewUuid.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(ApiResponse.error(400, "질문 UUID가 누락되었습니다."));
+            }
+
+            RetryPtQuestionResponseDto resultDto = interviewService.getRetryPtQuestions(interviewUuid);
+
+            ApiResponse<RetryPtQuestionResponseDto> response = ApiResponse.success(
+                    "질문 조회가 완료되었습니다.",
+                    resultDto
+            );
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error(500, "server error!"));
+        }
+    }
 }
