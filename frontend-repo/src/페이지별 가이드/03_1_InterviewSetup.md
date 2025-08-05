@@ -41,6 +41,7 @@
 - **API 연동**: 
   - 페이지 진입 시 `getUserDocumentsAPI`가 호출되어 기존 문서 목록을 불러옵니다.
   - '다음 단계로' 버튼을 누른다고 해서 파일이 바로 업로드되지는 않으며, 최종 단계에서 면접 시작 시점에 업로드가 진행됩니다.
+  - 관련 API의 자세한 내용은 `src/기능별api/api정리.md` 문서를 참고하세요.
 
 
 ### 2.4. 4단계: 최종 확인 (`Step4_Confirm.tsx`)
@@ -55,5 +56,6 @@
 ## 3. 상태 관리 (Zustand)
 
 - **`useInterviewSetupStore`**: 면접 설정의 모든 상태와 관련 액션을 중앙에서 관리합니다.
-  - `currentStep`, `interviewType`, `company`, `job`, `application`, `portfolio`, `scriptFile`, `questionCount` 등의 상태를 포함합니다.
+  - `currentStep`, `interviewType`, `company`, `job`, `questionCount` 등의 기본 정보 상태를 포함합니다.
+  - 문서 관련 상태는 `resume`, `portfolio`, `script` 객체로 관리하며, 각 객체는 `file: File | null` (새 파일)과 `uuid: string | null` (기존 파일 ID)을 가집니다.
   - `set*`, `goToNextStep`, `goToPrevStep`, `reset`, `uploadInterviewFiles` 등의 액션을 통해 상태를 변경하고 비동기 작업을 처리합니다.

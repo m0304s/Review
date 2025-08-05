@@ -101,13 +101,13 @@ export default function Step4_Confirm() {
         </div>
       </div>
       <div className="flex flex-col items-end mt-10">
-        <div className="flex items-center text-sm text-gray-600 font-semibold mb-2">
+        <Button onClick={handleStartInterview} size="lg" className="mb-2">
+          면접 시작하기
+        </Button>
+        <div className="flex items-center text-sm text-gray-600 font-semibold">
           <Clock className="w-4 h-4 mr-2" />
           <span>예상 소요 시간: 약 {estimatedTime}분</span>
         </div>
-        <Button onClick={handleStartInterview} size="lg">
-          면접 시작하기
-        </Button>
       </div>
     </div>
   );

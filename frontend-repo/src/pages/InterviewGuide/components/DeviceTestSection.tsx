@@ -100,35 +100,37 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
   }, [onReadyChange]);
 
   return (
-    <div className="w-full">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
-          <div className="w-full aspect-[4/3] bg-gray-900 rounded-lg overflow-hidden shadow-inner">
-            {camError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{camError}</div>
-              : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
-            }
+    <div className="w-full flex justify-center">
+      <div className="w-full max-w-4xl ml-24">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="flex flex-col items-center">
+            <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
+            <div className="w-full aspect-[4/3] bg-gray-900 rounded-lg overflow-hidden shadow-inner">
+              {camError 
+                ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{camError}</div>
+                : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
+              }
+            </div>
           </div>
-        </div>
-        
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
-          <div className="w-1/2 flex-grow bg-gray-900 rounded-lg overflow-hidden shadow-inner flex items-center justify-center p-4">
-            {micError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{micError}</div>
-              : (
-                <div className="w-24 h-full bg-gray-700 rounded-lg flex items-end">
-                  <div
-                    ref={audioMeterRef}
-                    className="w-full bg-green-500 rounded-lg transition-all duration-75"
-                    style={{ height: '0%' }}
-                  ></div>
-                </div>
-              )
-            }
+          
+          <div className="flex flex-col items-center">
+            <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
+            <div className="w-1/2 flex-grow bg-gray-900 rounded-lg overflow-hidden shadow-inner flex items-center justify-center p-4">
+              {micError 
+                ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{micError}</div>
+                : (
+                  <div className="w-24 h-full bg-gray-700 rounded-lg flex items-end">
+                    <div
+                      ref={audioMeterRef}
+                      className="w-full bg-green-500 rounded-lg transition-all duration-75"
+                      style={{ height: '0%' }}
+                    ></div>
+                  </div>
+                )
+              }
+            </div>
+            <p className="text-sm text-gray-500 mt-2">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
           </div>
-          <p className="text-sm text-gray-500 mt-2">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
         </div>
       </div>
     </div>
