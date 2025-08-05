@@ -47,4 +47,5 @@ public class Feedback {
 
     @Column(name = "expression", columnDefinition = "TEXT")
     private String expression;
+
 }
