@@ -18,8 +18,8 @@ public class PtPresentationFeedbackDto {
     public static PtPresentationFeedbackDto of(PTAnswerAttempt attempt, Feedback feedback) {
         if (attempt == null) return null;
         return PtPresentationFeedbackDto.builder()
-                .ptAnswerAttemptUuid(attempt.getPtAnswerAttemptUuid())
-                .attemptNumber(attempt.getAttemptNumber())
+                .ptAnswerAttemptUuid(String.valueOf(attempt.getId()))
+                .attemptNumber(attempt.getId().getAttemptNumber())
                 .feedbackUuid(feedback != null ? feedback.getFeedbackUuid() : null)
                 .transcript(feedback != null ? feedback.getTranscript() : null)
                 .segment(feedback != null ? feedback.getSegment() : null)
