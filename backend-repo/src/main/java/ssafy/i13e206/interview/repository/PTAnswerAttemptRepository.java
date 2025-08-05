@@ -14,4 +14,5 @@ public interface PTAnswerAttemptRepository extends JpaRepository<PTAnswerAttempt
     List<PTAnswerAttempt> findByPtInterviewOrderById_AttemptNumber(PTInterview ptInterview);
     long countByPtInterview(PTInterview ptInterview);
     Optional<PTAnswerAttempt> findTopByPtInterview_PtUuidOrderById_AttemptNumberDesc(String ptUuid);
+    Optional<PTAnswerAttempt> findTopById_PtAnswerAttemptUuidOrderById_AttemptNumberDesc(String ptAnswerAttemptUuid);
 }

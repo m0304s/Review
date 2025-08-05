@@ -14,4 +14,5 @@ public interface AnswerAttemptRepository extends JpaRepository<AnswerAttempt, St
 
     List<AnswerAttempt> findByQuestion_QuestionUuidOrderById_AttemptNumber(String questionQuestionUuid);
     Optional<AnswerAttempt> findTopByQuestion_QuestionUuidOrderById_AttemptNumberDesc(String questionUuid);
+    Optional<AnswerAttempt> findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(String answerAttemptUuid);
 }
