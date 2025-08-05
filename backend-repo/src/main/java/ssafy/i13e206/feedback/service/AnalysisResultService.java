@@ -26,13 +26,10 @@ public class AnalysisResultService {
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
     private final ObjectMapper objectMapper;
-    private final String OPENVIDU_BASE_URL="https://i13e206.p.ssafy.io/recordings/";
 
     @Transactional
     public void saveAnalysisResult(AnalysisResultRequest request) {
         Feedback.FeedbackBuilder feedbackBuilder = Feedback.builder();
-        String videoPath = OPENVIDU_BASE_URL + request.answerAttemptUuid() + "/" + request.answerAttemptUuid() + ".mp4";
-
         Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository.findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(request.answerAttemptUuid());
         if (answerAttemptOptional.isPresent()) {
             // --- 일반/직무 면접 처리 ---
