@@ -20,10 +20,11 @@ export const loginAPI = async ({
   password: string;
 }) => {
   // API 요청: body에 데이터 담아 전송
-  const response = await apiClient.post('api/auth/login', { id, password });
+  const response = await apiClient.post('/api/auth/login', { id, password });
   console.log(`auth.ts >>> ${response}`)
   return response;
 };
+
 // 아이디 중복확인 API
 export const checkIdAPI = async (id: string) => {
   // API 요청: id 파라미터에 담아 요청
@@ -34,14 +35,14 @@ export const checkIdAPI = async (id: string) => {
 // 이메일 인증 API
 export const sendEmailVerificationAPI = async (email: string) => {
   // API 요청: body에 데이터 담아 전송
-  const response = await apiClient.post('api/user/signup/verify', { email });
+  const response = await apiClient.post('/api/user/signup/verify', { email });
   return response;
 };
 
 // 이메일 인증코드 확인 API
 export const verifyEmailCodeAPI = async (email: string, code: string) => {
   // API 요청: body에 데이터 담아 전송
-  const response = await apiClient.post('api/user/signup/code', { email, code });
+  const response = await apiClient.post('/api/user/signup/code', { email, code });
   return response;
 };
 
@@ -56,7 +57,7 @@ export const registerAPI = async (formData: RegisterFormData) => {
     // API 요청 전에 loginType 설정
     loginType: 'LOCAL'
   };
-  const response = await apiClient.post('api/user/signup', signupData);
+  const response = await apiClient.post('/api/user/signup', signupData);
   return response;
 };
 
@@ -68,7 +69,7 @@ export const requestPasswordResetAPI = async (email: string) => {
 
 // 비밀번호 찾기 인증번호 확인 API
 export const verifyPasswordResetCodeAPI = async (email: string, code: string) => {
-  const response = await apiClient.post('api/auth/password/code', { email, code });
+  const response = await apiClient.post('/api/auth/password/code', { email, code });
   return response;
 };
 
@@ -83,7 +84,7 @@ export const resetPasswordAPI = async ({
   newPassword: string;
   confirmPassword: string;
 }) => {
-  const response = await apiClient.post('api/auth/password/reset', {
+  const response = await apiClient.post('/api/auth/password/reset', {
     email,
     newPassword,
     confirmPassword,
@@ -109,9 +110,22 @@ export const changePasswordAPI = async ({
   return response;
 };
 
+// 로그아웃 API
+export const logoutAPI = async () => {
+  const response = await apiClient.post('/api/auth/logout');
+  return response;
+};
+
 // 토큰 갱신 API
 export const refreshTokenAPI = async () => {
-  const response = await apiClient.post('/api/auth/refresh');
-  return response;
+  // apiClient 대신 axios를 직접 사용하여 무한 루프 방지
+  const axios = (await import('axios')).default;
+  const baseURL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1');
+  const response = await axios.post(
+    `${baseURL}/api/auth/refresh`,
+    {},
+    { withCredentials: true }
+  );
+  return response.data;
 };
 

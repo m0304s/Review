@@ -47,7 +47,7 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   ...initialState,
 
   // --- 액션 구현 ---
-  setInterviewType: (type) => set({ interviewType: type, currentStep: 2 }),
+  setInterviewType: (type) => set({ interviewType: type }),
   setCompany: (company) => set({ company }),
   setJob: (job) => set({ job }),
   setApplication: (file) => set({ application: file }),

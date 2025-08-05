@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 
 interface ButtonProps {
   children: React.ReactNode;
@@ -15,10 +14,9 @@ interface ButtonProps {
   [x: string]: any;
 }
 
+
 export default function Button({
   children,
-  asLink = false,
-  href = '#',
   variant = 'primary',
   size = 'default',
   className = '',
@@ -45,14 +43,6 @@ export default function Button({
     sizeClasses[size],
     className
   ].join(' ');
-
-  if (asLink) {
-    return (
-      <Link to={href} className={combinedClasses} {...props}>
-        {children}
-      </Link>
-    );
-  }
 
   return (
     <button className={combinedClasses} {...props}>
