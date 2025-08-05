@@ -2,6 +2,7 @@ package ssafy.i13e206.interview.service;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.interview.dto.AttemptResponseDto;
 import ssafy.i13e206.interview.entity.*;
@@ -15,6 +16,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AnswerAttemptService {
 
     private final QuestionRepository questionRepository;
@@ -36,6 +38,7 @@ public class AnswerAttemptService {
                 }
             }
             long attemptCount = answerAttemptRepository.countByQuestion(question);
+            log.info("Attempt Count : {}",attemptCount);
             int nextAttemptNumber = (int) attemptCount + 1;
 
             System.out.println("nextAttemptNumber = " + nextAttemptNumber);
