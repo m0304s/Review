@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.interview.dto.AttemptResponseDto;
-import ssafy.i13e206.interview.entity.*; // AnswerAttemptId, PTAnswerAttemptId 추가
+import ssafy.i13e206.interview.entity.*;
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.PTAnswerAttemptRepository;
@@ -13,7 +13,6 @@ import ssafy.i13e206.interview.repository.PTInterviewRepository;
 import ssafy.i13e206.interview.repository.QuestionRepository;
 
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +29,7 @@ public class AnswerAttemptService {
         Optional<Question> questionOptional = questionRepository.findById(id);
 
         if (questionOptional.isPresent()) {
+            // --- 일반/직무 면접 답변 시도 생성 ---
             Question question = questionOptional.get();
 
             if (question.getParent() != null) { // 꼬리 질문인 경우
@@ -41,8 +41,9 @@ public class AnswerAttemptService {
             log.info("Attempt Count : {}",attemptCount);
             int nextAttemptNumber = (int) attemptCount + 1;
 
+            System.out.println("nextAttemptNumber = " + nextAttemptNumber);
             AnswerAttemptId attemptId = AnswerAttemptId.builder()
-                    .answerAttemptUuid(UUID.randomUUID().toString())
+                    .answerAttemptUuid(id)
                     .attemptNumber(nextAttemptNumber)
                     .build();
 
@@ -62,12 +63,11 @@ public class AnswerAttemptService {
             if (ptInterviewOptional.isPresent()) {
                 // --- PT 면접 답변 시도 생성 ---
                 PTInterview ptInterview = ptInterviewOptional.get();
-
                 long attemptCount = ptAnswerAttemptRepository.countByPtInterview(ptInterview);
                 int nextAttemptNumber = (int) attemptCount + 1;
 
                 PTAnswerAttemptId ptAttemptId = PTAnswerAttemptId.builder()
-                        .ptAnswerAttemptUuid(UUID.randomUUID().toString())
+                        .ptAnswerAttemptUuid(id)
                         .attemptNumber(nextAttemptNumber)
                         .build();
 
