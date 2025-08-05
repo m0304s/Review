@@ -25,7 +25,7 @@ public class Recruit {
     @Column(length = 50, nullable = false)
     private String categorySub;
 
-    @Column(length = 50, nullable = false)
+    @Column(length = 255, nullable = false)
     private String position;
 
     @Column(length = 200, nullable = false)
