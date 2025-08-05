@@ -10,4 +10,14 @@ export default defineConfig({
       '@': path.resolve(__dirname, 'src'),
     },
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://i13e206.p.ssafy.io:8445',
+        changeOrigin: true,
+        secure: true,
+        cookieDomainRewrite: 'localhost'
+      }
+    }
+  }
 })
