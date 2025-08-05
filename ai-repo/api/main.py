@@ -10,14 +10,22 @@ import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from scraper import scrape_calendar_for_ids, scrape_recruit_details
 import re
-
-# 실제 분석 모듈을 임포트합니다. 이 파일들이 프로젝트 내에 존재해야 합니다.
 from expression_model import expression_analyzer
 from video_processor import extract_frames_per_second
+import mysql.connector
+from mysql.connector import Error
+import uuid
 
-# --- 1. 설정 및 로깅 ---
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("analysis_service")
+
+DB_CONFIG = {
+    'host': os.getenv("DB_HOST", "localhost"),
+    'user': os.getenv("DB_USER", "your_user"),
+    'password': os.getenv("DB_PASSWORD", "your_password"),
+    'database': os.getenv("DB_NAME", "your_database"),
+    'port': os.getenv("DB_PORT", 3306)
+}
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
 ANALYSIS_REQUEST_TOPIC = "analysis-request-topic"
@@ -25,7 +33,6 @@ ANALYSIS_RESULT_TOPIC = "analysis-result-topic"
 TRANSCRIPT_TOPIC = "transcript-topic"
 ERROR_TOPIC = "analysis-error-topic"
 
-# --- 2. AI 모델 로드 ---
 logger.info("AI 모델 로딩 시작...")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 logger.info(f"사용 디바이스: {DEVICE}")
@@ -44,7 +51,6 @@ kobert_model = AutoModelForSequenceClassification.from_pretrained(
 
 logger.info("AI 모델 로딩 완료.")
 
-# label_map은 기존 코드와 동일하게 유지
 label_map = {
     0: '태도(창의성)', 1: '태도(표현력)', 2: '태도(감각/센스)', 3: '태도(성실성/꼼꼼함)',
     4: '태도(인내심)', 5: '태도(책임감)', 6: '태도(H/W, S/W 역량)', 7: '태도(보안 의식)',
@@ -79,7 +85,7 @@ def predict_intent(text: str) -> str:
     idx = torch.argmax(logits, dim=1).item()
     return label_map.get(idx, f"Unknown({idx})")
 
-# --- 3. 핵심 분석 로직 ---
+# --- 핵심 분석 로직 ---
 async def process_analysis_request(request: dict):
     """수신된 요청을 바탕으로 실제 영상/음성 분석을 수행하고 결과를 카프카로 발행합니다."""
     
@@ -127,12 +133,9 @@ async def process_analysis_request(request: dict):
         
         # --- 얼굴 표정 분석 ---
         logger.info(f"표정 분석 시작... ({vid})")
-        # ✅ 수정: extract_frames_per_second가 비동기 함수가 아니라면 await를 제거해야 합니다.
-        # 만약 비동기 함수가 맞다면 그대로 두세요. 이전 오류를 바탕으로 비동기 함수로 가정합니다.
         frames = await extract_frames_per_second(path)
         expressions = []
         for idx, frame in enumerate(frames):
-            # ✅ 수정: 'await'를 제거했습니다. 이 함수는 동기 함수입니다.
             res = expression_analyzer.analyze_expression(frame)
             expressions.append({
                 "second": idx + 1,
@@ -160,7 +163,103 @@ async def process_analysis_request(request: dict):
     finally:
         await producer.stop()
 
-# --- 4. 카프카 컨슈머 ---
+def save_scraped_data_to_db(all_results: list):
+    """
+    스크레이핑된 전체 결과를 DB에 저장합니다.
+    - 기업 정보는 'enterprise' 테이블에 저장 (중복 체크)
+    - 채용 공고 정보는 'recruit' 테이블에 저장 (중복 체크)
+    """
+    saved_enterprises = 0
+    saved_recruits = 0
+    
+    try:
+        # DB 연결
+        conn = mysql.connector.connect(**DB_CONFIG)
+        cursor = conn.cursor(dictionary=True) # 결과를 dict 형태로 받기
+        logger.info("데이터베이스에 성공적으로 연결되었습니다.")
+
+        for result in all_results:
+            enterprise_name = result.get("기업명")
+            recruit_info_list = result.get("채용정보", [])
+
+            if not enterprise_name or not recruit_info_list:
+                logger.warning(f"기업명 또는 채용정보가 없는 데이터는 건너뜁니다: {result}")
+                continue
+
+            # enterprise 테이블에서 기업명으로 enterprise_uuid 조회
+            cursor.execute("SELECT enterprise_uuid FROM enterprise WHERE enterprise_name = %s", (enterprise_name,))
+            enterprise_record = cursor.fetchone()
+            
+            enterprise_uuid = None
+            if enterprise_record:
+                # 이미 존재하는 기업
+                enterprise_uuid = enterprise_record['enterprise_uuid']
+            else:
+                # 새로운 기업 -> enterprise 테이블에 추가
+                enterprise_uuid = str(uuid.uuid4())
+                insert_enterprise_query = """
+                    INSERT INTO enterprise (enterprise_uuid, enterprise_name) 
+                    VALUES (%s, %s)
+                """
+                cursor.execute(insert_enterprise_query, (enterprise_uuid, enterprise_name))
+                saved_enterprises += 1
+                logger.info(f"새로운 기업 추가: {enterprise_name} (UUID: {enterprise_uuid})")
+
+            # recruit 테이블에 채용 정보 추가
+            for recruit_info in recruit_info_list:
+                check_recruit_query = """
+                    SELECT recruit_uuid FROM recruit 
+                    WHERE enterprise_uuid = %s AND position = %s AND category_sub = %s
+                """
+                cursor.execute(check_recruit_query, (
+                    enterprise_uuid,
+                    recruit_info.get("position"),
+                    recruit_info.get("category_sub")
+                ))
+                recruit_record = cursor.fetchone()
+
+                if recruit_record:
+                    logger.info(f"이미 존재하는 채용 공고입니다. 건너뜁니다: {enterprise_name} - {recruit_info.get('position')}")
+                    continue
+
+                recruit_uuid = str(uuid.uuid4())
+                insert_recruit_query = """
+                    INSERT INTO recruit (recruit_uuid, enterprise_uuid, category_main, category_sub, position, task)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                """
+                recruit_data = (
+                    recruit_uuid,
+                    enterprise_uuid,
+                    recruit_info.get("category_main"),
+                    recruit_info.get("category_sub"),
+                    recruit_info.get("position"),
+                    recruit_info.get("task")
+                )
+                cursor.execute(insert_recruit_query, recruit_data)
+                saved_recruits += 1
+
+        # 변경사항 커밋
+        conn.commit()
+        logger.info(f"DB 저장 완료: {saved_enterprises}개 기업, {saved_recruits}개 채용 공고가 저장되었습니다.")
+
+    except Error as e:
+        logger.error(f"데이터베이스 작업 중 오류 발생: {e}", exc_info=True)
+        # 오류 발생 시 롤백
+        if 'conn' in locals() and conn.is_connected():
+            conn.rollback()
+        # API 호출자에게 오류 전파
+        raise HTTPException(status_code=500, detail=f"데이터베이스 오류: {e}")
+    finally:
+        # 연결 및 커서 종료
+        if 'cursor' in locals() and cursor:
+            cursor.close()
+        if 'conn' in locals() and conn.is_connected():
+            conn.close()
+            logger.info("데이터베이스 연결이 종료되었습니다.")
+            
+    return {"saved_enterprises": saved_enterprises, "saved_recruits": saved_recruits}
+
+# --- 카프카 컨슈머 ---
 async def consume_messages():
     """'analysis-request-topic'을 구독하고 메시지를 처리하는 비동기 컨슈머"""
     consumer = AIOKafkaConsumer(
@@ -182,7 +281,7 @@ async def consume_messages():
         await consumer.stop()
         logger.info("카프카 컨슈머가 종료되었습니다.")
 
-# --- 5. FastAPI 앱 라이프사이클 관리 ---
+# --- FastAPI 앱 라이프사이클 관리 ---
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 앱 시작 시 카프카 컨슈머를 백그라운드 태스크로 실행
@@ -205,43 +304,47 @@ app = FastAPI(
 async def health_check():
     return {"status": "ok"}
 
-@app.post("/api/v1/scrape-jobs", summary="모든 채용 공고 스크레이핑 실행")
+@app.post("/api/v1/scrape-jobs", summary="모든 채용 공고 크롤링 및 DB 저장 실행")
 def run_full_scraping_process():
     """
-    전체 스크레이핑 프로세스를 동기적으로 실행하고 결과를 반환합니다.
+    전체 스크레이핑 프로세스를 실행하고, 결과를 DB에 저장한 후 요약 정보를 반환합니다.
     1. 채용 달력에서 모든 공고 ID를 가져옵니다.
     2. 각 ID에 대해 상세 정보를 순차적으로 스크레이핑합니다.
-    3. 모든 결과를 취합하여 JSON으로 반환합니다.
+    3. 모든 결과를 DB에 저장합니다.
+    4. 최종 결과를 취합하여 JSON으로 반환합니다.
     """
     try:
-        # 1단계: 모든 공고 ID 가져오기
+        # 모든 공고 ID 가져오기
         job_ids = scrape_calendar_for_ids()
         
         if not job_ids:
             raise HTTPException(status_code=404, detail="스크레이핑할 채용 공고를 찾을 수 없습니다.")
 
-        # 2단계: 각 공고의 상세 정보 순차적 스크레이핑
+        # 각 공고의 상세 정보 순차적 크롤링
         all_results = []
-        # (테스트를 위해 처음 5개만 실행하려면 -> for job_id in job_ids[:5]:)
         for job_id in job_ids:
-            # scrape_recruit_details는 각 공고(기업)에 대한 단일 JSON 객체를 반환합니다.
             details = scrape_recruit_details(job_id)
             if details:
-                # 성공적으로 스크레이핑된 결과만 리스트에 추가합니다.
                 all_results.append(details)
         
         logger.info(f"총 {len(all_results)}개의 공고에 대한 상세 정보 스크레이핑 완료.")
+
+        # 스크레이핑된 데이터를 DB에 저장
+        db_save_summary = {}
+        if all_results:
+            db_save_summary = save_scraped_data_to_db(all_results)
         
-        # 3단계: 최종 결과 반환
+        # 최종 결과 반환
         return {
             "status": "success",
             "totalJobsFound": len(job_ids),
             "jobsScraped": len(all_results),
-            "data": all_results
+            "db_summary": db_save_summary,
+            "data": all_results # API 응답에 원본 데이터를 포함할지 여부는 선택사항
         }
     except HTTPException as e:
-        # 미리 정의된 HTTP 예외는 그대로 전달합니다.
+        # 이미 처리된 HTTP 예외는 그대로 다시 발생
         raise e
     except Exception as e:
-        logger.error(f"전체 스크레이핑 프로세스 중 예측하지 못한 오류 발생: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="서버 내부 오류가 발생했습니다.")
+        logger.error(f"전체 크롤링 프로세스 중 예측하지 못한 오류 발생: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"서버 내부 오류가 발생했습니다: {e}")
