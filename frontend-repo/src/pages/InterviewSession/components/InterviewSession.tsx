@@ -187,14 +187,14 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   return (
     <div className="w-full text-gray-800 p-4 md:p-8">
-      <header className="w-full max-w-7xl mx-auto mb-8">
+      <header className="w-full max-w-6xl mx-auto mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">AI 모의면접</h1>
         <p className="text-gray-600">실제 면접과 같이 자세를 바르게 하고, 카메라를 응시하며 답변해주세요.</p>
         <div className="mt-6">
           <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={questions?.length || 1} />
         </div>
       </header>
-      <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">
+      <main className="flex-grow flex items-center justify-center max-w-6xl mx-auto w-full">
         {renderContent()}
       </main>
     </div>

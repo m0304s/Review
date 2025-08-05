@@ -6,11 +6,16 @@ interface DeviceTestSectionProps {
   onReadyChange: (isReady: boolean) => void;
 }
 
+// window 객체에 webkitAudioContext가 있을 수 있음을 타입스크립트에게 알려줍니다.
+interface IWindow extends Window {
+  webkitAudioContext?: typeof AudioContext
+}
+
 export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionProps) {
   const [camError, setCamError] = useState<string | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const audioMeterRef = useRef<HTMLDivElement>(null); // canvas 대신 div 참조
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -27,21 +32,16 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
         }
         setCamError(null);
 
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        const AudioCtx = window.AudioContext || (window as IWindow).webkitAudioContext;
+        if (!AudioCtx) {
+          throw new Error('AudioContext is not supported in this browser.');
+        }
+        
         const audioContext = new AudioCtx();
         audioContextRef.current = audioContext;
-        const source = audioContext.createMediaStreamSource(stream);
         const analyser = audioContext.createAnalyser();
-        analyser.minDecibels = -90;
-        analyser.maxDecibels = -10;
-        analyser.smoothingTimeConstant = 0.85;
-        analyser.fftSize = 32;
-        source.connect(analyser);
-
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        const canvasCtx = canvas.getContext('2d');
+        audioContext.createMediaStreamSource(stream).connect(analyser);
+        analyser.fftSize = 256;
         const bufferLength = analyser.frequencyBinCount;
         const dataArray = new Uint8Array(bufferLength);
 
@@ -49,24 +49,15 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
           animationFrameIdRef.current = requestAnimationFrame(draw);
           analyser.getByteFrequencyData(dataArray);
 
-          if (canvasCtx) {
-            canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+          // --- 막대 그래프 로직 ---
+          if (audioMeterRef.current) {
+            // dataArray에서 평균 볼륨 계산
+            const average = dataArray.reduce((sum, value) => sum + value, 0) / bufferLength;
+            // 볼륨을 0-100 범위의 퍼센트로 변환 (최대 128을 기준으로)
+            const volumePercent = Math.min(100, (average / 128) * 100);
             
-            const barWidth = (canvas.width / bufferLength) * 2;
-            let x = 0;
-
-            for (let i = 0; i < bufferLength; i++) {
-              const barHeight = dataArray[i];
-              
-              const r = barHeight + 25 * (i/bufferLength);
-              const g = 250 * (i/bufferLength);
-              const b = 50;
-
-              canvasCtx.fillStyle = `rgb(${r},${g},${b})`;
-              canvasCtx.fillRect(x, canvas.height - barHeight / 2, barWidth, barHeight / 2);
-
-              x += barWidth + 1;
-            }
+            // div의 높이를 조절하여 막대 그래프 효과 생성
+            audioMeterRef.current.style.height = `${volumePercent}%`;
           }
         };
         
@@ -109,11 +100,11 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
   }, [onReadyChange]);
 
   return (
-    <div className="w-full bg-white p-8 rounded-2xl">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="flex flex-col items-center p-6 bg-gray-50 rounded-xl border">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">카메라 확인</h3>
-          <div className="w-full aspect-video bg-gray-900 rounded-lg overflow-hidden shadow-inner">
+    <div className="w-full">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="flex flex-col items-center">
+          <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
+          <div className="w-full aspect-[4/3] bg-gray-900 rounded-lg overflow-hidden shadow-inner">
             {camError 
               ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{camError}</div>
               : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
@@ -121,15 +112,23 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
           </div>
         </div>
         
-        <div className="flex flex-col items-center p-6 bg-gray-50 rounded-xl border">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">마이크 확인</h3>
-          <div className="w-full aspect-video bg-gray-900 rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
+        <div className="flex flex-col items-center">
+          <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
+          <div className="w-1/2 flex-grow bg-gray-900 rounded-lg overflow-hidden shadow-inner flex items-center justify-center p-4">
             {micError 
               ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{micError}</div>
-              : <canvas ref={canvasRef} className="w-full h-24"></canvas>
+              : (
+                <div className="w-24 h-full bg-gray-700 rounded-lg flex items-end">
+                  <div
+                    ref={audioMeterRef}
+                    className="w-full bg-green-500 rounded-lg transition-all duration-75"
+                    style={{ height: '0%' }}
+                  ></div>
+                </div>
+              )
             }
           </div>
-          <p className="text-sm text-gray-500 mt-3">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
+          <p className="text-sm text-gray-500 mt-2">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
         </div>
       </div>
     </div>

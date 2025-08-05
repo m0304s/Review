@@ -1,13 +1,16 @@
+// src/pages/InterviewGuide/index.tsx
 'use client';
 
-import InterviewGuideContent from '@/pages/InterviewGuide/components/InterviewGuideContent';
+import InterviewGuideContent from './components/InterviewGuideContent';
 import Header from '@/shared/layout/Header';
 
 export default function InterviewGuidePage() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen w-full animated-gradient-bg">
       <Header />
-      <InterviewGuideContent />
+      <main className="px-4 py-8 md:py-12">
+        <InterviewGuideContent />
+      </main>
     </div>
   );
 }

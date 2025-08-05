@@ -1,43 +1,51 @@
-'use client';
-
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { CheckCircle, AlertTriangle, Play } from 'lucide-react';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
+import { CheckCircle, AlertTriangle, Play, BookOpen, Video, Clock } from 'lucide-react';
 
-import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
+import { guideSections } from '../interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
 import Button from '@/shared/components/Button';
 
-const GuideItem = ({ children }: { children: React.ReactNode }) => (
+const GuideItem = ({ item }: { item: string }) => (
   <li className="flex items-start">
     <CheckCircle className="w-5 h-5 text-green-500 mr-3 mt-1 flex-shrink-0" />
-    <span className="text-gray-700">{children}</span>
+    <span className="text-gray-700">{item}</span>
   </li>
 );
 
-const Section = ({ title, children }: { title: string, children: React.ReactNode }) => (
-  <motion.div
-    className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200"
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5 }}
-  >
-    <h2 className="text-2xl font-bold text-gray-800 mb-6">{title}</h2>
-    {children}
-  </motion.div>
-);
+const contentVariants: Variants = {
+  hidden: { opacity: 0, y: 10 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: 'easeInOut' } },
+  exit: { opacity: 0, y: -10, transition: { duration: 0.3, ease: 'easeInOut' } },
+};
 
 export default function InterviewGuideContent() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [activeTab, setActiveTab] = useState<'guide' | 'device'>('guide');
 
-  const interviewType = searchParams.get('type') || '직무';
+  const interviewType = searchParams.get('type') || 'job'; // 기본값을 job으로 변경
   const job = searchParams.get('job') || 'N/A';
   const company = searchParams.get('company') || 'N/A';
   const count = searchParams.get('count') || '5';
+
+  const interviewTypeMap: { [key: string]: string } = {
+    behavioral: '인성',
+    tech: '직무',
+    presentation: 'PT',
+  };
+
+  const displayInterviewType = interviewTypeMap[interviewType.toLowerCase()] || interviewType;
+
+  // 예상 소요 시간 계산
+  const estimatedTime = useMemo(() => {
+    const questionCount = parseInt(count, 10);
+    const timePerQuestion = 3; // 질문당 평균 3분으로 가정
+    return questionCount * timePerQuestion;
+  }, [count]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -49,70 +57,107 @@ export default function InterviewGuideContent() {
     return () => clearTimeout(timer);
   }, [countdown, navigate, interviewType, job, company, count]);
 
-  const handleStartCountdown = () => {
-    setCountdown(10);
-  };
+  const handleStartCountdown = useCallback(() => {
+    setCountdown(5);
+  }, []);
 
   return (
-    <main className="px-4 py-10 bg-gray-50">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-extrabold text-gray-900 tracking-tight mb-2">면접 준비</h1>
-          <p className="text-lg text-gray-600">최상의 결과를 위해, 시작 전 안내사항을 꼼꼼히 확인해주세요.</p>
-        </div>
+    <>
+      <div className="max-w-5xl mx-auto">
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="text-center mb-10"
+        >
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-800">면접 시작 전 최종 확인</h1>
+          <p className="text-md text-gray-600 mt-2">최상의 결과를 위해, 아래 탭을 눌러 항목들을 꼼꼼히 확인해주세요.</p>
+        </motion.div>
 
-        {/* Step 1: Guide */}
-        <Section title="1. 면접 안내사항">
-          <div className="space-y-4">
-            {guideSections.map((section) => (
-              <div key={section.title}>
-                <h3 className="font-semibold text-gray-800 mb-2 flex items-center">
-                  <section.icon className="mr-2 text-blue-600" />
-                  {section.title}
-                </h3>
-                <ul className="space-y-2 pl-7">
-                  {section.items.map((item, index) => <GuideItem key={index}>{item}</GuideItem>)}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        {/* Step 2: Device Test */}
-        <Section title="2. 장비 확인">
-           <DeviceTestSection onReadyChange={setIsReady} />
-        </Section>
-
-        {/* Step 3: Start Interview */}
-        <Section title="3. 면접 시작">
-          <div className="text-center">
-            <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg inline-block">
-              <h3 className="text-lg font-semibold text-blue-800">선택한 면접 정보</h3>
-              <p className="text-blue-700 mt-2">
-                {company} / {job} ({interviewType} 면접, {count}개 질문)
-              </p>
-            </div>
-            
-            <div className="mt-4">
-              <Button onClick={handleStartCountdown} disabled={!isReady} size="lg" className="w-full md:w-auto">
-                <Play className="mr-2" />
-                {isReady ? "면접 시작하기" : "장비 확인 필요"}
-              </Button>
+        <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
+          <div className="bg-white/60 backdrop-blur-xl rounded-xl">
+            {/* Tab Buttons */}
+            <div className="flex border-b border-white/30">
+              <button
+                onClick={() => setActiveTab('guide')}
+                className={`flex-1 p-4 text-center font-semibold flex items-center justify-center transition-colors duration-300 rounded-tl-xl ${
+                  activeTab === 'guide' ? 'text-blue-600 bg-white/50' : 'text-gray-500 hover:bg-white/20'
+                }`}
+              >
+                <BookOpen className="w-5 h-5 mr-2" /> 1. 면접 안내사항
+              </button>
+              <button
+                onClick={() => setActiveTab('device')}
+                className={`flex-1 p-4 text-center font-semibold flex items-center justify-center transition-colors duration-300 rounded-tr-xl ${
+                  activeTab === 'device' ? 'text-blue-600 bg-white/50' : 'text-gray-500 hover:bg-white/20'
+                }`}
+              >
+                <Video className="w-5 h-5 mr-2" /> 2. 장비 확인
+              </button>
             </div>
 
-            {!isReady && (
-              <div className="mt-4 flex items-center justify-center text-sm text-red-600">
-                <AlertTriangle className="w-4 h-4 mr-2" />
-                <p>카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</p>
+            {/* Content Area */}
+            <div className="p-6 sm:p-8 md:p-10 min-h-[400px]">
+              <AnimatePresence mode="wait">
+                {activeTab === 'guide' && (
+                  <motion.div key="guide" variants={contentVariants} initial="hidden" animate="visible" exit="exit">
+                    <div className="space-y-4">
+                      {guideSections.map((section) => (
+                        <div key={section.title}>
+                          <h3 className="font-semibold text-gray-800 mb-2 flex items-center">
+                            <section.icon className="mr-2 text-blue-600" />
+                            {section.title}
+                          </h3>
+                          <ul className="space-y-2 pl-7">
+                            {section.items.map((item, index) => <GuideItem key={index} item={item} />)}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
+                {activeTab === 'device' && (
+                  <motion.div key="device" variants={contentVariants} initial="hidden" animate="visible" exit="exit">
+                    <DeviceTestSection onReadyChange={setIsReady} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Bottom: Start Section */}
+            <div className="text-center p-6 border-t border-white/30 bg-white/20 rounded-b-xl">
+              <div className="mb-4 p-3 bg-blue-50/50 border border-blue-200 rounded-lg inline-block">
+                <p className="text-blue-800 text-sm">
+                  {company} / {job} ({displayInterviewType} 면접, {count}개 질문)
+                </p>
               </div>
-            )}
-             <div className="text-center pt-4">
-                <Button onClick={() => navigate(`/interview/session?type=${interviewType}&job=${job}&company=${company}&count=${count}`)} size="sm" variant="ghost">
-                 (테스트) 장비 확인 없이 시작
+              
+              <div className="flex items-center justify-center gap-4 mt-2">
+                <Button 
+                  onClick={handleStartCountdown} 
+                  disabled={!isReady} 
+                  size="lg"
+                  className="transform hover:scale-105 transition-transform duration-300"
+                >
+                  <Play className="mr-2" />
+                  {isReady ? "면접 시작하기" : "장비 확인 필요"}
                 </Button>
+                <div className="flex items-center text-sm text-gray-600 font-semibold">
+                  <Clock className="w-4 h-4 mr-2" />
+                  <span>예상 소요 시간: 약 {estimatedTime}분</span>
+                </div>
+              </div>
+
+              {!isReady && (
+                <div className="mt-3 flex items-center justify-center text-xs text-red-600">
+                  <AlertTriangle className="w-4 h-4 mr-2" />
+                  <p>장비 확인 탭에서 카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</p>
+                </div>
+              )}
             </div>
           </div>
-        </Section>
+        </div>
       </div>
 
       {/* Countdown Modal */}
@@ -136,6 +181,6 @@ export default function InterviewGuideContent() {
           </motion.div>
         </div>
       )}
-    </main>
+    </>
   );
 }
