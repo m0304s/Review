@@ -113,7 +113,11 @@ public class InterviewHistoryService {
         User user = userRepository.findById(username)
                 .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
 
-        Interview interview = interviewRepository.findByUserAndInterviewUuid(user, interviewUuid)
+//        Interview interview = interviewRepository.findByUserAndInterviewUuid(user, interviewUuid)
+//                .orElseThrow(() -> new IllegalArgumentException("해당 면접 정보를 조회할 권한이 없습니다."));
+
+
+        Interview interview = interviewRepository.findById(interviewUuid)
                 .orElseThrow(() -> new IllegalArgumentException("해당 면접 정보를 조회할 권한이 없습니다."));
 
         PTInterview ptInterview = ptInterviewRepository.findByInterview(interview)
