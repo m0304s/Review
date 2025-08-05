@@ -104,6 +104,8 @@ export const uploadFilesAPI = async (
   }
 };
 
+
+
 /**
  * 사용자의 모든 문서 목록을 가져오는 API
  * @returns {Promise<UserFile[]>} - 사용자 문서 정보 배열
@@ -144,6 +146,6 @@ export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
   }
 
   // 실제 API 호출. 응답 객체에 result 필드가 있고, 그 안에 file 배열이 있음
-  const response = await apiClient.get('/api/user/mypage');
+  const response = await apiClient.get('/api/user/mypage') as any;
   return response.result.file || [];
 };

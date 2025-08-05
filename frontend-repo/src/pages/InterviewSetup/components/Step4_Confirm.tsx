@@ -10,15 +10,17 @@ import InfoItem from './InfoItem'; // InfoItem 컴포넌트를 import
 
 export default function Step4_Confirm() {
   const navigate = useNavigate();
-  const interviewType = useInterviewSetupStore((state) => state.interviewType);
-  const company = useInterviewSetupStore((state) => state.company);
-  const job = useInterviewSetupStore((state) => state.job);
-  const application = useInterviewSetupStore((state) => state.application);
-  const portfolio = useInterviewSetupStore((state) => state.portfolio);
-  const scriptFile = useInterviewSetupStore((state) => state.scriptFile);
-  const questionCount = useInterviewSetupStore((state) => state.questionCount);
-  const setQuestionCount = useInterviewSetupStore((state) => state.setQuestionCount);
-  const uploadInterviewFiles = useInterviewSetupStore((state) => state.uploadInterviewFiles);
+  const {
+    interviewType,
+    company,
+    job,
+    resume,
+    portfolio,
+    script,
+    questionCount,
+    setQuestionCount,
+    uploadInterviewFiles,
+  } = useInterviewSetupStore();
 
   const interviewTypeMap: { [key: string]: string } = {
     'behavioral': '인성 면접',
@@ -50,6 +52,12 @@ export default function Step4_Confirm() {
     }
   };
 
+  const getFileName = (docState: { file: File | null, uuid: string | null }): string | null => {
+    if (docState.file) return docState.file.name;
+    if (docState.uuid) return `기존 파일 (${docState.uuid.substring(0, 8)}...)`;
+    return '없음';
+  };
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex-grow">
@@ -63,9 +71,9 @@ export default function Step4_Confirm() {
                 <InfoItem label="면접 유형" value={displayInterviewType} />
                 <InfoItem label="기업" value={company} />
                 <InfoItem label="직무" value={job} />
-                <InfoItem label="지원서" value={application?.name || null} />
-                <InfoItem label="포트폴리오" value={portfolio?.name || null} />
-                <InfoItem label="답변 스크립트" value={scriptFile?.name || null} />
+                <InfoItem label="지원서" value={getFileName(resume)} />
+                <InfoItem label="포트폴리오" value={getFileName(portfolio)} />
+                <InfoItem label="답변 스크립트" value={getFileName(script)} />
               </dl>
             </div>
           </div>

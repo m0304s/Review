@@ -33,6 +33,8 @@ const getProcessedMockData = (): InterviewResultResponse[] => {
 
 // --- API 호출 함수 ---
 
+
+
 /**
  * 전체 면접 결과 목록을 가져오는 API
  * @returns {Promise<InterviewResultResponse[]>}
@@ -43,8 +45,8 @@ export const getResultsAPI = async (): Promise<InterviewResultResponse[]> => {
     return Promise.resolve(getProcessedMockData());
   }
 
-  const response = await apiClient.get('/interview/history');
-  return response.data; // 'result' -> 'data'
+  const response = await apiClient.get('/api/interview/history') as any;
+  return response.result.interviews || []; 
 };
 
 /**
