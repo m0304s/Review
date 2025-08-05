@@ -9,6 +9,9 @@ import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
 import Button from '@/shared/components/Button';
 
+import apiClient from '@/shared/api/client';
+
+
 const GuideItem = ({ children }: { children: React.ReactNode }) => (
   <li className="flex items-start">
     <CheckCircle className="w-5 h-5 text-green-500 mr-3 mt-1 flex-shrink-0" />
@@ -18,10 +21,10 @@ const GuideItem = ({ children }: { children: React.ReactNode }) => (
 
 const Section = ({ title, children }: { title: string, children: React.ReactNode }) => (
   <motion.div
-    className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200"
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5 }}
+  className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200"
+  initial={{ opacity: 0, y: 20 }}
+  animate={{ opacity: 1, y: 0 }}
+  transition={{ duration: 0.5 }}
   >
     <h2 className="text-2xl font-bold text-gray-800 mb-6">{title}</h2>
     {children}
@@ -33,11 +36,51 @@ export default function InterviewGuideContent() {
   const navigate = useNavigate();
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
-
+  
   const interviewType = searchParams.get('type') || '직무';
   const job = searchParams.get('job') || 'N/A';
   const company = searchParams.get('company') || 'N/A';
   const count = searchParams.get('count') || '5';
+  
+  const handleStartInterview = async () => {
+    if (!isReady) return;
+    // 1. 목 데이터 선언
+    const startPayload = {
+      "recruitUuid": "93b96c4e-817d-4b45-9a8b-25d19eb75da3",
+      "resumeUuid": "93b96c4e-817d-4b45-9a8b-25d19eb75da3",
+      "portfolioUuid": "2eeb2cee-f000-400d-b59e-49babae5453f",
+      "scriptFileUuid": "93b96c4e-817d-4b45-9a8b-25d19eb75da3",
+      "interviewType": "JOB"
+    };
+    try {
+      // 2. API 호출
+      const res = await apiClient.post('/api/interview/start', startPayload);
+      console.log('면접 시작 API 응답:', res.data);
+  
+      // 3. 응답값에서 interviewUuid 등 필요한 값 추출
+      const interviewUuid = res.data.result.interviewUuid;
+      console.log('면접 세션 UUID:', interviewUuid);
+      // 이후 interviewUuid를 다음 단계로 넘기거나 화면 상태로 저장!
+      // (예: setInterviewUuid(interviewUuid))
+      
+      // 4. 질문 생성 API 호출
+      const questionRes = await apiClient.post('/api/interview/generateQuestions', {
+        interviewUuid
+      });
+      // 질문 리스트 추출 (API 응답 구조에 따라 맞춤)
+      const questions = questionRes.data.result.questions;
+      const interviewSetUuid = questionRes.data.result.interviewSetUuid;
+
+      console.log("질문 생성 결과:", questions);
+      console.log("면접 세트 UUID:", interviewSetUuid);
+      // 5. 다음 단계로 넘어가려면…(예시)
+      setCountdown(10);
+      // 또는 다음 API 호출 등
+  
+    } catch (e) {
+      alert('면접 세션 생성에 실패했습니다.');
+    }
+  };
 
   useEffect(() => {
     if (countdown === null) return;
@@ -48,11 +91,7 @@ export default function InterviewGuideContent() {
     const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
     return () => clearTimeout(timer);
   }, [countdown, navigate, interviewType, job, company, count]);
-
-  const handleStartCountdown = () => {
-    setCountdown(10);
-  };
-
+  
   return (
     <main className="px-4 py-10 bg-gray-50">
       <div className="max-w-4xl mx-auto space-y-8">
@@ -94,7 +133,7 @@ export default function InterviewGuideContent() {
             </div>
             
             <div className="mt-4">
-              <Button onClick={handleStartCountdown} disabled={!isReady} size="lg" className="w-full md:w-auto">
+              <Button onClick={handleStartInterview} disabled={!isReady} size="lg" className="w-full md:w-auto">
                 <Play className="mr-2" />
                 {isReady ? "면접 시작하기" : "장비 확인 필요"}
               </Button>
@@ -122,7 +161,7 @@ export default function InterviewGuideContent() {
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             className="text-center text-white"
-          >
+            >
             <p className="text-3xl font-semibold mb-4">잠시 후 면접이 시작됩니다.</p>
             <motion.p 
               key={countdown}
@@ -130,7 +169,7 @@ export default function InterviewGuideContent() {
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.5 }}
               className="text-9xl font-bold"
-            >
+              >
               {countdown}
             </motion.p>
           </motion.div>
