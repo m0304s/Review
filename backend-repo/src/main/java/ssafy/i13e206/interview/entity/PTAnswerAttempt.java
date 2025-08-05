@@ -2,7 +2,7 @@ package ssafy.i13e206.interview.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import ssafy.i13e206.feedback.entity.PtFeedback;
+import ssafy.i13e206.feedback.entity.Feedback;
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 
 @Entity
@@ -35,5 +35,5 @@ public class PTAnswerAttempt {
     private String whiteboard;
 
     @OneToOne(mappedBy = "ptAnswerAttempt", cascade = CascadeType.ALL, orphanRemoval = true)
-    private PtFeedback ptFeedback;
+    private Feedback feedback;
 }
