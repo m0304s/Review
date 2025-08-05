@@ -71,13 +71,22 @@ export default function InterviewGuideContent() {
       const questions = questionRes.data.result.questions;
       const interviewSetUuid = questionRes.data.result.interviewSetUuid;
 
+      const question_one = questionRes.data.result.questions.id;
+      const question_two = questionRes.data.result.questions.followUps.id[0];
+      const question_three = questionRes.data.result.questions.followUps.id[1];
+
       console.log("질문 생성 결과:", questions);
       console.log("면접 세트 UUID:", interviewSetUuid);
+      console.log("첫 번째 질문 ID:", question_one);
+      console.log("첫 번째 질문의 후속 질문 ID 1:", question_two);
+      console.log("첫 번째 질문의 후속 질문 ID 2:", question_three);
       // 5. 다음 단계로 넘어가려면…(예시)
       setCountdown(10);
+
       // 또는 다음 API 호출 등
   
     } catch (e) {
+      console.error('면접 세션 생성 실패:', e);
       alert('면접 세션 생성에 실패했습니다.');
     }
   };
