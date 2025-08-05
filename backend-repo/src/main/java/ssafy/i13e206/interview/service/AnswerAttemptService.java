@@ -41,7 +41,6 @@ public class AnswerAttemptService {
             log.info("Attempt Count : {}",attemptCount);
             int nextAttemptNumber = (int) attemptCount + 1;
 
-            log.info("nextAttemptNumber = {}",nextAttemptNumber);
             AnswerAttemptId attemptId = AnswerAttemptId.builder()
                     .answerAttemptUuid(id)
                     .attemptNumber(nextAttemptNumber)
