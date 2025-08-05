@@ -3,14 +3,14 @@ package ssafy.i13e206.feedback.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
 import ssafy.i13e206.feedback.dto.FeedbackResponseDto;
 import ssafy.i13e206.feedback.entity.Feedback;
 import ssafy.i13e206.feedback.repository.FeedbackResultRepository;
-import ssafy.i13e206.interview.entity.AnswerAttempt;
-import ssafy.i13e206.interview.entity.PTAnswerAttempt;
+import ssafy.i13e206.interview.entity.*; // ID 클래스 임포트
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.PTAnswerAttemptRepository;
@@ -20,6 +20,7 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@Slf4j
 public class AnalysisResultService {
 
     private final FeedbackResultRepository feedbackResultRepository;
@@ -29,23 +30,32 @@ public class AnalysisResultService {
 
     @Transactional
     public void saveAnalysisResult(AnalysisResultRequest request) {
+        String recordingId = request.recordingId();
+        String[] parts = recordingId.split("~");
+        String sessionId = parts[0];
+        int attemptNumber = (parts.length > 1) ? Integer.parseInt(parts[1]) + 1 : 1;
+
+        log.info("분석 결과 처리 시작: sessionId={}, attemptNumber={}", sessionId, attemptNumber);
+
         Feedback.FeedbackBuilder feedbackBuilder = Feedback.builder();
-        Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository.findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(request.answerAttemptUuid());
+
+        AnswerAttemptId attemptId = new AnswerAttemptId(sessionId, attemptNumber);
+        Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository.findById(attemptId);
+
         if (answerAttemptOptional.isPresent()) {
-            // --- 일반/직무 면접 처리 ---
             AnswerAttempt answerAttempt = answerAttemptOptional.get();
             answerAttempt.setStatus(AttemptStatus.COMPLETED);
             feedbackBuilder.answerAttempt(answerAttempt);
         } else {
-            Optional<PTAnswerAttempt> ptAnswerAttemptOptional = ptAnswerAttemptRepository.findTopById_PtAnswerAttemptUuidOrderById_AttemptNumberDesc(request.answerAttemptUuid());
+            PTAnswerAttemptId ptAttemptId = new PTAnswerAttemptId(sessionId, attemptNumber);
+            Optional<PTAnswerAttempt> ptAnswerAttemptOptional = ptAnswerAttemptRepository.findById(ptAttemptId);
 
             if (ptAnswerAttemptOptional.isPresent()) {
-                // --- PT 면접 처리 ---
                 PTAnswerAttempt ptAnswerAttempt = ptAnswerAttemptOptional.get();
                 ptAnswerAttempt.setStatus(AttemptStatus.COMPLETED);
                 feedbackBuilder.ptAnswerAttempt(ptAnswerAttempt);
             } else {
-                throw new IllegalArgumentException("Invalid answerAttemptUuid: " + request.answerAttemptUuid());
+                throw new IllegalArgumentException("Invalid recordingId: " + recordingId);
             }
         }
 

@@ -34,33 +34,26 @@ public class OpenviduWebhookService {
         }
 
         String sessionId = payload.path("sessionId").asText();
-        log.info("payLoad : {}",payload.toString());
-        String recordingID = payload.path("recordingID").asText();
-        log.info("recordingID : {}",recordingID);
+        String recordingID = payload.path("id").asText();
+        log.info("Webhook 수신: recordingId={}", recordingID);
+
         Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository
                 .findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(sessionId);
 
         if (answerAttemptOptional.isPresent()) {
-            // --- 일반/직무 면접 처리 ---
             AnswerAttempt attempt = answerAttemptOptional.get();
-            int attemptNumber = attempt.getId().getAttemptNumber();
-            String recordingFolderName = (attemptNumber == 1) ? sessionId : sessionId + "~" + (attemptNumber - 1);
+            String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingID + "/" + recordingID + ".mp4";
+            String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingID + "/" + recordingID + ".mp4";
 
-            String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingFolderName + "/" + recordingFolderName + ".mp4";
-            String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingFolderName + "/" + recordingFolderName + ".mp4";
-
-            updateAttemptAndSendKafka(attempt, videoUrl, recordingFilePath, sessionId);
+            updateAttemptAndSendKafka(attempt, videoUrl, recordingFilePath, recordingID);
         } else {
             ptAnswerAttemptRepository.findTopById_PtAnswerAttemptUuidOrderById_AttemptNumberDesc(sessionId)
                     .ifPresentOrElse(
                             ptAttempt -> {
-                                int attemptNumber = ptAttempt.getId().getAttemptNumber();
-                                String recordingFolderName = (attemptNumber == 1) ? sessionId : sessionId + "~" + (attemptNumber - 1);
+                                String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingID + "/" + recordingID + ".mp4";
+                                String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingID + "/" + recordingID + ".mp4";
 
-                                String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingFolderName + "/" + recordingFolderName + ".mp4";
-                                String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingFolderName + "/" + recordingFolderName + ".mp4";
-
-                                updateAttemptAndSendKafka(ptAttempt, videoUrl, recordingFilePath, sessionId);
+                                updateAttemptAndSendKafka(ptAttempt, videoUrl, recordingFilePath, recordingID);
                             },
                             () -> log.error("웹훅 수신 오류: 해당하는 면접 시도를 찾을 수 없습니다. SessionId: {}", sessionId)
                     );
@@ -70,20 +63,20 @@ public class OpenviduWebhookService {
     /**
      * 일반/직무 면접 답변의 상태를 업데이트하고 Kafka 메시지를 전송
      */
-    private void updateAttemptAndSendKafka(AnswerAttempt attempt, String videoUrl, String filePath, String sessionId) {
+    private void updateAttemptAndSendKafka(AnswerAttempt attempt, String videoUrl, String filePath, String recordingIdForKafka) {
         attempt.setStatus(AttemptStatus.PROCESSING);
         attempt.setVideoPath(videoUrl);
-        log.info("일반 면접 영상 분석 요청 발행: {}", sessionId);
-        kafkaProducerService.sendAnalysisRequest(sessionId, filePath);
+        log.info("일반 면접 영상 분석 요청 발행: {}", recordingIdForKafka);
+        kafkaProducerService.sendAnalysisRequest(recordingIdForKafka, filePath);
     }
 
     /**
      * PT 면접 답변의 상태를 업데이트하고 Kafka 메시지를 전송
      */
-    private void updateAttemptAndSendKafka(PTAnswerAttempt ptAttempt, String videoUrl, String filePath, String sessionId) {
+    private void updateAttemptAndSendKafka(PTAnswerAttempt ptAttempt, String videoUrl, String filePath, String recordingIdForKafka) {
         ptAttempt.setStatus(AttemptStatus.PROCESSING);
         ptAttempt.setVideoPath(videoUrl);
-        log.info("PT 면접 영상 분석 요청 발행: {}", sessionId);
-        kafkaProducerService.sendAnalysisRequest(sessionId, filePath);
+        log.info("PT 면접 영상 분석 요청 발행: {}", recordingIdForKafka);
+        kafkaProducerService.sendAnalysisRequest(recordingIdForKafka, filePath);
     }
 }
