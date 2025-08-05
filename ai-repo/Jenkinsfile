@@ -1,0 +1,143 @@
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'GIT_REF', defaultValue: '', description: 'refs/heads/<branch>')
+        string(name: 'MONGO_ENV_FILE', defaultValue: 'mongo.env', description: '.env 파일명 또는 경로')
+    }
+
+    environment {
+        DOCKER_IMAGE_NAME    = "ai-app"
+        TEST_NETWORK         = "test-net"
+        PROD_NETWORK         = "prod-net"
+        MONGO_CONTAINER_NAME = "my-mongodb"
+        TEST_PORT            = "8001"
+        PROD_PORT            = "8002"
+        TEST_CONTAINER       = "review-AI-test"
+        PROD_CONTAINER       = "review-AI-prod"
+        RECORDINGS_HOST_PATH = "/home/ubuntu/openvidu_recordings"
+    }
+
+    stages {
+        stage('Determine Branch') {
+            steps {
+                script {
+                    env.ACTUAL_BRANCH = params.GIT_REF.replaceFirst(/^refs\/heads\//, '')
+                    echo "▶ Deploy branch: ${env.ACTUAL_BRANCH}"
+                }
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Inject .env file') {
+            when {
+                expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] }
+            }
+            steps {
+                withCredentials([file(credentialsId: 'ENV', variable: 'ENV_FILE')]) {
+                    echo "📄 Copying secret .env into ai-repo"
+                    sh '''
+                    # 쓰기 권한 보장
+                    chmod -R u+w ai-repo
+
+                    # 실제 복사
+                    cp "$ENV_FILE" ai-repo/.env
+                    '''
+                }
+            }
+        }
+
+        stage('Build Docker Image') {
+            when { expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] } }
+            steps {
+                script {
+                    def tag = "${DOCKER_IMAGE_NAME}:${env.ACTUAL_BRANCH}-${BUILD_NUMBER}"
+                    echo "🐳 Building image ${tag}"
+                    dir('ai-repo') {
+                        sh "docker build -t ${tag} -f Dockerfile ."
+                    }
+                    env.IMAGE_TAG = tag
+                }
+            }
+        }
+
+        stage('Prepare Networks') {
+            steps {
+                // ✅ 배포에 필요한 네트워크가 없으면 생성 (안전장치)
+                sh "docker network create ${TEST_NETWORK} || true"
+                sh "docker network create ${PROD_NETWORK} || true"
+            }
+        }
+
+        stage('Deploy to Test Env') {
+            when { expression { env.ACTUAL_BRANCH == 'develop-ai' } }
+            steps {
+                script {
+                    echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
+                    sh "docker rm -f ${TEST_CONTAINER} || true"
+                    sh """
+                        docker run -d \\
+                            --name ${TEST_CONTAINER} \\
+                            -p ${TEST_PORT}:8000 \\
+                            --network ${TEST_NETWORK} \\
+                            --env-file ./ai-repo/.env \\
+                            -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
+                            ${IMAGE_TAG}
+                    """
+                    echo "🔍 Health check on http://localhost:${TEST_PORT}/docs"
+                    sh '''
+                        for i in {1..10}; do
+                            sleep 2
+                            curl -f http://localhost:${TEST_PORT}/docs && break
+                            if [ $i -eq 10 ]; then
+                                echo "❌ Health check failed"; exit 1
+                            fi
+                        done
+                    '''
+                    echo "✅ Test environment updated."
+                }
+            }
+        }
+
+        stage('Deploy to Prod Env') {
+            when { expression { env.ACTUAL_BRANCH == 'main-ai' } }
+            steps {
+                script {
+                    echo "🚀 Deploying PROD container (${PROD_CONTAINER}) on port ${PROD_PORT}"
+                    sh "docker rm -f ${PROD_CONTAINER} || true"
+                    sh """
+                        docker run -d \\
+                            --name ${PROD_CONTAINER} \\
+                            -p ${PROD_PORT}:8000 \\
+                            --network ${PROD_NETWORK} \\
+                            --env-file ./ai-repo/.env \\
+                            -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
+                            ${IMAGE_TAG}
+                    """
+                    echo "🔍 Health check on http://localhost:${PROD_PORT}/docs"
+                    sh '''
+                        for i in {1..10}; do
+                            sleep 2
+                            curl -f http://localhost:${PROD_PORT}/docs && break
+                            if [ $i -eq 10 ]; then
+                                echo "❌ Health check failed"; exit 1
+                            fi
+                        done
+                    '''
+                    echo "✅ Production environment updated."
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "📦 Pipeline finished with status: ${currentBuild.currentResult}"
+        }
+    }
+}

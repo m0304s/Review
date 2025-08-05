@@ -1,9 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  
+  return {
   plugins: [react()],
   resolve: {
     alias: {
@@ -14,10 +17,12 @@ export default defineConfig({
     proxy: {
       // '/api'로 시작하는 모든 요청을 target으로 전달합니다.
       '/api': {
-        target: 'https://i13e206.p.ssafy.io:8445',
-        // 다른 도메인으로 요청을 보낼 때 필요한 옵션입니다.
+        target: env.VITE_API_BASE_URL || 'http://localhost:8080',
         changeOrigin: true,
+        // 개발 환경에서 HTTPS 프록시 시 SSL 인증서 오류를 무시하는 설정
+        secure: false,
       }
     }
+  }
   }
 })

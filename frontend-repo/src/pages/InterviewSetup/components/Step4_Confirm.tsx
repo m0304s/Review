@@ -53,8 +53,10 @@ export default function Step4_Confirm() {
       // 3. URL 쿼리 파라미터 구성
       const params = new URLSearchParams();
       params.set('type', latestState.interviewType);
-      params.set('job', latestState.job);
-      params.set('company', latestState.company);
+      // 객체가 아닌, 이름과 uuid를 각각 전달
+      params.set('jobName', latestState.job.name);
+      params.set('companyName', latestState.company.name);
+      params.set('recruitUuid', latestState.job.uuid);
       params.set('count', String(Math.min(latestState.questionCount, maxQuestionCount)));
       
       if (latestState.resume.uuid) params.set('resumeUuid', latestState.resume.uuid);
@@ -87,8 +89,8 @@ export default function Step4_Confirm() {
             <div className="p-4 border rounded-lg bg-gray-50/80">
               <dl>
                 <InfoItem label="면접 유형" value={displayInterviewType} />
-                <InfoItem label="기업" value={company} />
-                <InfoItem label="직무" value={job} />
+                <InfoItem label="기업" value={company.name || '미선택'} />
+                <InfoItem label="직무" value={job.name || '미선택'} />
                 <InfoItem label="지원서" value={getFileName(resume)} />
                 <InfoItem label="포트폴리오" value={getFileName(portfolio)} />
                 <InfoItem label="답변 스크립트" value={getFileName(script)} />
