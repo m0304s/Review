@@ -34,7 +34,7 @@ pipeline {
             }
         }
 
-        stage('Inject application.yml') {
+        stage('Inject .env file') {
             when {
                 expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] }
             }
@@ -81,23 +81,23 @@ pipeline {
                     echo "🚀 Deploying TEST container (${TEST_CONTAINER}) on port ${TEST_PORT}"
                     sh "docker rm -f ${TEST_CONTAINER} || true"
                     sh """
-                      docker run -d \\
-                        --name ${TEST_CONTAINER} \\
-                        -p ${TEST_PORT}:8000 \\
-                        --network ${TEST_NETWORK} \\
-                        -e MONGO_HOST=${MONGO_CONTAINER_NAME} \\
-                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
-                        ${IMAGE_TAG}
+                        docker run -d \\
+                            --name ${TEST_CONTAINER} \\
+                            -p ${TEST_PORT}:8000 \\
+                            --network ${TEST_NETWORK} \\
+                            --env-file ./ai-repo/.env \\
+                            -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
+                            ${IMAGE_TAG}
                     """
                     echo "🔍 Health check on http://localhost:${TEST_PORT}/docs"
                     sh '''
-                      for i in {1..10}; do
-                        sleep 2
-                        curl -f http://localhost:${TEST_PORT}/docs && break
-                        if [ $i -eq 10 ]; then
-                          echo "❌ Health check failed"; exit 1
-                        fi
-                      done
+                        for i in {1..10}; do
+                            sleep 2
+                            curl -f http://localhost:${TEST_PORT}/docs && break
+                            if [ $i -eq 10 ]; then
+                                echo "❌ Health check failed"; exit 1
+                            fi
+                        done
                     '''
                     echo "✅ Test environment updated."
                 }
@@ -111,23 +111,23 @@ pipeline {
                     echo "🚀 Deploying PROD container (${PROD_CONTAINER}) on port ${PROD_PORT}"
                     sh "docker rm -f ${PROD_CONTAINER} || true"
                     sh """
-                      docker run -d \\
-                        --name ${PROD_CONTAINER} \\
-                        -p ${PROD_PORT}:8000 \\
-                        --network ${PROD_NETWORK} \\
-                        -e MONGO_HOST=${MONGO_CONTAINER_NAME} \\
-                        -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
-                        ${IMAGE_TAG}
+                        docker run -d \\
+                            --name ${PROD_CONTAINER} \\
+                            -p ${PROD_PORT}:8000 \\
+                            --network ${PROD_NETWORK} \\
+                            --env-file ./ai-repo/.env \\
+                            -v ${RECORDINGS_HOST_PATH}:${RECORDINGS_HOST_PATH} \\
+                            ${IMAGE_TAG}
                     """
                     echo "🔍 Health check on http://localhost:${PROD_PORT}/docs"
                     sh '''
-                      for i in {1..10}; do
-                        sleep 2
-                        curl -f http://localhost:${PROD_PORT}/docs && break
-                        if [ $i -eq 10 ]; then
-                          echo "❌ Health check failed"; exit 1
-                        fi
-                      done
+                        for i in {1..10}; do
+                            sleep 2
+                            curl -f http://localhost:${PROD_PORT}/docs && break
+                            if [ $i -eq 10 ]; then
+                                echo "❌ Health check failed"; exit 1
+                            fi
+                        done
                     '''
                     echo "✅ Production environment updated."
                 }
