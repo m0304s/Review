@@ -7,7 +7,6 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
 import ssafy.i13e206.feedback.service.AnalysisResultService;
-import ssafy.i13e206.interview.service.InterviewContinuationService;
 import ssafy.i13e206.kafka.dto.TranscriptMessage;
 
 @Service
@@ -16,7 +15,6 @@ import ssafy.i13e206.kafka.dto.TranscriptMessage;
 public class KafkaConsumerService {
 
     private final ObjectMapper objectMapper;
-    private final InterviewContinuationService interviewContinuationService;
     private final AnalysisResultService analysisResultService;
 
     @KafkaListener(topics = "analysis-result-topic", groupId = "interview-group")
