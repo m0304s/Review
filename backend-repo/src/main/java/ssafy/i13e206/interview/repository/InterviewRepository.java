@@ -11,7 +11,7 @@ import ssafy.i13e206.interview.entity.InterviewSet;
 import ssafy.i13e206.user.entity.User;
 
 public interface InterviewRepository extends JpaRepository<Interview, String> {
-    @Query("SELECT i FROM Interview i JOIN i.questions q JOIN q.answerAttempts a WHERE a.answerAttemptUuid = :answerAttemptUuid")
+    @Query("SELECT i FROM Interview i JOIN i.questions q JOIN q.answerAttempts a WHERE a.id.answerAttemptUuid = :answerAttemptUuid")
     Optional<Interview> findByAnswerAttemptUuid(@Param("answerAttemptUuid") String answerAttemptUuid);
 
     Optional<Interview> findByUserAndInterviewUuid(User user, String uuid);

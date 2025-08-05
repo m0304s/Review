@@ -16,17 +16,12 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AnswerAttempt {
-
-    @Id
-    @Column(name = "answer_attempt_uuid", length = 36)
-    private String answerAttemptUuid;
+    @EmbeddedId
+    private AnswerAttemptId id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "question_uuid", nullable = false)
     private Question question;
-
-    @Column(name = "attempt_number", nullable = false)
-    private int attemptNumber;
 
     @Column(name = "video_path", length = 255)
     private String videoPath;
