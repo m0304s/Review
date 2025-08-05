@@ -47,16 +47,16 @@ public class InterviewController {
     }
 
     @GetMapping("/competency/retry/{questionUuid}")
-    public ResponseEntity<ApiResponse<InterviewQuestionResponseDto>> getRetryQuestion(@PathVariable String questionUuid) {
+    public ResponseEntity<ApiResponse<RetryQuestionResponseDto>> getRetryQuestion(@PathVariable String questionUuid) {
         try {
             if (questionUuid == null || questionUuid.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(ApiResponse.error(400, "질문 UUID가 누락되었습니다."));
             }
 
-            InterviewQuestionResponseDto resultDto = interviewService.getRetryQuestion(questionUuid);
+            RetryQuestionResponseDto resultDto = interviewService.getRetryQuestion(questionUuid);
 
-            ApiResponse<InterviewQuestionResponseDto> response = ApiResponse.success(
+            ApiResponse<RetryQuestionResponseDto> response = ApiResponse.success(
                     "질문 조회가 완료되었습니다.",
                     resultDto
             );

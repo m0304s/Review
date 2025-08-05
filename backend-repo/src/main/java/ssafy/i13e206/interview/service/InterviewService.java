@@ -42,6 +42,7 @@ public class InterviewService {
     private final GmsDirectService gmsDirectService;
     private final PTInterviewRepository ptInterviewRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
+    private final AnswerAttemptRepository answerAttemptRepository;
 
     @Transactional
     public InterviewStartResponseDto createInterview(String userUuid, InterviewCreateRequestDto requestDto) {
@@ -219,32 +220,40 @@ public class InterviewService {
                 .build();
     }
 
-    public InterviewQuestionResponseDto getRetryQuestion(String questionUuid) {
+    public RetryQuestionResponseDto getRetryQuestion(String questionUuid) {
         long startTime = System.currentTimeMillis();
 
         Question mainQuestion = questionRepository.findById(questionUuid)
                 .orElseThrow(() -> new IllegalArgumentException("해당 질문을 찾을 수 없습니다."));
 
-        List<Question> followUpEntities = questionRepository.findByParent_QuestionUuid(questionUuid);
+        Optional<Integer> maxAttemptNumber = answerAttemptRepository
+                .findTopByQuestion_QuestionUuidOrderByAttemptNumberDesc(questionUuid)
+                .map(AnswerAttempt::getAttemptNumber);
 
-        List<InterviewQuestionResponseDto.Question.FollowUp> followUpsForResponse = followUpEntities.stream()
-                .map(followUpEntity -> InterviewQuestionResponseDto.Question.FollowUp.builder()
+        int nextAttemptNumber = maxAttemptNumber.orElse(0) + 1;
+
+        List<Question> followUpEntities = questionRepository.findByParent_QuestionUuidOrderByQuestionNumberAsc(questionUuid);
+
+        List<RetryQuestionResponseDto.Question.FollowUp> followUpsForResponse = followUpEntities.stream()
+                .map(followUpEntity -> RetryQuestionResponseDto.Question.FollowUp.builder()
                         .id(followUpEntity.getQuestionUuid())
                         .question(followUpEntity.getQuestion())
                         .intent(followUpEntity.getPurpose())
                         .rationale(followUpEntity.getSuggestedAnswer())
+                        .attemptNumber(nextAttemptNumber)
                         .build())
                 .collect(Collectors.toList());
 
-        InterviewQuestionResponseDto.Question mainQuestionForResponse = InterviewQuestionResponseDto.Question.builder()
+        RetryQuestionResponseDto.Question mainQuestionForResponse = RetryQuestionResponseDto.Question.builder()
                 .id(mainQuestion.getQuestionUuid())
                 .question(mainQuestion.getQuestion())
                 .intent(mainQuestion.getPurpose())
                 .rationale(mainQuestion.getSuggestedAnswer())
+                .attemptNumber(nextAttemptNumber)
                 .followUps(followUpsForResponse)
                 .build();
 
-        InterviewQuestionResponseDto responseDto = InterviewQuestionResponseDto.builder()
+        RetryQuestionResponseDto responseDto = RetryQuestionResponseDto.builder()
                 .questions(List.of(mainQuestionForResponse))
                 .interviewSetUuid(mainQuestion.getInterview().getInterviewSet().getInterviewSetsUuid())
                 .processingTimeMs(System.currentTimeMillis() - startTime)
