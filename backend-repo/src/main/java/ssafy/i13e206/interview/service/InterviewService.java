@@ -266,7 +266,7 @@ public class InterviewService {
 
         int nextPtAttemptNumber = maxPtAttemptNumber.orElse(0) + 1;
 
-        List<Question> questionEntities = questionRepository.findByInterview_InterviewUuid(ptInterview.getInterview().getInterviewUuid());
+        List<Question> questionEntities = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumberAsc(ptInterview.getInterview().getInterviewUuid());
 
         RetryPtQuestionResponseDto.PtInterviewDto ptInterviewDto = RetryPtQuestionResponseDto.PtInterviewDto.builder()
                 .id(ptInterview.getPtUuid())

@@ -9,5 +9,5 @@ public interface QuestionRepository extends JpaRepository<Question, String> {
 
     List<Question> findByParent_QuestionUuid(String parentQuestionUuid);
 
-    List<Question> findByInterview_InterviewUuid(String interviewInterviewUuid);
+    List<Question> findByInterview_InterviewUuidOrderByQuestionNumberAsc(String interviewInterviewUuid);
 }
