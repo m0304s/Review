@@ -179,8 +179,12 @@ def extract_data_with_gemini(html_content: str) -> Dict[str, Any]:
                 extracted_json_str = result['candidates'][0]['content']['parts'][0]['text']
                 extracted_data = json.loads(extracted_json_str)
 
-                logger.info(f"Gemini API로 데이터 요약 및 추출 성공 : {extracted_data}")
-                return extracted_data
+                # --- START: 후처리 로직 추가 ---
+                # API 응답 결과에 포함된 모든 불필요한 공백을 제거합니다.
+                cleaned_data = recursively_clean_spaces(extracted_data)
+                logger.info(f"Gemini API로 데이터 요약 및 추출 성공 : {cleaned_data}")
+                return cleaned_data # 정리된 데이터를 반환
+                # --- END: 후처리 로직 추가 ---
             else:
                 logger.error(f"Gemini API 응답 형식이 올바르지 않습니다: {result}")
                 return {}
