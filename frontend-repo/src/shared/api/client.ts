@@ -10,8 +10,9 @@ interface QueueItem {
 }
 
 const apiClient = axios.create({
-  // 개발 환경에서는 프록시를 통해 요청, 프로덕션에서는 환경변수 사용
-  baseURL: import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'),
+  // 개발 환경(pnpm dev)에서는 baseURL을 비워두어 vite.config.ts의 프록시 설정을 사용하도록 하고,
+  // 프로덕션 빌드 시에만 VITE_API_BASE_URL을 사용하도록 수정합니다.
+  baseURL: import.meta.env.PROD ? import.meta.env.VITE_API_BASE_URL : '/',
   timeout: 10000,
   withCredentials: true, // 쿠키를 포함하여 요청
 });

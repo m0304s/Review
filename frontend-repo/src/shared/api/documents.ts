@@ -93,7 +93,8 @@ export const uploadFilesAPI = async (
         'Content-Type': 'multipart/form-data',
       },
     });
-    return response.data;
+    // apiClient가 이미 response.data를 반환하므로, 실제 데이터는 response.result에 있을 가능성이 높음
+    return response.result;
   } catch (error) {
     console.error('Upload error details:', {
       error,

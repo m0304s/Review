@@ -42,3 +42,76 @@ export interface InterviewData {
   duration: string;
   questions: InterviewQuestion[]; // 프론트엔드 mock용 타입
 }
+
+
+/** ---------- API 응답 타입 ---------- */
+export interface StartInterviewResponse {
+  interviewUuid: string;
+  questionUuid: string;
+  title: string;
+  situation: string;
+}
+
+export interface GenerateQuestionsResponse {
+  // 명세서에는 {} 이지만, 실제로는 다음 질문이 올 것으로 예상하고 타입을 정의합니다.
+  nextQuestion: Question;
+}
+
+export interface RetryPtResponse {
+  interviewSetUuid: string;
+  ptInterview: {
+    id: string;
+    title: string;
+    situation: string;
+    attemptNumber: number;
+  }[];
+  questions: {
+    id: string;
+    question: string;
+    intent: string;
+    rationale: string;
+    attemptNumber: number;
+  }[];
+  processingTimeMs: number;
+}
+
+export interface RetryCompetencyResponse {
+  interviewSetUuid: string;
+  questions: {
+    id: string;
+    question: string;
+    intent: string;
+    rationale: string;
+    attemptNumber: number;
+    followUps: {
+      id: string;
+      question: string;
+      intent: string;
+      rationale: string;
+      attemptNumber: number;
+    }[];
+  }[];
+  processingTimeMs: number;
+}
+
+export interface CreateAnswerAttemptResponse {
+  sessionId: string;
+}
+
+export interface StartRecordingResponse {
+  id: string;
+  sessionId: string;
+  status: string;
+  duration: number;
+  url: string;
+}
+
+export interface StopRecordingResponse extends StartRecordingResponse {}
+
+// 답변 제출을 위한 타입 (가정)
+export interface SubmitAnswerRequest {
+  interviewUuid: string;
+  questionUuid: string;
+  recordingId: string;
+  // 기타 필요한 데이터
+}

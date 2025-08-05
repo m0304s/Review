@@ -22,7 +22,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
 
   /** 3) 세션 참여 */
   const joinSession = async () => {
-    if (session) return;                 // 이미 연결돼 있으면 중복 방지
+    if (session) return;
     if (!ovRef.current) ovRef.current = new OpenVidu();
 
     const newSession = ovRef.current.initSession();
@@ -38,10 +38,16 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       );
     });
 
+    newSession.on('exception', (exception) => {
+      console.warn('OpenVidu exception:', exception);
+    });
+
     try {
       const token = await getToken(mySessionId);
+      // 1. 세션에 연결. 이 Promise가 완료된 후에 다음 작업을 수행합니다.
       await newSession.connect(token, { clientData: myUserName });
 
+      // 2. 세션이 성공적으로 연결된 후, Publisher를 초기화합니다.
       const newPublisher = await ovRef.current.initPublisherAsync(undefined, {
         audioSource: undefined,
         videoSource: undefined,
@@ -53,13 +59,15 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
         mirror: false,
       });
 
+      // 3. Publisher를 세션에 발행합니다.
       await newSession.publish(newPublisher);
 
+      // 4. 모든 작업이 성공적으로 완료된 후 상태를 한 번에 업데이트합니다.
       setSession(newSession);
       setPublisher(newPublisher);
+
     } catch (err) {
-      console.error('세션 연결 실패:', err);
-      throw err;
+      console.error('세션 연결 또는 퍼블리싱 실패:', err);
     }
   };
 

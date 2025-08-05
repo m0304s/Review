@@ -12,8 +12,8 @@ interface DocumentState {
 interface InterviewSetupState {
   currentStep: number;
   interviewType: string;
-  company: string;
-  job: string;
+  company: { uuid: string; name: string };
+  job: { uuid: string; name: string };
   resume: DocumentState;
   portfolio: DocumentState;
   script: DocumentState;
@@ -23,8 +23,8 @@ interface InterviewSetupState {
 // 상태를 변경하는 액션의 타입 정의
 interface InterviewSetupActions {
   setInterviewType: (type: string) => void;
-  setCompany: (company: string) => void;
-  setJob: (job: string) => void;
+  setCompany: (company: { uuid: string; name: string }) => void;
+  setJob: (job: { uuid: string; name: string }) => void;
   setResume: (data: Partial<DocumentState>) => void;
   setPortfolio: (data: Partial<DocumentState>) => void;
   setScript: (data: Partial<DocumentState>) => void;
@@ -42,8 +42,8 @@ const initialDocumentState: DocumentState = { file: null, uuid: null };
 const initialState: InterviewSetupState = {
   currentStep: 1,
   interviewType: '',
-  company: '',
-  job: '',
+  company: { uuid: '', name: '' },
+  job: { uuid: '', name: '' },
   resume: initialDocumentState,
   portfolio: initialDocumentState,
   script: initialDocumentState,
@@ -56,7 +56,7 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
 
   // --- 액션 구현 ---
   setInterviewType: (type) => set({ interviewType: type }),
-  setCompany: (company) => set({ company }),
+  setCompany: (company) => set({ company, job: { uuid: '', name: '' } }), // 회사가 바뀌면 직무는 초기화
   setJob: (job) => set({ job }),
   
   setResume: (data) => set({ resume: { file: data.file || null, uuid: data.uuid || null } }),
@@ -72,38 +72,49 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   reset: () => set(initialState),
 
   uploadInterviewFiles: async () => {
-    const { company, job, resume, portfolio, script } = get();
-    const filesToUpload: File[] = [];
-    const fileTypes: ('resume' | 'portfolio' | 'script')[] = [];
+    const { company, job, resume, portfolio, script, setResume, setPortfolio, setScript } = get();
+    
+    // 1. 업로드할 파일 목록 생성
+    const filesToUpload: { file: File; type: 'resume' | 'portfolio' | 'script' }[] = [];
+    if (resume.file) filesToUpload.push({ file: resume.file, type: 'resume' });
+    if (portfolio.file) filesToUpload.push({ file: portfolio.file, type: 'portfolio' });
+    if (script.file) filesToUpload.push({ file: script.file, type: 'script' });
 
-    if (resume.file) {
-      filesToUpload.push(resume.file);
-      fileTypes.push('resume');
-    }
-    if (portfolio.file) {
-      filesToUpload.push(portfolio.file);
-      fileTypes.push('portfolio');
-    }
-    if (script.file) {
-      filesToUpload.push(script.file);
-      fileTypes.push('script');
+    if (filesToUpload.length === 0) {
+      console.log('새로 업로드할 파일이 없습니다.');
+      return;
     }
 
-    if (filesToUpload.length > 0) {
-      try {
-        console.log('Uploading files...', filesToUpload.map(f => f.name));
-        const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
-          filesToUpload,
-          company,
-          job,
-          fileTypes
-        );
-        console.log('Files uploaded successfully:', uploadedResponses);
-        // TODO: 업로드된 파일의 UUID를 상태에 저장하는 로직 추가 필요
-      } catch (error) {
-        console.error('File upload failed:', error);
-        throw error;
-      }
+    // 2. API 호출을 위한 데이터 준비
+    const fileObjects = filesToUpload.map(item => item.file);
+    const fileTypes = filesToUpload.map(item => item.type);
+
+    try {
+      console.log('파일 업로드 시도:', fileObjects.map(f => f.name));
+      // 3. API 호출
+      const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
+        fileObjects,
+        company.name, // 이제 name을 사용
+        job.name,     // 이제 name을 사용
+        fileTypes
+      );
+      console.log('파일 업로드 성공:', uploadedResponses);
+
+      // 4. 반환된 UUID를 상태에 저장 (핵심 수정 사항)
+      uploadedResponses.forEach(res => {
+        if (res.fileType === 'resume') {
+          setResume({ uuid: res.fileUuid, file: null });
+        } else if (res.fileType === 'portfolio') {
+          setPortfolio({ uuid: res.fileUuid, file: null });
+        } else if (res.fileType === 'script') {
+          setScript({ uuid: res.fileUuid, file: null });
+        }
+      });
+
+    } catch (error) {
+      console.error('파일 업로드 실패:', error);
+      // 에러를 다시 던져서 UI단에서 처리할 수 있게 함
+      throw error;
     }
   },
 }));

@@ -1,11 +1,20 @@
-
+// src/pages/InterviewSession/api/interview.ts
 import axios from 'axios';
-import { interviewDataMap } from '@/pages/InterviewSession/interviewData';
 import apiClient from '@/shared/api/client';
-import type { InterviewData } from '@/shared/types/interview';
+import type {
+  StartInterviewResponse,
+  GenerateQuestionsResponse,
+  RetryPtResponse,
+  RetryCompetencyResponse,
+  CreateAnswerAttemptResponse,
+  StartRecordingResponse,
+  StopRecordingResponse,
+} from '@/shared/types/interview';
 
-const OPENVIDU_URL = "https://i13e206.p.ssafy.io:8442/";
-const SECRET = "i13e206";
+// --- OpenVidu Direct API Calls ---
+// 이 함수들은 백엔드 API가 아닌 OpenVidu 서버와 직접 통신합니다.
+const OPENVIDU_URL = import.meta.env.VITE_OPENVIDU_URL || "https://i13e206.p.ssafy.io:8442/";
+const SECRET = import.meta.env.VITE_OPENVIDU_SECRET || "i13e206";
 const headers = {
   Authorization: 'Basic ' + btoa('OPENVIDUAPP:' + SECRET),
   'Content-Type': 'application/json',
@@ -14,9 +23,17 @@ const headers = {
 export const createSession = async (sessionId: string) => {
   try {
     const res = await axios.post(`${OPENVIDU_URL}openvidu/api/sessions`, { customSessionId: sessionId }, { headers });
+    // 성공적으로 생성되면 세션 ID 반환
     return res.data.id;
-  } catch (error) {
+  } catch (error: any) {
+    // 409 Conflict 에러는 세션이 이미 존재한다는 의미이므로, 에러가 아님
+    if (error.response && error.response.status === 409) {
+      console.log('세션이 이미 존재합니다. 기존 세션을 사용합니다.');
+      // 기존 세션 ID를 그대로 반환
+      return sessionId;
+    }
     console.error('OpenVidu createSession API 요청 실패:', error);
+    // 그 외 다른 에러는 그대로 던짐
     throw error;
   }
 };
@@ -31,40 +48,91 @@ export const createToken = async (sessionId: string) => {
   }
 };
 
-// 사용할 인터뷰 타입 정의 (job: 직무, personality: 인성, pt: PT)
-type InterviewType = 'job' | 'personality' | 'pt';
+// --- Backend API Calls (using apiClient) ---
+// apiClient의 응답 인터셉터는 전체 응답에서 'data' 객체를 반환합니다.
+// 여기서는 'result' 프로퍼티만 추출하여 컴포넌트에서 사용하기 쉽게 만듭니다.
 
-// (한글이 들어올 경우 변환해주는 맵, UI에서 영문 키만 쓰면 불필요)
-const typeMap: Record<string, InterviewType> = {
-  '직무': 'job',
-  '인성': 'personality',
-  'pt': 'pt',
-  'PT': 'pt',
+/**
+ * 면접 시작 API
+ * @param params - 면접 시작에 필요한 파라미터 (면접 종류, 관련 파일 UUID 등)
+ * @returns 면접 UUID와 첫 질문 정보
+ */
+export const startInterview = async (params: {
+  recruitUuid: string;
+  resumeUuid?: string;
+  portfolioUuid?: string;
+  scriptFileUuid?: string;
+  interviewType: 'TENACITY' | 'JOB' | 'PT';
+}) => {
+  const response = await apiClient.post<{ result: StartInterviewResponse }>('/api/interview/start', params);
+  return response.result;
 };
 
-const API_MOCKING_ENABLED = import.meta.env.VITE_API_MOCKING === 'enabled';
+/**
+ * 추가 질문 생성 API
+ * @param interviewUuid - 현재 진행 중인 면접의 UUID
+ */
+export const generateQuestions = async (interviewUuid: string) => {
+  const response = await apiClient.post<{ result: GenerateQuestionsResponse }>('/api/interview/generateQuestions', { interviewUuid });
+  return response.result;
+};
 
-// 면접 질문 목록을 가져오는 API
-export const getInterviewQuestionsAPI = async (
-  type: InterviewType | string
-): Promise<InterviewData> => {
-  // 한글 또는 잘못된 키 방지용 변환 처리
-  const safeType: InterviewType =
-    (typeMap[type] as InterviewType) ||
-    (['job', 'personality', 'pt'].includes(type) ? (type as InterviewType) : 'job');
+/**
+ * PT 면접 재시도 API
+ * @param interviewUuid - 재시도할 PT 면접의 UUID
+ */
+export const retryPtInterview = async (interviewUuid: string) => {
+  const response = await apiClient.get<{ result: RetryPtResponse }>(`/api/interview/pt/retry/${interviewUuid}`);
+  return response.result;
+};
 
-  if (API_MOCKING_ENABLED) {
-    console.log(`✅ Mocking enabled: getInterviewQuestionsAPI for type "${safeType}"`);
-    // 타입이 없을 경우 기본값('job') 사용
-    const data = interviewDataMap[safeType] || interviewDataMap['job'];
-    return new Promise(resolve => {
-      setTimeout(() => resolve(data), 300);
-    });
-  }
+/**
+ * 역량 면접 질문 재시도 API
+ * @param questionUuid - 재시도할 질문의 UUID
+ */
+export const retryCompetencyQuestion = async (questionUuid: string) => {
+  const response = await apiClient.get<{ result: RetryCompetencyResponse }>(`/api/interview/competency/retry/${questionUuid}`);
+  return response.result;
+};
 
-  // 실제 API 호출
-  const response = await apiClient.get<InterviewData>('/interview/questions', {
-    params: { type: safeType } // 영문 키만 백엔드에 전달
-  });
-  return response.data;
+/**
+ * 답변 시도 생성 API (OpenVidu 세션 ID 획득)
+ * @param questionUuid - 답변할 질문의 UUID
+ */
+export const createAnswerAttempt = async (questionUuid: string) => {
+  const response = await apiClient.post<{ result: CreateAnswerAttemptResponse }>(`/api/questions/${questionUuid}/attempts`);
+  return response.result;
+};
+
+/**
+ * 녹화 시작 API
+ * @param sessionId - 녹화를 시작할 OpenVidu 세션 ID
+ */
+export const startRecording = async (sessionId: string) => {
+  const response = await apiClient.post<{ result: StartRecordingResponse }>('/api/recordings/start', { sessionId });
+  return response.result;
+};
+
+/**
+ * 답변 제출 API (가정된 엔드포인트)
+ * @param params - 답변 제출에 필요한 데이터
+ */
+export const submitAnswer = async (params: {
+  interviewUuid: string;
+  questionUuid: string;
+  recordingId: string;
+}) => {
+  // 이 API의 실제 엔드포인트와 요청 본문은 백엔드와 협의가 필요합니다.
+  // 여기서는 가상의 엔드포인트로 요청을 보냅니다.
+  const response = await apiClient.post('/api/answers/submit', params);
+  return response; // 응답은 일단 그대로 반환
+};
+
+/**
+ * 녹화 중지 API
+ * @param recordingId - 중지할 녹화의 ID
+ */
+export const stopRecording = async (recordingId: string) => {
+  const response = await apiClient.post<{ result: StopRecordingResponse }>('/api/recordings/stop', { recordingId });
+  return response.result;
 };

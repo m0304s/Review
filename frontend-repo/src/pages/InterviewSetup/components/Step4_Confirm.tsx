@@ -44,10 +44,28 @@ export default function Step4_Confirm() {
 
   const handleStartInterview = async () => {
     try {
+      // 1. 새로운 파일이 있다면 업로드하고 UUID를 스토어에 업데이트
       await uploadInterviewFiles();
-      navigate(`/interview/guide?type=${interviewType}&job=${job}&company=${company}&count=${safeQuestionCount}`);
+      
+      // 2. 업로드 후의 최신 상태를 스토어에서 다시 가져옴
+      const latestState = useInterviewSetupStore.getState();
+      
+      // 3. URL 쿼리 파라미터 구성
+      const params = new URLSearchParams();
+      params.set('type', latestState.interviewType);
+      params.set('job', latestState.job);
+      params.set('company', latestState.company);
+      params.set('count', String(Math.min(latestState.questionCount, maxQuestionCount)));
+      
+      if (latestState.resume.uuid) params.set('resumeUuid', latestState.resume.uuid);
+      if (latestState.portfolio.uuid) params.set('portfolioUuid', latestState.portfolio.uuid);
+      if (latestState.script.uuid) params.set('scriptFileUuid', latestState.script.uuid);
+
+      // 4. 다음 페이지로 이동
+      navigate(`/interview/guide?${params.toString()}`);
+
     } catch (error) {
-      console.error('Error during file processing before interview start:', error);
+      console.error('면접 시작 프로세스 중 오류 발생:', error);
       alert('파일 처리 중 오류가 발생했습니다. 다시 시도해주세요.');
     }
   };
