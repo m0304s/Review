@@ -1,11 +1,19 @@
 import React from 'react';
 
-export type ButtonProps = {
+interface ButtonProps {
   children: React.ReactNode;
+  asLink?: boolean;
+  href?: string;
   variant?: 'primary' | 'outline' | 'danger' | 'ghost';
   size?: 'sm' | 'default' | 'lg';
   className?: string;
-} & React.ButtonHTMLAttributes<HTMLButtonElement>;
+  onClick?: (
+    event: React.MouseEvent<HTMLButtonElement, MouseEvent> | React.MouseEvent<HTMLAnchorElement, MouseEvent>
+  ) => void;
+  disabled?: boolean;
+  [x: string]: any;
+}
+
 
 export default function Button({
   children,

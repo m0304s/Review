@@ -48,3 +48,4 @@ export const getMyPageDataAPI = async (): Promise<MyPageData> => {
   const response: { result: MyPageData } = await apiClient.get('/api/user/mypage');
   return response.result;
 };
+
