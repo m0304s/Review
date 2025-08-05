@@ -55,22 +55,18 @@ public class FileService {
                 userDetails
         );
 
-        String fileUuid = UUID.randomUUID().toString();
         User user = getUserFromUserDetails(userDetails);
 
-        // 모든 파일에 대해 OCR 텍스트 추출 (PDF 기준)
         String ocrText = "";
         try {
             ocrText = parsePdf(file);
         } catch (IOException e) {
-            // 실패해도 저장은 진행, 빈 문자열로 처리
             System.err.println("PDF 파싱 실패(fileType=" + fileType + "): " + e.getMessage());
             ocrText = "";
         }
-
-        saveFileMetadataToRDB(
+        
+        String fileUuid = saveFileMetadataToRDB(
                 fileUrl.toString(),
-                fileUuid,
                 req,
                 fileType,
                 user,
@@ -78,7 +74,7 @@ public class FileService {
         );
 
         String uploadedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
-        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt,fileType.toString());
+        return new FileResponseDto(fileUuid, fileUrl.toString(), uploadedAt, fileType.toString());
     }
 
     private String parsePdf(MultipartFile file) throws IOException {
@@ -94,18 +90,17 @@ public class FileService {
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 사용자입니다."));
     }
 
-    private void saveFileMetadataToRDB(
+    private String saveFileMetadataToRDB(
             String fileUrl,
-            String fileUuid,
             FileRequestDto req,
             FileType fileType,
             User user,
             String ocrText
     ) {
+        String savedUuid = "";
         switch (fileType) {
             case SCRIPT:
                 ScriptFile scriptFile = ScriptFile.builder()
-                        .scriptFileUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
                         .scriptUrl(fileUrl)
@@ -113,11 +108,12 @@ public class FileService {
                         .scriptUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
-                scriptRepository.save(scriptFile);
+                // save() 메서드가 반환하는 엔티티에서 UUID를 추출
+                ScriptFile savedScriptFile = scriptRepository.save(scriptFile);
+                savedUuid = savedScriptFile.getScriptFileUuid();
                 break;
             case RESUME:
                 Resume resume = Resume.builder()
-                        .resumeUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
                         .resumeUrl(fileUrl)
@@ -125,11 +121,11 @@ public class FileService {
                         .resumeUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
-                resumeRepository.save(resume);
+                Resume savedResume = resumeRepository.save(resume);
+                savedUuid = savedResume.getResumeUuid();
                 break;
             case PORTFOLIO:
                 Portfolio portfolio = Portfolio.builder()
-                        .portfolioUuid(fileUuid)
                         .enterpriseName(req.getEnterpriseName())
                         .position(req.getPosition())
                         .portfolioUrl(fileUrl)
@@ -137,11 +133,13 @@ public class FileService {
                         .portfolioUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
-                portfolioRepository.save(portfolio);
+                Portfolio savedPortfolio = portfolioRepository.save(portfolio);
+                savedUuid = savedPortfolio.getPortfolioUuid();
                 break;
             default:
                 throw new IllegalArgumentException("지원하지 않는 파일 형식입니다: " + fileType);
         }
+        return savedUuid;
     }
 
     @Transactional
