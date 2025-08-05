@@ -1,6 +1,6 @@
 // src/api/documents.ts
 import apiClient from '@/shared/api/client';
-import type { UploadFileResponse } from '@/shared/types/document';
+import type { UploadFileResponse, Document as UserFile } from '@/shared/types/document';
 
 const API_MOCKING_ENABLED = import.meta.env.VITE_API_MOCKING === 'enabled';
 
@@ -102,4 +102,48 @@ export const uploadFilesAPI = async (
     });
     throw error;
   }
+};
+
+/**
+ * 사용자의 모든 문서 목록을 가져오는 API
+ * @returns {Promise<UserFile[]>} - 사용자 문서 정보 배열
+ */
+export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
+  if (API_MOCKING_ENABLED) {
+    console.log('✅ Mocking enabled: getUserDocumentsAPI');
+    return new Promise(resolve => {
+      setTimeout(() => {
+        resolve([
+          {
+            fileUuid: 'mock-uuid-resume-1',
+            fileType: 'resume',
+            company: 'Mock Company A',
+            job: 'Frontend Developer',
+            fileUrl: 'https://example.com/mock-resume.pdf',
+            uploadedAt: new Date('2023-08-01T10:00:00Z').toISOString(),
+          },
+          {
+            fileUuid: 'mock-uuid-portfolio-1',
+            fileType: 'portfolio',
+            company: 'Mock Company B',
+            job: 'Backend Developer',
+            fileUrl: 'https://example.com/mock-portfolio.pdf',
+            uploadedAt: new Date('2023-08-02T11:30:00Z').toISOString(),
+          },
+          {
+            fileUuid: 'mock-uuid-resume-2',
+            fileType: 'resume',
+            company: 'Mock Company C',
+            job: 'Fullstack Developer',
+            fileUrl: 'https://example.com/mock-resume-2.pdf',
+            uploadedAt: new Date('2023-08-03T15:00:00Z').toISOString(),
+          },
+        ]);
+      }, 400);
+    });
+  }
+
+  // 실제 API 호출. 응답 객체에 result 필드가 있고, 그 안에 file 배열이 있음
+  const response = await apiClient.get('/api/user/mypage');
+  return response.result.file || [];
 };

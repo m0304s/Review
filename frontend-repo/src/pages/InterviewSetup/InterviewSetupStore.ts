@@ -2,15 +2,21 @@
 import { create } from 'zustand';
 import * as DocumentsAPI from '@/shared/api/documents';
 
+// 각 문서의 상태 타입
+interface DocumentState {
+  file: File | null;
+  uuid: string | null;
+}
+
 // 면접 설정에 사용될 상태의 타입 정의
 interface InterviewSetupState {
   currentStep: number;
   interviewType: string;
   company: string;
   job: string;
-  application: File | null;
-  portfolio: File | null;
-  scriptFile: File | null; // 답변 스크립트 파일 추가
+  resume: DocumentState;
+  portfolio: DocumentState;
+  script: DocumentState;
   questionCount: number;
 }
 
@@ -19,26 +25,28 @@ interface InterviewSetupActions {
   setInterviewType: (type: string) => void;
   setCompany: (company: string) => void;
   setJob: (job: string) => void;
-  setApplication: (file: File | null) => void;
-  setPortfolio: (file: File | null) => void;
-  setScriptFile: (file: File | null) => void; // 답변 스크립트 파일 액션 추가
+  setResume: (data: Partial<DocumentState>) => void;
+  setPortfolio: (data: Partial<DocumentState>) => void;
+  setScript: (data: Partial<DocumentState>) => void;
   setQuestionCount: (count: number) => void;
   setCurrentStep: (step: number) => void;
   goToNextStep: () => void;
   goToPrevStep: () => void;
   reset: () => void;
-  uploadInterviewFiles: () => Promise<void>; // 파일 업로드 액션 추가
+  uploadInterviewFiles: () => Promise<void>;
 }
 
 // 초기 상태
+const initialDocumentState: DocumentState = { file: null, uuid: null };
+
 const initialState: InterviewSetupState = {
   currentStep: 1,
   interviewType: '',
   company: '',
   job: '',
-  application: null,
-  portfolio: null,
-  scriptFile: null,
+  resume: initialDocumentState,
+  portfolio: initialDocumentState,
+  script: initialDocumentState,
   questionCount: 5,
 };
 
@@ -50,9 +58,11 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   setInterviewType: (type) => set({ interviewType: type }),
   setCompany: (company) => set({ company }),
   setJob: (job) => set({ job }),
-  setApplication: (file) => set({ application: file }),
-  setPortfolio: (file) => set({ portfolio: file }),
-  setScriptFile: (file) => set({ scriptFile: file }),
+  
+  setResume: (data) => set({ resume: { file: data.file || null, uuid: data.uuid || null } }),
+  setPortfolio: (data) => set({ portfolio: { file: data.file || null, uuid: data.uuid || null } }),
+  setScript: (data) => set({ script: { file: data.file || null, uuid: data.uuid || null } }),
+
   setQuestionCount: (count) => set({ questionCount: count }),
   setCurrentStep: (step) => set({ currentStep: step }),
   
@@ -62,39 +72,37 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   reset: () => set(initialState),
 
   uploadInterviewFiles: async () => {
-    const state = get();
+    const { company, job, resume, portfolio, script } = get();
     const filesToUpload: File[] = [];
-    const fileTypes: ('script' | 'resume' | 'portfolio')[] = [];
+    const fileTypes: ('resume' | 'portfolio' | 'script')[] = [];
 
-    if (state.application) {
-      filesToUpload.push(state.application);
+    if (resume.file) {
+      filesToUpload.push(resume.file);
       fileTypes.push('resume');
     }
-    if (state.portfolio) {
-      filesToUpload.push(state.portfolio);
+    if (portfolio.file) {
+      filesToUpload.push(portfolio.file);
       fileTypes.push('portfolio');
     }
-    if (state.scriptFile) {
-      filesToUpload.push(state.scriptFile);
+    if (script.file) {
+      filesToUpload.push(script.file);
       fileTypes.push('script');
     }
 
     if (filesToUpload.length > 0) {
       try {
-        // TODO: 업로드 로딩 상태 관리 필요
         console.log('Uploading files...', filesToUpload.map(f => f.name));
         const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
           filesToUpload,
-          state.company,
-          state.job,
+          company,
+          job,
           fileTypes
         );
         console.log('Files uploaded successfully:', uploadedResponses);
-        // 업로드 성공 후 필요한 추가 로직 (예: 업로드된 파일 정보 저장 등)
+        // TODO: 업로드된 파일의 UUID를 상태에 저장하는 로직 추가 필요
       } catch (error) {
         console.error('File upload failed:', error);
-        // TODO: 에러 처리 로직 (사용자에게 알림 등)
-        throw error; // 에러를 다시 던져서 상위 컴포넌트에서 처리할 수 있도록 함
+        throw error;
       }
     }
   },
