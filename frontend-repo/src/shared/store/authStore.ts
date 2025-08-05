@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { LoginResponse } from '@/shared/types/user';
+import { logoutAPI, refreshTokenAPI } from '@/shared/api/auth';
 
 // 회원가입 폼에서 관리할 데이터 타입
 interface RegisterFormData {
@@ -24,18 +25,12 @@ interface RegisterState {
 }
 
 interface AuthState {
-  user: {   // 추가
-  name: string;
-  email: string;
-} | null;
-
   isLoggedIn: boolean;
   userId: string | null;
   username: string | null;
   accessToken: string | null;
-  loginType: string | null;
-  token: string | null; // 기존 호환성을 위해 유지 (accessToken과 동일)
-  
+  loginType: string | null; 
+
   // 회원가입 상태
   register: RegisterState;
   
@@ -48,6 +43,9 @@ interface AuthState {
   
   // 토큰 갱신 액션 (AccessToken만 업데이트)
   refreshAccessToken: (newAccessToken: string) => void;
+  
+  // 앱 초기화 시 토큰 복구
+  initializeAuth: () => Promise<void>;
   
   // 회원가입 액션
   setRegisterStep: (step: number) => void;
@@ -62,6 +60,7 @@ interface AuthState {
   reset: () => void; // 테스트를 위한 리셋 액션
 }
 
+// 회원가입 초기 단계(1단계)
 const initialRegisterState: RegisterState = {
   step: 1,
   formData: {
@@ -72,24 +71,24 @@ const initialRegisterState: RegisterState = {
   },
 };
 
+// 비밀번호 찾기 초기 단계(1단계)
 const initialForgotPasswordState: ForgotPasswordState = {
   step: 1,
   email: '',
 };
 
-const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
-  user: null, // 추가
-
+// 인증 상태
+const initialState: Omit<AuthState, 'login' | 'logout' | 'refreshAccessToken' | 'initializeAuth' | 'setRegisterStep' | 'updateRegisterFormData' | 'resetRegister' | 'setForgotPasswordStep' | 'setForgotPasswordEmail' | 'resetForgotPassword' | 'reset'> = {
   isLoggedIn: false,
   userId: null,
   username: null,
   accessToken: null,
   loginType: null,
-  token: null,
   register: initialRegisterState,
   forgotPassword: initialForgotPasswordState,
 };
 
+// Store: 사용자 인증 상태
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -101,24 +100,26 @@ export const useAuthStore = create<AuthState>()(
           username: result.username,
           isLoggedIn: true,
           accessToken: result.accessToken,
-          token: result.accessToken,
           loginType: result.loginType,
-          user: {
-            name: result.username,
-            email: result.id,
-          },
         });
       },
-      logout: () => {
-        set({ 
-          userId: null,
-          username: null,
-          isLoggedIn: false,
-          accessToken: null,
-          loginType: null,
-          token: null,
-          user: null,
-        });
+      logout: async () => {
+        try {
+          // 백엔드 로그아웃 API 호출 (refreshToken 무효화 및 쿠키 삭제)
+          await logoutAPI();
+        } catch (error) {
+          console.error('로그아웃 API 호출 실패:', error);
+          // API 실패해도 프론트 상태는 초기화
+        } finally {
+          // 프론트 상태 초기화
+          set({ 
+            userId: null,
+            username: null,
+            isLoggedIn: false,
+            accessToken: null,
+            loginType: null,
+          });
+        }
       },
             
       // 토큰 갱신 시 AccessToken만 업데이트
@@ -128,6 +129,27 @@ export const useAuthStore = create<AuthState>()(
           accessToken: newAccessToken,
           token: newAccessToken // 기존 호환성을 위해 동일하게 설정
         }));
+      },
+      
+      // 앱 초기화 시 토큰 복구
+      initializeAuth: async () => {
+        const state = useAuthStore.getState();
+        
+        // 로그인 상태이지만 토큰이 없는 경우 복구 시도
+        if (state.isLoggedIn && !state.accessToken) {
+          try {
+            const response = await refreshTokenAPI();
+            const { result } = response;
+            const newAccessToken = result.accessToken;
+            
+            // 토큰 업데이트
+            useAuthStore.getState().refreshAccessToken(newAccessToken);
+          } catch (error) {
+            console.error('토큰 복구 실패:', error);
+            // 토큰 복구 실패 시 로그아웃 처리
+            useAuthStore.getState().logout();
+          }
+        }
       },
       
       // 회원가입 액션들
