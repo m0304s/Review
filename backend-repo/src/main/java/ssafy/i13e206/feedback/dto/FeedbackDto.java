@@ -11,8 +11,6 @@ public class FeedbackDto {
     private String transcript;
     private String segment;
     private String expression;
-
-    // 어떤 Feedback 엔티티든 받아서 범용 DTO로 변환합니다.
     public static FeedbackDto of(Feedback feedback) {
         if (feedback == null) return null;
         return FeedbackDto.builder()
