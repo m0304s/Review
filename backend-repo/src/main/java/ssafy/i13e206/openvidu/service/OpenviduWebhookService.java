@@ -6,7 +6,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ssafy.i13e206.interview.entity.AnswerAttempt;
+import ssafy.i13e206.interview.entity.AnswerAttemptId;
 import ssafy.i13e206.interview.entity.PTAnswerAttempt;
+import ssafy.i13e206.interview.entity.PTAnswerAttemptId;
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.PTAnswerAttemptRepository;
@@ -33,29 +35,27 @@ public class OpenviduWebhookService {
             return;
         }
 
-        String sessionId = payload.path("sessionId").asText();
         String recordingID = payload.path("id").asText();
-        log.info("Webhook 수신: recordingId={}", recordingID);
+        String[] parts = recordingID.split("~");
+        String sessionId = parts[0];
+        int attemptNumber = (parts.length > 1) ? Integer.parseInt(parts[1]) + 1 : 1;
 
-        Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository
-                .findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(sessionId);
+        log.info("Webhook 수신: sessionId={}, attemptNumber={}", sessionId, attemptNumber);
+
+        String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingID + "/" + recordingID + ".mp4";
+        String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingID + "/" + recordingID + ".mp4";
+
+        AnswerAttemptId attemptId = new AnswerAttemptId(sessionId, attemptNumber);
+        Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository.findById(attemptId);
 
         if (answerAttemptOptional.isPresent()) {
-            AnswerAttempt attempt = answerAttemptOptional.get();
-            String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingID + "/" + recordingID + ".mp4";
-            String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingID + "/" + recordingID + ".mp4";
-
-            updateAttemptAndSendKafka(attempt, videoUrl, recordingFilePath, recordingID);
+            updateAttemptAndSendKafka(answerAttemptOptional.get(), videoUrl, recordingFilePath, recordingID);
         } else {
-            ptAnswerAttemptRepository.findTopById_PtAnswerAttemptUuidOrderById_AttemptNumberDesc(sessionId)
+            PTAnswerAttemptId ptAttemptId = new PTAnswerAttemptId(sessionId, attemptNumber);
+            ptAnswerAttemptRepository.findById(ptAttemptId)
                     .ifPresentOrElse(
-                            ptAttempt -> {
-                                String videoUrl = OPENVIDU_RECORDING_BASE_URL + recordingID + "/" + recordingID + ".mp4";
-                                String recordingFilePath = RECORDING_FILE_BASE_PATH + recordingID + "/" + recordingID + ".mp4";
-
-                                updateAttemptAndSendKafka(ptAttempt, videoUrl, recordingFilePath, recordingID);
-                            },
-                            () -> log.error("웹훅 수신 오류: 해당하는 면접 시도를 찾을 수 없습니다. SessionId: {}", sessionId)
+                            ptAttempt -> updateAttemptAndSendKafka(ptAttempt, videoUrl, recordingFilePath, recordingID),
+                            () -> log.error("웹훅 수신 오류: 해당하는 면접 시도를 찾을 수 없습니다. RecordingId: {}", recordingID)
                     );
         }
     }
