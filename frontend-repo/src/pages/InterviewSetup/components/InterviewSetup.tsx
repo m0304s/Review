@@ -1,7 +1,7 @@
 // src/pages/InterviewSetup/components/InterviewSetup.tsx
 'use client';
 
-import { useInterviewSetupStore } from '../store';
+import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Step1_Type from './Step1_Type';
 import Step2_Details from './Step2_Details';
 import Step3_Upload from './Step3_Upload';

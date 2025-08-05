@@ -76,15 +76,16 @@ export const uploadFilesAPI = async (
       formData.append('file', file);
     });
     
-    // fileType을 쉼표로 구분된 문자열로 전송
-    const fileTypeString = fileTypes.join(', ').toUpperCase();
-    formData.append('fileType', fileTypeString);
+    // fileType을 각각의 파라미터로 추가
+    fileTypes.forEach(type => {
+      formData.append('fileType', type);
+    });
     
     console.log('Sending FormData:', {
       enterpriseName: company,
       position: job,
       files: files.map(f => f.name),
-      fileType: fileTypeString
+      fileType: fileTypes
     });
     
     const response = await apiClient.post('/api/files', formData, {

@@ -56,10 +56,10 @@ export const getResultDetailAPI = async (
   interviewUuid: string,
 ): Promise<InterviewResultResponse | undefined> => {
   if (IS_MOCKING_ENABLED) {
-    console.log(`✅ Mocking enabled: Returning first mock result for any id ("${interviewUuid}").`);
+    console.log(`✅ Mocking enabled: Finding mock result for id "${interviewUuid}".`);
     const allMockData = getProcessedMockData();
-    // 항상 첫 번째 목업 데이터를 반환하여 상세 페이지가 렌더링되도록 함
-    return Promise.resolve(allMockData[0]);
+    const result = allMockData.find(r => r.interviewUuid === interviewUuid);
+    return Promise.resolve(result);
   }
   
   // 실제 API 호출 시에는 interviewType이 필요할 수 있으나, 현재 목업 로직과의 통일성을 위해 uuid만 사용

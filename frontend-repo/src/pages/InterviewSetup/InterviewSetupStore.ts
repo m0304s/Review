@@ -1,6 +1,6 @@
 // src/store/interviewSetupStore.ts
 import { create } from 'zustand';
-import * as DocumentsAPI from './shared/api/documents';
+import * as DocumentsAPI from '@/shared/api/documents';
 
 // 면접 설정에 사용될 상태의 타입 정의
 interface InterviewSetupState {
