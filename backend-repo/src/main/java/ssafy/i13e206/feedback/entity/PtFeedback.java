@@ -18,7 +18,10 @@ public class PtFeedback {
     private String ptFeedbackUuid;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pt_answer_attempt_uuid", nullable = false)
+    @JoinColumns({
+            @JoinColumn(name = "pt_answer_attempt_uuid", referencedColumnName = "pt_answer_attempt_uuid", nullable = false),
+            @JoinColumn(name = "attempt_number", referencedColumnName = "attempt_number", nullable = false)
+    })
     private PTAnswerAttempt ptAnswerAttempt;
 
     @Column(name = "transcript", columnDefinition = "TEXT")

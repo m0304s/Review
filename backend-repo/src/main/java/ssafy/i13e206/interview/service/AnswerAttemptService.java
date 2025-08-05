@@ -4,10 +4,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.interview.dto.AttemptResponseDto;
-import ssafy.i13e206.interview.entity.AnswerAttempt;
-import ssafy.i13e206.interview.entity.PTAnswerAttempt;
-import ssafy.i13e206.interview.entity.PTInterview;
-import ssafy.i13e206.interview.entity.Question;
+import ssafy.i13e206.interview.entity.*; // AnswerAttemptId, PTAnswerAttemptId 추가
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
 import ssafy.i13e206.interview.repository.PTAnswerAttemptRepository;
@@ -31,7 +28,6 @@ public class AnswerAttemptService {
         Optional<Question> questionOptional = questionRepository.findById(id);
 
         if (questionOptional.isPresent()) {
-            // --- 일반/직무 면접 답변 시도 생성 ---
             Question question = questionOptional.get();
 
             if (question.getParent() != null) { // 꼬리 질문인 경우
@@ -42,16 +38,20 @@ public class AnswerAttemptService {
             long attemptCount = answerAttemptRepository.countByQuestion(question);
             int nextAttemptNumber = (int) attemptCount + 1;
 
-            AnswerAttempt attempt = AnswerAttempt.builder()
-                    .answerAttemptUuid(id)
-                    .question(question)
+            AnswerAttemptId attemptId = AnswerAttemptId.builder()
+                    .answerAttemptUuid(UUID.randomUUID().toString())
                     .attemptNumber(nextAttemptNumber)
+                    .build();
+
+            AnswerAttempt attempt = AnswerAttempt.builder()
+                    .id(attemptId)
+                    .question(question)
                     .status(AttemptStatus.PENDING)
                     .build();
             answerAttemptRepository.save(attempt);
 
             return AttemptResponseDto.builder()
-                    .sessionId(attempt.getAnswerAttemptUuid())
+                    .sessionId(attempt.getId().getAnswerAttemptUuid())
                     .build();
         } else {
             Optional<PTInterview> ptInterviewOptional = ptInterviewRepository.findById(id);
@@ -63,16 +63,20 @@ public class AnswerAttemptService {
                 long attemptCount = ptAnswerAttemptRepository.countByPtInterview(ptInterview);
                 int nextAttemptNumber = (int) attemptCount + 1;
 
-                PTAnswerAttempt ptAttempt = PTAnswerAttempt.builder()
-                        .ptAnswerAttemptUuid(id)
-                        .ptInterview(ptInterview)
+                PTAnswerAttemptId ptAttemptId = PTAnswerAttemptId.builder()
+                        .ptAnswerAttemptUuid(UUID.randomUUID().toString())
                         .attemptNumber(nextAttemptNumber)
+                        .build();
+
+                PTAnswerAttempt ptAttempt = PTAnswerAttempt.builder()
+                        .id(ptAttemptId)
+                        .ptInterview(ptInterview)
                         .status(AttemptStatus.PENDING)
                         .build();
                 ptAnswerAttemptRepository.save(ptAttempt);
 
                 return AttemptResponseDto.builder()
-                        .sessionId(ptAttempt.getPtAnswerAttemptUuid())
+                        .sessionId(ptAttempt.getId().getPtAnswerAttemptUuid())
                         .build();
             } else {
                 throw new IllegalArgumentException("유효하지 않은 질문 또는 PT 면접 UUID 입니다: " + id);

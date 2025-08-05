@@ -12,7 +12,7 @@ public record FeedbackResponseDto(
     public static FeedbackResponseDto fromEntity(Feedback feedback) {
         return new FeedbackResponseDto(
                 feedback.getFeedbackUuid(),
-                feedback.getAnswerAttempt().getAnswerAttemptUuid(),
+                feedback.getAnswerAttempt().getId().getAnswerAttemptUuid(),
                 feedback.getTranscript(),
                 feedback.getSegment(),
                 feedback.getExpression()

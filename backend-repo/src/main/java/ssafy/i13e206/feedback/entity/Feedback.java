@@ -1,10 +1,10 @@
 package ssafy.i13e206.feedback.entity;
 
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 import ssafy.i13e206.interview.entity.AnswerAttempt;
 import ssafy.i13e206.interview.entity.PTAnswerAttempt;
@@ -24,7 +24,10 @@ public class Feedback {
     private String feedbackUuid;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "answerAttempt_uuid", nullable = false)
+    @JoinColumns({
+            @JoinColumn(name = "answer_attempt_uuid", referencedColumnName = "answer_attempt_uuid", nullable = false),
+            @JoinColumn(name = "attempt_number", referencedColumnName = "attempt_number", nullable = false)
+    })
     private AnswerAttempt answerAttempt;
 
     @Column(name = "transcript", columnDefinition = "TEXT")
@@ -36,7 +39,4 @@ public class Feedback {
     @Column(name = "expression", columnDefinition = "TEXT")
     private String expression;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pt_answer_attempt_uuid")
-    private PTAnswerAttempt ptAnswerAttempt;
 }

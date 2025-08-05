@@ -227,8 +227,8 @@ public class InterviewService {
                 .orElseThrow(() -> new IllegalArgumentException("해당 질문을 찾을 수 없습니다."));
 
         Optional<Integer> maxAttemptNumber = answerAttemptRepository
-                .findTopByQuestion_QuestionUuidOrderByAttemptNumberDesc(questionUuid)
-                .map(AnswerAttempt::getAttemptNumber);
+                .findTopByQuestion_QuestionUuidOrderById_AttemptNumberDesc(questionUuid)
+                .map(attempt -> attempt.getId().getAttemptNumber());
 
         int nextAttemptNumber = maxAttemptNumber.orElse(0) + 1;
 
@@ -270,8 +270,8 @@ public class InterviewService {
         PTInterview ptInterview = ptInterviewRepository.findByInterview_InterviewUuid(interviewUuid)
                 .orElseThrow(() -> new IllegalArgumentException("해당 PT 면접을 찾을 수 없습니다."));
 
-        Optional<Integer> maxPtAttemptNumber = ptAnswerAttemptRepository.findTopByPtInterview_PtUuidOrderByAttemptNumberDesc(ptInterview.getPtUuid())
-                .map(PTAnswerAttempt::getAttemptNumber);
+        Optional<Integer> maxPtAttemptNumber = ptAnswerAttemptRepository.findTopByPtInterview_PtUuidOrderById_AttemptNumberDesc(ptInterview.getPtUuid())
+                .map(attempt -> attempt.getId().getAttemptNumber());
 
         int nextPtAttemptNumber = maxPtAttemptNumber.orElse(0) + 1;
 

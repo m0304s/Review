@@ -13,17 +13,12 @@ import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 @AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PTAnswerAttempt {
-
-    @Id
-    @Column(name = "pt_answer_attempt_uuid", length = 36)
-    private String ptAnswerAttemptUuid;
+    @EmbeddedId
+    private PTAnswerAttemptId id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pt_uuid", nullable = false)
     private PTInterview ptInterview;
-
-    @Column(name = "attempt_number", nullable = false)
-    private int attemptNumber;
 
     @Column(name = "video_path", length = 255)
     private String videoPath;
