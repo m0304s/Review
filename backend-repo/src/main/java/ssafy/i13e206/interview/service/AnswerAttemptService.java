@@ -38,9 +38,7 @@ public class AnswerAttemptService {
                 }
             }
             long attemptCount = answerAttemptRepository.countByQuestion(question);
-            log.info("Attempt Count : {}",attemptCount);
             int nextAttemptNumber = (int) attemptCount + 1;
-
             AnswerAttemptId attemptId = AnswerAttemptId.builder()
                     .answerAttemptUuid(id)
                     .attemptNumber(nextAttemptNumber)
