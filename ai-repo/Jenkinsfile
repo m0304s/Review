@@ -39,7 +39,7 @@ pipeline {
                 expression { env.ACTUAL_BRANCH in ['develop-ai','main-ai'] }
             }
             steps {
-                withCredentials([file(credentialsId: 'MONGO_DB_ENV_FILE', variable: 'ENV_FILE')]) {
+                withCredentials([file(credentialsId: 'ENV', variable: 'ENV_FILE')]) {
                     echo "📄 Copying secret .env into ai-repo"
                     sh '''
                     # 쓰기 권한 보장
