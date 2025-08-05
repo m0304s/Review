@@ -25,7 +25,7 @@ public class Feedback {
     @Column(name = "feedback_uuid", length = 36)
     private String feedbackUuid;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumns({
             @JoinColumn(name = "answer_attempt_uuid", referencedColumnName = "answer_attempt_uuid"),
             @JoinColumn(name = "attempt_number", referencedColumnName = "attempt_number")
