@@ -1,9 +1,11 @@
 package ssafy.i13e206.interview.repository;
 
+import io.lettuce.core.Value;
 import org.springframework.data.jpa.repository.JpaRepository;
 import ssafy.i13e206.interview.entity.AnswerAttempt;
 import ssafy.i13e206.interview.entity.Question;
 import java.util.List;
+import java.util.Optional;
 
 public interface AnswerAttemptRepository extends JpaRepository<AnswerAttempt, String> {
 
@@ -11,4 +13,6 @@ public interface AnswerAttemptRepository extends JpaRepository<AnswerAttempt, St
     long countByQuestion(Question question);
 
     List<AnswerAttempt> findByQuestion_QuestionUuidOrderByAttemptNumber(String questionQuestionUuid);
+
+    Optional<AnswerAttempt> findTopByQuestion_QuestionUuidOrderByAttemptNumberDesc(String questionUuid);
 }
