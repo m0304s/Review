@@ -5,15 +5,10 @@ import lombok.Data;
 
 import java.util.List;
 
-@Data
-@AllArgsConstructor
-public class RetryDto {
-    private String videoURL;
-    private String purpose;
-    private String suggestedAnswer;
-    private String feedback;
-    private String improvementSuggestions;
-    private List<String> expressions;
-    private String transcript;
-    private List<SegmentDto> segments;
-}
+public record RetryDto(
+        String videoUrl,
+        String intent, // 출제 의도
+        List<ExpressionDto> expressions, // 표정 분석 결과
+        String transcript, // 전체 전사 내용
+        List<SegmentDto> segments // 문장별 분석 결과
+) {}

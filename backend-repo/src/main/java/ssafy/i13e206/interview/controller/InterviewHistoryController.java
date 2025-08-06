@@ -10,10 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import ssafy.i13e206.global.dto.ApiResponse;
 import ssafy.i13e206.interview.dto.InterviewDetailResponseDto;
 import ssafy.i13e206.interview.dto.InterviewHistoryResponseDto;
-import ssafy.i13e206.interview.dto.PTInterviewDetailResponseDto;
 import ssafy.i13e206.interview.service.InterviewHistoryService;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/interview/history")
@@ -35,12 +32,13 @@ public class InterviewHistoryController {
         }
     }
 
-
-    @GetMapping("/pt/{interviewUuid}")
-    public ResponseEntity<ApiResponse<PTInterviewDetailResponseDto>> getPTInterviewDetail(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String interviewUuid) {
+    @GetMapping("/{interviewUuid}")
+    public ResponseEntity<ApiResponse<InterviewDetailResponseDto>> getInterviewDetail(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String interviewUuid) {
         try {
-            PTInterviewDetailResponseDto ptInterviewDetail = interviewHistoryService.getPTInterviewDetail(userDetails.getUsername(), interviewUuid);
-            return ResponseEntity.ok(ApiResponse.success("면접 이력을 성공적으로 조회했습니다.", ptInterviewDetail));
+            InterviewDetailResponseDto interviewDetail = interviewHistoryService.getInterviewDetail(userDetails.getUsername(), interviewUuid);
+            return ResponseEntity.ok(ApiResponse.success("면접 상세 이력을 성공적으로 조회했습니다.", interviewDetail));
         }
         catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -53,12 +51,6 @@ public class InterviewHistoryController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error(500, "server error!"));
         }
-    }
-
-    @GetMapping("/competency/{interviewUuid}")
-    public ResponseEntity<ApiResponse<InterviewDetailResponseDto>> getInterviewDetail(@PathVariable String interviewUuid) {
-        InterviewDetailResponseDto result = interviewHistoryService.getDetailInterview(interviewUuid);
-        return ResponseEntity.ok(ApiResponse.success("인터뷰 조회가 완료되었습니다.", result));
     }
 
     @DeleteMapping("/{interviewUuid}")
