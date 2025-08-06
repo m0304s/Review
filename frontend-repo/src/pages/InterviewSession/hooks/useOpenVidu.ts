@@ -5,9 +5,7 @@ import { createSession, createToken } from '@/pages/InterviewSession/api/intervi
 /** 토큰에 /openvidu 경로만 주입. 쿼리는 그대로 유지 */
 function fixOpenViduToken(raw: string) {
   try {
-    // wss://host:port?sessionId=...&token=...  또는  wss://host:port/openvidu?...
     if (raw.includes('/openvidu')) return raw;
-    // '?' 앞에만 /openvidu 삽입 (쿼리 보존)
     return raw.replace(/^(wss:\/\/[^?]+)\?/, '$1/openvidu?');
   } catch {
     return raw;
@@ -15,7 +13,9 @@ function fixOpenViduToken(raw: string) {
 }
 
 export function useOpenVidu(mySessionId: string, myUserName: string) {
+  // ✅ 모든 훅은 커스텀 훅 본문 내부에서만 호출
   const ovRef = useRef<OpenVidu | null>(null);
+  const joiningRef = useRef<boolean>(false);                 // ⬅ 여기로 이동
   const [session, setSession] = useState<Session | null>(null);
   const [publisher, setPublisher] = useState<Publisher | null>(null);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
@@ -31,6 +31,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       setSession(null);
       setPublisher(null);
       setSubscribers([]);
+      joiningRef.current = false; // 안전 초기화
     }
   };
 
@@ -54,23 +55,25 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
 
   const joinSession = async () => {
     if (session) return;
-    if (!ovRef.current) ovRef.current = new OpenVidu();
-
-    const newSession = ovRef.current.initSession();
-
-    newSession.on('streamCreated', (e) => {
-      const subscriber = newSession.subscribe(e.stream, undefined);
-      setSubscribers((prev) => [...prev, subscriber]);
-    });
-    newSession.on('streamDestroyed', (e) => {
-      setSubscribers((prev) => prev.filter((s) => s.stream.streamId !== e.stream.streamId));
-    });
-    newSession.on('reconnecting', () => console.warn('[OV] reconnecting...'));
-    newSession.on('reconnected', () => console.info('[OV] reconnected'));
-    newSession.on('sessionDisconnected', (e) => console.warn('[OV] disconnected:', e.reason));
+    if (joiningRef.current) return;   // StrictMode/중복 호출 가드
+    joiningRef.current = true;
 
     try {
-      // 1) 퍼블리셔 먼저 생성 → 프리뷰 즉시 표시
+      if (!ovRef.current) ovRef.current = new OpenVidu();
+      const newSession = ovRef.current.initSession();
+
+      newSession.on('streamCreated', (e) => {
+        const subscriber = newSession.subscribe(e.stream, undefined);
+        setSubscribers((prev) => [...prev, subscriber]);
+      });
+      newSession.on('streamDestroyed', (e) => {
+        setSubscribers((prev) => prev.filter((s) => s.stream.streamId !== e.stream.streamId));
+      });
+      newSession.on('reconnecting', () => console.warn('[OV] reconnecting...'));
+      newSession.on('reconnected', () => console.info('[OV] reconnected'));
+      newSession.on('sessionDisconnected', (e) => console.warn('[OV] disconnected:', e.reason));
+
+      // 1) 퍼블리셔 선생성(로컬 프리뷰)
       const localPublisher = await ovRef.current.initPublisherAsync(undefined, {
         audioSource: undefined,
         videoSource: undefined,
@@ -83,17 +86,19 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
       });
       setPublisher(localPublisher);
 
-      // 2) 토큰으로 연결 (경로 보정된 토큰 사용)
+      // 2) 토큰 획득(경로 보정 포함) 후 연결
       const token = await getToken(mySessionId);
       await newSession.connect(token, { clientData: myUserName });
 
-      // 3) 연결 후 publish
+      // 3) 연결 성립 후 publish
       await newSession.publish(localPublisher);
 
       setSession(newSession);
     } catch (err) {
       console.error('세션 연결 실패:', err);
       throw err;
+    } finally {
+      joiningRef.current = false;
     }
   };
 
