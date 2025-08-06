@@ -52,7 +52,7 @@ public class AuthService {
     private final CustomUserDetailsService userDetailsService;
 
 
-    private static final long CODE_EXPIRATION_SECONDS = 600;
+    private static final long CODE_EXPIRATION_SECONDS = 180;
 
     public LoginResponseDto login(LoginRequestDto loginDto) {
         // Authentication 객체 생성
