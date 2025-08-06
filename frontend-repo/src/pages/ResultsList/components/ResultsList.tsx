@@ -1,7 +1,11 @@
 // src/components/results/list/ResultsList.tsx
+import { useState } from 'react';
 import { format } from 'date-fns';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Card from '@/shared/components/Card';
 import Button from '@/shared/components/Button';
+import Modal from '@/shared/components/Modal';
+import { deleteInterviewAPI } from '@/shared/api/results';
 import type { InterviewResultSummary } from '@/shared/types/result';
 
 interface ResultsListProps {
@@ -18,6 +22,63 @@ const typeColorMap: { [key: string]: string } = {
 };
 
 const ResultsList = ({ results, currentPage, totalPages, onPageChange }: ResultsListProps) => {
+  const [deleteModal, setDeleteModal] = useState<{
+    isOpen: boolean;
+    interviewUuid: string;
+    enterpriseName: string;
+  }>({ isOpen: false, interviewUuid: '', enterpriseName: '' });
+  const [successModal, setSuccessModal] = useState<{
+    isOpen: boolean;
+    message: string;
+  }>({ isOpen: false, message: '' });
+
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteInterviewAPI,
+    onSuccess: (response) => {
+      // 성공 시 캐시 무효화하여 목록 새로고침
+      queryClient.invalidateQueries({ queryKey: ['results'] });
+      
+      // 삭제 확인 모달 닫기
+      setDeleteModal({ isOpen: false, interviewUuid: '', enterpriseName: '' });
+      
+      // 성공 메시지 모달 표시
+      setSuccessModal({ 
+        isOpen: true, 
+        message: (response as any)?.message || '면접 이력이 성공적으로 삭제되었습니다.' 
+      });
+    },
+    onError: (error) => {
+      // 삭제 확인 모달 닫기
+      setDeleteModal({ isOpen: false, interviewUuid: '', enterpriseName: '' });
+      
+      // 에러 메시지 모달 표시
+      setSuccessModal({ 
+        isOpen: true, 
+        message: '삭제 중 오류가 발생했습니다. 다시 시도해 주세요.' 
+      });
+      console.error('Delete error:', error);
+    }
+  });
+
+  const handleDeleteClick = (interviewUuid: string, enterpriseName: string) => {
+    setDeleteModal({ isOpen: true, interviewUuid, enterpriseName });
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteModal.interviewUuid) {
+      deleteMutation.mutate(deleteModal.interviewUuid);
+    }
+  };
+
+  const handleCloseDeleteModal = () => {
+    setDeleteModal({ isOpen: false, interviewUuid: '', enterpriseName: '' });
+  };
+
+  const handleCloseSuccessModal = () => {
+    setSuccessModal({ isOpen: false, message: '' });
+  };
   
   if (results.length === 0) {
     return (
@@ -84,6 +145,13 @@ const ResultsList = ({ results, currentPage, totalPages, onPageChange }: Results
                 >
                   상세 분석 보기
                 </Button>
+                <Button
+                  onClick={() => handleDeleteClick(result.interviewUuid, result.enterpriseName)}
+                  variant="outline"
+                  className="w-full sm:w-auto text-red-600 border-red-300 hover:bg-red-50 hover:border-red-400"
+                >
+                  삭제
+                </Button>
               </div>
             </div>
           </Card>
@@ -116,6 +184,61 @@ const ResultsList = ({ results, currentPage, totalPages, onPageChange }: Results
           </Button>
         </div>
       )}
+
+      {/* 삭제 확인 모달 */}
+      <Modal
+        isOpen={deleteModal.isOpen}
+        onClose={handleCloseDeleteModal}
+        title="면접 결과 삭제"
+        size="md"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-600">
+            <span className="font-semibold">{deleteModal.enterpriseName}</span>의 면접 결과를 삭제하시겠습니까?
+          </p>
+          <p className="text-sm text-red-600">
+            삭제된 면접 결과는 복구할 수 없습니다.
+          </p>
+          <div className="flex gap-3 pt-4">
+            <Button
+              onClick={handleCloseDeleteModal}
+              variant="outline"
+              className="flex-1"
+            >
+              취소
+            </Button>
+            <Button
+              onClick={handleConfirmDelete}
+              variant="primary"
+              className="flex-1 bg-red-600 hover:bg-red-700"
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? '삭제 중...' : '삭제'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* 성공/에러 메시지 모달 */}
+      <Modal
+        isOpen={successModal.isOpen}
+        onClose={handleCloseSuccessModal}
+        title="알림"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-600">{successModal.message}</p>
+          <div className="pt-4">
+            <Button
+              onClick={handleCloseSuccessModal}
+              variant="primary"
+              className="w-full"
+            >
+              확인
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -73,3 +73,15 @@ export const getResultDetailAPI = async (
   
   return undefined;
 };
+
+/**
+ * 면접 기록을 삭제하는 API
+ */
+export const deleteInterviewAPI = async (interviewUuid: string) => {
+  console.log(`🚀 Calling API: DELETE /interview/history/${interviewUuid}`);
+  
+  const response = await apiClient.delete(`/interview/history/${interviewUuid}`);
+  console.log('📥 Delete API Response:', response);
+  
+  return response;
+};
