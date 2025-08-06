@@ -131,43 +131,48 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
   // 훅 순서 변경: useReducer 다음에 useOpenVidu 호출
   const { publisher, joinSession, leaveSession } = useOpenVidu(interviewUuid || '', myUserName);
 
-  // --- API 연동을 위한 useMutation ---
-  const { mutate: startInterviewMutation, isPending: isStarting } = useMutation({
-    mutationFn: startInterview,
-    onSuccess: (data) => {
-      const firstQuestion: Question = {
-        questionUuid: data.questionUuid,
-        question: data.title,
-        parentUuid: null, questionNumber: 1, purpose: '', suggestedAnswer: '', userUuid: '',
-        interviewUuid: data.interviewUuid,
-      };
-      dispatch({ type: 'START_SUCCESS', payload: { interviewUuid: data.interviewUuid, question: firstQuestion } });
+  // --- 첫 질문 생성 ---
+  const { mutate: generateFirstQuestionMutation, isPending: isGeneratingQuestion } = useMutation({
+    mutationFn: generateQuestions,
+    onSuccess: (data, interviewUuid) => {
+      if (data.nextQuestion) {
+        dispatch({ type: 'START_SUCCESS', payload: { interviewUuid, question: data.nextQuestion } });
+      } else {
+        dispatch({ type: 'START_FAILURE', payload: '첫 질문을 받아오지 못했습니다.' });
+      }
     },
     onError: (err) => dispatch({ type: 'START_FAILURE', payload: err.message }),
   });
 
+  // --- 면접 시작 (interviewUuid만 받아옴) ---
+  const { mutate: startInterviewMutation, isPending: isStarting } = useMutation({
+    mutationFn: startInterview,
+    onSuccess: (data) => {
+      // 성공적으로 interviewUuid를 받으면, 즉시 첫 질문 생성을 요청합니다.
+      generateFirstQuestionMutation(data.interviewUuid);
+    },
+    onError: (err) => dispatch({ type: 'START_FAILURE', payload: err.message }),
+  });
+
+  // --- 다음 질문으로 넘어가기 ---
   const { mutate: nextQuestionMutation, isPending: isSubmitting } = useMutation({
     mutationFn: async () => {
       if (!interviewUuid || !currentQuestion || !recordingId) {
         throw new Error('필수 정보가 없습니다.');
       }
-      // 1. 녹화 중지
       await stopRecording(recordingId);
-      // 2. 답변 제출
       await submitAnswer({
         interviewUuid,
         questionUuid: currentQuestion.questionUuid,
         recordingId,
       });
-      // 3. 다음 질문 생성/요청
       const response = await generateQuestions(interviewUuid);
-      return response.nextQuestion;
+      return response;
     },
-    onSuccess: (nextQuestion) => {
-      if (nextQuestion) {
-        dispatch({ type: 'NEXT_QUESTION_SUCCESS', payload: nextQuestion });
+    onSuccess: (data) => {
+      if (data.nextQuestion) {
+        dispatch({ type: 'NEXT_QUESTION_SUCCESS', payload: data.nextQuestion });
       } else {
-        // 받을 질문이 없으면 면접 종료
         dispatch({ type: 'COMPLETE_INTERVIEW' });
       }
     },
@@ -212,13 +217,38 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
 
   const handleStartInterview = useCallback(() => {
     dispatch({ type: 'START_INITIATED' });
-    startInterviewMutation({
+    const typeMap: { [key: string]: string } = {
+      'tech': 'JOB',
+      'presentation': 'PT',
+      'behavioral': 'TENACITY',
+    };
+    const backendInterviewType = typeMap[settings.interviewType] || 'JOB';
+
+    // API로 전송할 payload 객체를 동적으로 구성합니다.
+    const payload: {
+      recruitUuid: string;
+      interviewType: string;
+      resumeUuid?: string;
+      portfolioUuid?: string;
+      scriptFileUuid?: string;
+    } = {
       recruitUuid: settings.recruitUuid,
-      interviewType: settings.interviewType,
-      resumeUuid: settings.resumeUuid || undefined,
-      portfolioUuid: settings.portfolioUuid || undefined,
-      scriptFileUuid: settings.scriptFileUuid || undefined,
-    });
+      interviewType: backendInterviewType,
+    };
+
+    // 각 UUID가 유효한 값일 때만 payload에 추가합니다.
+    if (settings.resumeUuid) {
+      payload.resumeUuid = settings.resumeUuid;
+    }
+    if (settings.portfolioUuid) {
+      payload.portfolioUuid = settings.portfolioUuid;
+    }
+    if (settings.scriptFileUuid) {
+      payload.scriptFileUuid = settings.scriptFileUuid;
+    }
+
+    console.log('면접 시작 요청 데이터:', payload);
+    startInterviewMutation(payload);
   }, [settings, startInterviewMutation]);
 
   const handleNextQuestion = () => {
@@ -248,8 +278,12 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
       );
     }
 
-    if (step === 'starting' || isStarting || step === 'submitting' || isSubmitting) {
-      const message = step === 'submitting' || isSubmitting ? '답변 제출 중...' : '면접 시작 중...';
+    if (step === 'starting' || isStarting || isGeneratingQuestion || step === 'submitting' || isSubmitting) {
+      let message = '처리 중...';
+      if (isStarting) message = '면접 세션 생성 중...';
+      if (isGeneratingQuestion) message = '첫 질문 생성 중...';
+      if (step === 'submitting' || isSubmitting) message = '답변 제출 중...';
+      
       return <div className="text-center text-gray-600"><Loader className="w-12 h-12 animate-spin mx-auto mb-4" />{message}</div>;
     }
     if (step === 'error') {

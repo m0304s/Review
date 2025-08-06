@@ -81,18 +81,13 @@ export const uploadFilesAPI = async (
       formData.append('fileType', type);
     });
     
-    console.log('Sending FormData:', {
-      enterpriseName: company,
-      position: job,
-      files: files.map(f => f.name),
-      fileType: fileTypes
-    });
+    // [추가] FormData 내용 확인을 위한 콘솔 로그
+    console.log('백엔드로 전송되는 파일 업로드 데이터 (FormData):');
+    for (const [key, value] of formData.entries()) {
+      console.log(`  ${key}:`, value);
+    }
     
-    const response = await apiClient.post('/api/files', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const response = await apiClient.post('/api/files', formData);
     // apiClient가 이미 response.data를 반환하므로, 실제 데이터는 response.result에 있을 가능성이 높음
     return response.result;
   } catch (error) {
