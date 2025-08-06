@@ -32,7 +32,7 @@ public class ScriptFile {
     @Column(length = 255, nullable = false)
     private String fileName;
 
-    @Column(name= "script_url", length = 255, nullable = false)
+    @Column(name= "script_url", length = 500, nullable = false)
     private String scriptUrl;
 
     @Lob
