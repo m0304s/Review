@@ -8,20 +8,20 @@ import {
   createAnswerAttempt,
   startRecording,
   stopRecording,
+  submitAnswer, // submitAnswer import
+  generateQuestions, // generateQuestions import
 } from '@/pages/InterviewSession/api/interview';
 import ProgressBar from './ProgressBar';
 import CompletionScreen from './CompletionScreen';
 import PTInterviewLayout from './PTInterviewLayout';
-import type { Question } from '@/shared/types/interview';
+import type { Question, InterviewSettings } from '@/shared/types/interview';
 import { motion } from 'framer-motion';
 import { Video, Loader, AlertTriangle, Timer, PlayCircle } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
-import { useSearchParams } from 'react-router-dom';
 
 interface InterviewSessionProps {
-  interviewType: 'TENACITY' | 'JOB' | 'PT';
-  sessionId: string;
+  settings: InterviewSettings;
 }
 
 // --- 상태 및 리듀서 재설계 ---
@@ -123,13 +123,13 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
 };
 
 
-export default function InterviewSession({ interviewType, sessionId }: InterviewSessionProps) {
-  const [searchParams] = useSearchParams();
+export default function InterviewSession({ settings }: InterviewSessionProps) {
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
-  const { publisher, joinSession, leaveSession } = useOpenVidu(sessionId, myUserName);
-
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, currentQuestion, currentQuestionIndex, remainingTime, interviewUuid, error, recordingId } = state;
+  
+  // 훅 순서 변경: useReducer 다음에 useOpenVidu 호출
+  const { publisher, joinSession, leaveSession } = useOpenVidu(interviewUuid || '', myUserName);
 
   // --- API 연동을 위한 useMutation ---
   const { mutate: startInterviewMutation, isPending: isStarting } = useMutation({
@@ -177,14 +177,18 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   // --- OpenVidu 세션 및 녹화 관리 ---
   useEffect(() => {
-    joinSession();
+    if (interviewUuid) {
+      joinSession();
+    }
     return () => {
-      if (state.recordingId) {
-        stopRecording(state.recordingId);
+      if (recordingId) {
+        stopRecording(recordingId);
       }
-      leaveSession();
+      if (interviewUuid) {
+        leaveSession();
+      }
     };
-  }, [joinSession, leaveSession, state.recordingId]);
+  }, [joinSession, leaveSession, interviewUuid, recordingId]);
 
   useEffect(() => {
     if (step === 'answering' && interviewUuid && currentQuestion && !recordingId) {
@@ -208,19 +212,14 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   const handleStartInterview = useCallback(() => {
     dispatch({ type: 'START_INITIATED' });
-    const recruitUuid = searchParams.get('recruitUuid');
-    if (!recruitUuid) {
-      dispatch({ type: 'START_FAILURE', payload: 'Recruit UUID가 없습니다.' });
-      return;
-    }
     startInterviewMutation({
-      recruitUuid,
-      interviewType,
-      resumeUuid: searchParams.get('resumeUuid') || undefined,
-      portfolioUuid: searchParams.get('portfolioUuid') || undefined,
-      scriptFileUuid: searchParams.get('scriptFileUuid') || undefined,
+      recruitUuid: settings.recruitUuid,
+      interviewType: settings.interviewType,
+      resumeUuid: settings.resumeUuid || undefined,
+      portfolioUuid: settings.portfolioUuid || undefined,
+      scriptFileUuid: settings.scriptFileUuid || undefined,
     });
-  }, [searchParams, startInterviewMutation, interviewType]);
+  }, [settings, startInterviewMutation]);
 
   const handleNextQuestion = () => {
     dispatch({ type: 'SUBMIT_INITIATED' });
@@ -229,8 +228,8 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   // --- 렌더링 로직 ---
 
-  if (interviewType === 'PT') return <PTInterviewLayout />;
-  if (step === 'complete') return <CompletionScreen resultId={sessionId} interviewType={interviewType} />;
+  if (settings.interviewType === 'presentation') return <PTInterviewLayout />;
+  if (step === 'complete') return <CompletionScreen resultId={interviewUuid} interviewType={settings.interviewType} />;
 
   const renderContent = () => {
     if (step === 'ready') {
@@ -291,7 +290,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
         <p className="text-gray-600">실제 면접과 같이 자세를 바르게 하고, 카메라를 응시하며 답변해주세요.</p>
         {error && <p className="text-red-500 mt-2">에러: {error}</p>}
         <div className="mt-6">
-          <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={10} />
+          <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={settings.questionCount} />
         </div>
       </header>
       <main className="flex-grow flex items-center justify-center max-w-6xl mx-auto w-full">

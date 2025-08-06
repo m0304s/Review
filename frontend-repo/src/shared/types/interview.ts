@@ -1,5 +1,20 @@
 // src/types/interview.ts
 
+/** ---------- 프론트엔드에서 사용하는 데이터 구조 ---------- */
+
+// 면접 설정 페이지에서 다음 페이지로 전달되는 설정 값 모음
+export interface InterviewSettings {
+  interviewType: string;
+  recruitUuid: string;
+  companyName: string;
+  jobName: string;
+  questionCount: number;
+  resumeUuid?: string | null;
+  portfolioUuid?: string | null;
+  scriptFileUuid?: string | null;
+}
+
+
 /** ---------- 실제 DB/백엔드 연동 타입 ---------- */
 export interface Question {
   questionUuid: string;
