@@ -54,13 +54,7 @@ export default function InterviewGuideContent() {
     };
     try {
       // 2. API 호출
-      const token = localStorage.getItem('access_token');
-      const res = await apiClient.post('/api/interview/start', startPayload,{
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
+      const res = await apiClient.post('/api/interview/start', startPayload);
       console.log('면접 시작 API 응답:', res.data);
   
       // 3. 응답값에서 interviewUuid 등 필요한 값 추출
