@@ -8,9 +8,7 @@ import { CheckCircle, AlertTriangle, Play } from 'lucide-react';
 import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
 import Button from '@/shared/components/Button';
-
 import apiClient from '@/shared/api/client';
-
 
 const GuideItem = ({ children }: { children: React.ReactNode }) => (
   <li className="flex items-start">
@@ -19,93 +17,170 @@ const GuideItem = ({ children }: { children: React.ReactNode }) => (
   </li>
 );
 
-const Section = ({ title, children }: { title: string, children: React.ReactNode }) => (
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <motion.div
-  className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200"
-  initial={{ opacity: 0, y: 20 }}
-  animate={{ opacity: 1, y: 0 }}
-  transition={{ duration: 0.5 }}
+    className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200"
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.5 }}
   >
     <h2 className="text-2xl font-bold text-gray-800 mb-6">{title}</h2>
     {children}
   </motion.div>
 );
 
+// AxiosResponse | body 모두 안전하게 다루기 위한 유틸
+function unwrap<T = any>(res: any): T {
+  return 'data' in res ? res.data : res;
+}
+
 export default function InterviewGuideContent() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
-  
+  const [sessionInfo, setSessionInfo] = useState<{ interviewUuid?: string; interviewSetUuid?: string }>({});
+
+  // --- URL 파라미터 수집 ---
   const interviewType = searchParams.get('type') || '직무';
   const job = searchParams.get('job') || 'N/A';
   const company = searchParams.get('company') || 'N/A';
   const count = searchParams.get('count') || '5';
-  
+
+  const recruitUuid = searchParams.get('recruitUuid') || '';
+  const resumeUuid = searchParams.get('resumeUuid') || '';
+  const portfolioUuid = searchParams.get('portfolioUuid') || '';
+  const scriptFileUuid = searchParams.get('scriptFileUuid') || '';
+
+  const interviewTypeMap: Record<string, string> = {
+    tech: 'JOB',
+    직무: 'JOB',
+    presentation: 'PT',
+    pt: 'PT',
+    behavioral: 'TENACITY',
+    인성: 'TENACITY',
+  };
+  const backendInterviewType = interviewTypeMap[interviewType] || 'JOB';
+
+  // 초기 유입값 확인
+  useEffect(() => {
+    console.log('[Guide] Query params:', {
+      type: interviewType,
+      job,
+      company,
+      count,
+      recruitUuid,
+      resumeUuid,
+      portfolioUuid,
+      scriptFileUuid,
+      backendInterviewType,
+    });
+  }, [interviewType, job, company, count, recruitUuid, resumeUuid, portfolioUuid, scriptFileUuid, backendInterviewType]);
+
+  const handleReadyChange = (ready: boolean) => {
+    console.log('[DeviceTest] ready:', ready);
+    setIsReady(ready);
+  };
+
+  // --- 면접 시작 ---
   const handleStartInterview = async () => {
-    console.log(">>> 면접 시작 버튼 클릭")
-    if (!isReady) return;
+    console.log('>>> [Start] 면접 시작 버튼 클릭');
+    if (!isReady) {
+      console.warn('>>> [Start] 장비 미준비 상태로 요청 방지');
+      return;
+    }
+
+    const payload: Record<string, any> = { interviewType: backendInterviewType };
+    if (recruitUuid) payload.recruitUuid = recruitUuid;
+    if (resumeUuid) payload.resumeUuid = resumeUuid;
+    if (portfolioUuid) payload.portfolioUuid = portfolioUuid;
+    if (scriptFileUuid) payload.scriptFileUuid = scriptFileUuid;
+
+    console.log('>>> [Start] 요청 payload:', payload);
+
     try {
-      // 1. 목 데이터 선언
-      const startPayload = {
-        "recruitUuid": "76b3e483-121b-4e99-b1b9-4857617de406",
-        "resumeUuid": "71785a74-a36e-4e8c-9ed0-e8bb110a0c60",
-        "portfolioUuid": "",
-        "scriptFileUuid": "",
-        "interviewType": "JOB" 
-      };
-      console.log(">>> API 호출 시도")
-      
-      // 2. API 호출
-      const res = await apiClient.post('/api/interview/start', startPayload, {
-        withCredentials: true,
-      });
-      console.log('면접 시작 API 응답:', res);
-  
-      // 3. 응답값에서 interviewUuid 등 필요한 값 추출
-      const interviewUuid = res.data.result.interviewUuid;
-      console.log('면접 세션 UUID:', interviewUuid);
-      // 이후 interviewUuid를 다음 단계로 넘기거나 화면 상태로 저장!
-      // (예: setInterviewUuid(interviewUuid))
-      
-      // 4. 질문 생성 API 호출
-      const questionRes = await apiClient.post('/api/interview/generateQuestions', {
-        interviewUuid
-      });
-      // 질문 리스트 추출 (API 응답 구조에 따라 맞춤)
-      const questions = questionRes.data.result.questions;
-      const interviewSetUuid = questionRes.data.result.interviewSetUuid;
+      // 1) 세션 생성
+      const resRaw = await apiClient.post('/api/interview/start', payload, { withCredentials: true });
+      const res = unwrap(resRaw);
+      console.log('>>> [Start] API 응답 바디:', res);
 
-      const question_one = questionRes.data.result.questions.id;
-      const question_two = questionRes.data.result.questions.followUps.id[0];
-      const question_three = questionRes.data.result.questions.followUps.id[1];
+      const interviewUuid: string | undefined = res?.result?.interviewUuid;
+      console.log('>>> [Start] interviewUuid:', interviewUuid);
 
-      console.log("질문 생성 결과:", questions);
-      console.log("면접 세트 UUID:", interviewSetUuid);
-      console.log("첫 번째 질문 ID:", question_one);
-      console.log("첫 번째 질문의 후속 질문 ID 1:", question_two);
-      console.log("첫 번째 질문의 후속 질문 ID 2:", question_three);
-      // 5. 다음 단계로 넘어가려면…(예시)
-      setCountdown(10);
+      if (!interviewUuid) {
+        throw new Error('interviewUuid가 응답에 없습니다.');
+      }
 
-      // 또는 다음 API 호출 등
-  
+      // 2) 질문 생성
+      const qResRaw = await apiClient.post(
+        '/api/interview/generateQuestions',
+        { interviewUuid },
+        { withCredentials: true }
+      );
+      const qRes = unwrap(qResRaw);
+      console.log('>>> [Question] API 응답 바디:', qRes);
+
+      const questions = qRes?.result?.questions;
+      const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
+
+      // 첫 질문/후속 질문 안전 추출
+      const first = Array.isArray(questions) ? questions[0] : questions;
+      const firstQuestionId = first?.id ?? first?.questionUuid;
+      const follow1 = first?.followUps?.[0]?.id ?? first?.followUps?.[0]?.questionUuid;
+      const follow2 = first?.followUps?.[1]?.id ?? first?.followUps?.[1]?.questionUuid;
+
+      console.log('>>> [Question] questions:', questions);
+      console.log('>>> [Question] interviewSetUuid:', interviewSetUuid);
+      console.log('>>> [Question] 첫 질문 ID:', firstQuestionId);
+      console.log('>>> [Question] 후속 질문 ID #1:', follow1);
+      console.log('>>> [Question] 후속 질문 ID #2:', follow2);
+
+      setSessionInfo({ interviewUuid, interviewSetUuid });
+      setCountdown(5);
     } catch (e) {
-      console.error('면접 세션 생성 실패:', e);
+      console.error('XXX [Error] 면접 세션 생성/질문 생성 실패:', e);
       alert('면접 세션 생성에 실패했습니다.');
     }
   };
 
+  // 카운트다운 완료 시 이동
   useEffect(() => {
     if (countdown === null) return;
     if (countdown === 0) {
-      navigate(`/interview/session?type=${interviewType}&job=${job}&company=${company}&count=${count}`);
+      const { interviewUuid, interviewSetUuid } = sessionInfo;
+      console.log('>>> [Navigate] /interview/session 이동', { interviewUuid, interviewSetUuid });
+
+      const qs =
+        `/interview/session?type=${encodeURIComponent(interviewType)}&job=${encodeURIComponent(job)}&company=${encodeURIComponent(company)}&count=${encodeURIComponent(
+          count
+        )}` +
+        (recruitUuid ? `&recruitUuid=${encodeURIComponent(recruitUuid)}` : '') +
+        (resumeUuid ? `&resumeUuid=${encodeURIComponent(resumeUuid)}` : '') +
+        (portfolioUuid ? `&portfolioUuid=${encodeURIComponent(portfolioUuid)}` : '') +
+        (scriptFileUuid ? `&scriptFileUuid=${encodeURIComponent(scriptFileUuid)}` : '') +
+        (interviewUuid ? `&interviewUuid=${encodeURIComponent(interviewUuid)}` : '') +
+        (interviewSetUuid ? `&interviewSetUuid=${encodeURIComponent(interviewSetUuid)}` : '');
+
+      navigate(qs);
       return;
     }
-    const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+    const timer = setTimeout(() => setCountdown((v) => (v === null ? null : v - 1)), 1000);
     return () => clearTimeout(timer);
-  }, [countdown, navigate, interviewType, job, company, count]);
-  
+  }, [
+    countdown,
+    navigate,
+    interviewType,
+    job,
+    company,
+    count,
+    recruitUuid,
+    resumeUuid,
+    portfolioUuid,
+    scriptFileUuid,
+    sessionInfo,
+  ]);
+
   return (
     <main className="px-4 py-10 bg-gray-50">
       <div className="max-w-4xl mx-auto space-y-8">
@@ -124,7 +199,9 @@ export default function InterviewGuideContent() {
                   {section.title}
                 </h3>
                 <ul className="space-y-2 pl-7">
-                  {section.items.map((item, index) => <GuideItem key={index}>{item}</GuideItem>)}
+                  {section.items.map((item, index) => (
+                    <GuideItem key={index}>{item}</GuideItem>
+                  ))}
                 </ul>
               </div>
             ))}
@@ -133,7 +210,7 @@ export default function InterviewGuideContent() {
 
         {/* Step 2: Device Test */}
         <Section title="2. 장비 확인">
-           <DeviceTestSection onReadyChange={setIsReady} />
+          <DeviceTestSection onReadyChange={handleReadyChange} />
         </Section>
 
         {/* Step 3: Start Interview */}
@@ -145,11 +222,11 @@ export default function InterviewGuideContent() {
                 {company} / {job} ({interviewType} 면접, {count}개 질문)
               </p>
             </div>
-            
+
             <div className="mt-4">
               <Button onClick={handleStartInterview} disabled={!isReady} size="lg" className="w-full md:w-auto">
                 <Play className="mr-2" />
-                {isReady ? "면접 시작하기" : "장비 확인 필요"}
+                {isReady ? '면접 시작하기' : '장비 확인 필요'}
               </Button>
             </div>
 
@@ -159,10 +236,23 @@ export default function InterviewGuideContent() {
                 <p>카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</p>
               </div>
             )}
-             <div className="text-center pt-4">
-                <Button onClick={() => navigate(`/interview/session?type=${interviewType}&job=${job}&company=${company}&count=${count}`)} size="sm" variant="ghost">
-                 (테스트) 장비 확인 없이 시작
-                </Button>
+
+            <div className="text-center pt-4">
+              <Button
+                onClick={() =>
+                  navigate(
+                    `/interview/session?type=${interviewType}&job=${job}&company=${company}&count=${count}` +
+                      (recruitUuid ? `&recruitUuid=${recruitUuid}` : '') +
+                      (resumeUuid ? `&resumeUuid=${resumeUuid}` : '') +
+                      (portfolioUuid ? `&portfolioUuid=${portfolioUuid}` : '') +
+                      (scriptFileUuid ? `&scriptFileUuid=${scriptFileUuid}` : '')
+                  )
+                }
+                size="sm"
+                variant="ghost"
+              >
+                (테스트) 장비 확인 없이 시작
+              </Button>
             </div>
           </div>
         </Section>
@@ -171,19 +261,15 @@ export default function InterviewGuideContent() {
       {/* Countdown Modal */}
       {countdown !== null && (
         <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
-          <motion.div
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-center text-white"
-            >
+          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center text-white">
             <p className="text-3xl font-semibold mb-4">잠시 후 면접이 시작됩니다.</p>
-            <motion.p 
+            <motion.p
               key={countdown}
               initial={{ scale: 1.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.5 }}
               className="text-9xl font-bold"
-              >
+            >
               {countdown}
             </motion.p>
           </motion.div>
