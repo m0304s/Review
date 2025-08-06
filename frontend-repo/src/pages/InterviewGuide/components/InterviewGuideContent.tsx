@@ -46,16 +46,16 @@ export default function InterviewGuideContent() {
     if (!isReady) return;
     // 1. 목 데이터 선언
     const startPayload = {
-      "recruitUuid": "027d4065-352f-45d7-8078-444ef6543163",
-      "resumeUuid": "816745c2-5069-4f29-b4de-29a947477d1e",
-      "portfolioUuid": "79a8bf21-a55b-4386-881c-1b1475c0fadd",
-      "scriptFileUuid": "ca49af43-d7cd-4cd2-b1b7-d0a4346ff831",
+      "recruitUuid": "76b3e483-121b-4e99-b1b9-4857617de406",
+      "resumeUuid": "71785a74-a36e-4e8c-9ed0-e8bb110a0c60",
+      "portfolioUuid": "",
+      "scriptFileUuid": "",
       "interviewType": "JOB" 
     };
     try {
       // 2. API 호출
       const res = await apiClient.post('/api/interview/start', startPayload);
-      console.log('면접 시작 API 응답:', res.data);
+      console.log('면접 시작 API 응답:', res);
   
       // 3. 응답값에서 interviewUuid 등 필요한 값 추출
       const interviewUuid = res.data.result.interviewUuid;
