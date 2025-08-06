@@ -1,31 +1,42 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
-import { createSession, createToken } from '@/pages/InterviewSession/api/interview';
 
-export function useOpenVidu(mySessionId: string, myUserName: string) {
-  /** 1) 단 한 번만 만들도록 ref를 null로 시작 */
+export function useOpenVidu(myUserName: string) {
   const ovRef = useRef<OpenVidu | null>(null);
+  const sessionRef = useRef<Session | null>(null);
 
-  const [session,     setSession]     = useState<Session   | null>(null);
-  const [publisher,   setPublisher]   = useState<Publisher | null>(null);
+  const [publisher, setPublisher] = useState<Publisher | null>(null);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
 
-  /** 2) 윈도우 언로드 시 정리(1회만 등록) */
+  const leaveSession = useCallback(() => {
+    const session = sessionRef.current;
+    if (session) {
+      session.disconnect();
+    }
+    sessionRef.current = null;
+    setPublisher(null);
+    setSubscribers([]);
+  }, []);
+
   useEffect(() => {
-    console.log("[useOpenVidu] session:", session);
-    console.log("[useOpenVidu] publisher:", publisher);
-    console.log("[useOpenVidu] subscribers:", subscribers);
     const handleUnload = () => leaveSession();
     window.addEventListener('beforeunload', handleUnload);
-    return () => window.removeEventListener('beforeunload', handleUnload);
-  }, [session, publisher, subscribers]);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+    };
+  }, [leaveSession]);
 
-  /** 3) 세션 참여 */
-  const joinSession = async () => {
-    if (session) return;
-    if (!ovRef.current) ovRef.current = new OpenVidu();
+  const joinSession = useCallback(async (sessionId: string, token: string) => {
+    if (sessionRef.current) {
+      console.warn('이미 세션에 참여했습니다.');
+      return;
+    }
+    if (!ovRef.current) {
+      ovRef.current = new OpenVidu();
+    }
 
     const newSession = ovRef.current.initSession();
+    sessionRef.current = newSession;
 
     newSession.on('streamCreated', (e) => {
       const subscriber = newSession.subscribe(e.stream, undefined);
@@ -43,11 +54,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
     });
 
     try {
-      const token = await getToken(mySessionId);
-      // 1. 세션에 연결. 이 Promise가 완료된 후에 다음 작업을 수행합니다.
       await newSession.connect(token, { clientData: myUserName });
-
-      // 2. 세션이 성공적으로 연결된 후, Publisher를 초기화합니다.
       const newPublisher = await ovRef.current.initPublisherAsync(undefined, {
         audioSource: undefined,
         videoSource: undefined,
@@ -58,33 +65,15 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
         insertMode: 'APPEND',
         mirror: false,
       });
-
-      // 3. Publisher를 세션에 발행합니다.
       await newSession.publish(newPublisher);
-
-      // 4. 모든 작업이 성공적으로 완료된 후 상태를 한 번에 업데이트합니다.
-      setSession(newSession);
       setPublisher(newPublisher);
-
     } catch (err) {
       console.error('세션 연결 또는 퍼블리싱 실패:', err);
+      sessionRef.current = null;
+      // 에러를 다시 던져서 호출한 쪽에서 처리할 수 있도록 함
+      throw err;
     }
-  };
+  }, [myUserName, leaveSession]);
 
-  /** 4) 세션 퇴장 */
-  const leaveSession = () => {
-    if (session) session.disconnect();
-    setSession(null);
-    setPublisher(null);
-    setSubscribers([]);
-    // 필요 시 ovRef.current = null;  // 완전 초기화
-  };
-
-  /** 5) 토큰 발급 */
-  const getToken = async (sessionId: string) => {
-    const createdSessionId = await createSession(sessionId);
-    return await createToken(createdSessionId);
-  };
-
-  return { session, publisher, subscribers, joinSession, leaveSession };
+  return { publisher, subscribers, joinSession, leaveSession };
 }

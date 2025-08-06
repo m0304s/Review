@@ -45,19 +45,6 @@ Code	Description	Links
 200	
 OK
 
-Media type
-
-*/*
-Controls Accept header.
-Example Value
-Schema
-{
-  "id": "string",
-  "sessionId": "string",
-  "status": "string",
-  "duration": 0,
-  "url": "string"
-}
 No links
 
 POST
@@ -74,7 +61,7 @@ application/json
 Example Value
 Schema
 {
-  "sessionId": "string"
+  "interviewId": "string"
 }
 Responses
 Code	Description	Links
@@ -88,44 +75,8 @@ Controls Accept header.
 Example Value
 Schema
 {
-  "id": "string",
   "sessionId": "string",
-  "status": "string",
-  "duration": 0,
-  "url": "string"
-}
-No links
-answer-attempt-controller
-
-
-POST
-/api/questions/{questionUuid}/attempts
-
-
-Parameters
-Try it out
-Name	Description
-questionUuid *
-string
-(path)
-questionUuid
-Responses
-Code	Description	Links
-200	
-OK
-
-Media type
-
-*/*
-Controls Accept header.
-Example Value
-Schema
-{
-  "status": 0,
-  "message": "string",
-  "result": {
-    "sessionId": "string"
-  }
+  "recordingId": "string"
 }
 No links
 interview-controller

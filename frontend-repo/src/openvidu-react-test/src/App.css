@@ -1,0 +1,50 @@
+#video-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.stream-container {
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  position: relative;
+}
+
+.video-wrapper video {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  border-radius: 5px;
+}
+
+.nickname {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  background-color: rgba(0, 0, 0, 0.5);
+  color: white;
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-size: 14px;
+}
+
+/* 기존 스타일에 이어서 아래 내용을 추가합니다. */
+
+.controls {
+  margin-top: 20px;
+  display: flex;
+  gap: 10px;
+}
+
+.controls button {
+  padding: 10px 20px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.stop-button {
+  background-color: #dc3545;
+  color: white;
+  border-color: #dc3545;
+}
