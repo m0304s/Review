@@ -43,17 +43,19 @@ export default function InterviewGuideContent() {
   const count = searchParams.get('count') || '5';
   
   const handleStartInterview = async () => {
+    console.log(">>> 면접 시작 버튼 클릭")
     if (!isReady) return;
-    // 1. 목 데이터 선언
-    const startPayload = {
-      "recruitUuid": "76b3e483-121b-4e99-b1b9-4857617de406",
-      "resumeUuid": "71785a74-a36e-4e8c-9ed0-e8bb110a0c60",
-      "portfolioUuid": "",
-      "scriptFileUuid": "",
-      "interviewType": "JOB" 
-    };
     try {
-
+      // 1. 목 데이터 선언
+      const startPayload = {
+        "recruitUuid": "76b3e483-121b-4e99-b1b9-4857617de406",
+        "resumeUuid": "71785a74-a36e-4e8c-9ed0-e8bb110a0c60",
+        "portfolioUuid": "",
+        "scriptFileUuid": "",
+        "interviewType": "JOB" 
+      };
+      console.log(">>> API 호출 시도")
+      
       // 2. API 호출
       const res = await apiClient.post('/api/interview/start', startPayload);
       console.log('면접 시작 API 응답:', res);
