@@ -57,7 +57,9 @@ export default function InterviewGuideContent() {
       console.log(">>> API 호출 시도")
       
       // 2. API 호출
-      const res = await apiClient.post('/api/interview/start', startPayload);
+      const res = await apiClient.post('/api/interview/start', startPayload, {
+        withCredentials: true,
+      });
       console.log('면접 시작 API 응답:', res);
   
       // 3. 응답값에서 interviewUuid 등 필요한 값 추출
