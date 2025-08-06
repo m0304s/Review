@@ -41,7 +41,7 @@ public class UserController {
     @PostMapping("/signup/verify")
     public ResponseEntity<ApiResponse<EmailSendResponse>> verifyEmail(@Valid @RequestBody VerifyRequest verifyRequest) throws Exception {
         try {
-            EmailSendResponse emailVerificationResponse = userService.sendSimpleMessage(verifyRequest);
+            EmailSendResponse emailVerificationResponse = userService.sendEmailVerification(verifyRequest.getEmail());
             return ResponseEntity.ok(ApiResponse.success("인증 코드가 이메일로 전송되었습니다.", emailVerificationResponse));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -52,7 +52,7 @@ public class UserController {
     @PostMapping("/signup/code")
     public ResponseEntity<ApiResponse<EmailVerificationResponse>> codeEmail(@RequestBody EmailVerificationRequest emailVerificationRequest) throws Exception {
         try {
-            boolean isVerified = userService.verifyCode(emailVerificationRequest.getCode()); // 인증 코드 확인
+            boolean isVerified = userService.verifyEmailCode(emailVerificationRequest.getEmail(), emailVerificationRequest.getCode()); // 인증 코드 확인
             EmailVerificationResponse emailVerificationResponse = new EmailVerificationResponse(emailVerificationRequest.getEmail(), isVerified);
             return ResponseEntity.ok(ApiResponse.success("인증 코드가 확인되었습니다.", emailVerificationResponse));
         } catch (Exception e) {
