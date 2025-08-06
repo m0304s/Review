@@ -12,7 +12,6 @@ import java.util.List;
 public class RetryPtQuestionResponseDto {
     private String interviewSetUuid;
     private List<PtInterviewDto> ptInterview;
-    private List<followUps> questions;
     private long processingTimeMs;
 
     @Getter
@@ -24,19 +23,6 @@ public class RetryPtQuestionResponseDto {
         private String id;
         private String title;
         private String situation;
-        private int attemptNumber;
-    }
-
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class followUps {
-        private String id;
-        private String question;
-        private String intent;
-        private String rationale;
         private int attemptNumber;
     }
 }

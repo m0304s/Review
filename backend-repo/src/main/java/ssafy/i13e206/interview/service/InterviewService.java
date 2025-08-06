@@ -275,8 +275,6 @@ public class InterviewService {
 
         int nextPtAttemptNumber = maxPtAttemptNumber.orElse(0) + 1;
 
-        List<Question> questionEntities = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumberAsc(ptInterview.getInterview().getInterviewUuid());
-
         RetryPtQuestionResponseDto.PtInterviewDto ptInterviewDto = RetryPtQuestionResponseDto.PtInterviewDto.builder()
                 .id(ptInterview.getPtUuid())
                 .title(ptInterview.getTitle())
@@ -284,23 +282,9 @@ public class InterviewService {
                 .attemptNumber(nextPtAttemptNumber)
                 .build();
 
-
-        List<RetryPtQuestionResponseDto.followUps> questionsForResponse = questionEntities.stream()
-                .map(entity -> {
-                    return RetryPtQuestionResponseDto.followUps.builder()
-                            .id(entity.getQuestionUuid())
-                            .question(entity.getQuestion())
-                            .intent(entity.getPurpose())
-                            .rationale(entity.getSuggestedAnswer())
-                            .attemptNumber(nextPtAttemptNumber)
-                            .build();
-                })
-                .collect(Collectors.toList());
-
         RetryPtQuestionResponseDto responseDto = RetryPtQuestionResponseDto.builder()
                 .interviewSetUuid(ptInterview.getInterview().getInterviewSet().getInterviewSetsUuid())
                 .ptInterview(List.of(ptInterviewDto))
-                .questions(questionsForResponse)
                 .processingTimeMs(System.currentTimeMillis() - startTime)
                 .build();
 
