@@ -25,10 +25,12 @@ interface ApiResponse<T> {
  */
 export const getCompaniesAPI = async (): Promise<Company[]> => {
   try {
-    const response = await apiClient.get<ApiResponse<Company[]>>('/api/company');
-    return response.data.result || [];
+    const response = (await apiClient.get<ApiResponse<Company[]>>(
+      '/api/company',
+    )) as unknown as ApiResponse<Company[]>;
+    return response.result || [];
   } catch (error) {
-    console.error("[getCompaniesAPI] API 호출 실패:", error);
+    console.error('[getCompaniesAPI] API 호출 실패:', error);
     return [];
   }
 };
@@ -44,10 +46,15 @@ export const getJobsAPI = async (enterpriseUuid: string): Promise<Job[]> => {
   }
   try {
     // GET 메서드를 사용하고, enterpriseUuid를 경로(Path) 파라미터로 전달합니다.
-    const response = await apiClient.get<ApiResponse<Job[]>>(`/api/company/job/${enterpriseUuid}`);
-    return response.data.result || [];
+    const response = (await apiClient.get<ApiResponse<Job[]>>(
+      `/api/company/job/${enterpriseUuid}`,
+    )) as unknown as ApiResponse<Job[]>;
+    return response.result || [];
   } catch (error) {
-    console.error(`[getJobsAPI] API 호출 실패 (enterpriseUuid: ${enterpriseUuid}):`, error);
+    console.error(
+      `[getJobsAPI] API 호출 실패 (enterpriseUuid: ${enterpriseUuid}):`,
+      error,
+    );
     return [];
   }
 };
