@@ -8,7 +8,6 @@ import {
   createAnswerAttempt,
   startRecording,
   stopRecording,
-  submitAnswer, // submitAnswer import
   generateQuestions, // generateQuestions import
 } from '@/pages/InterviewSession/api/interview';
 import ProgressBar from './ProgressBar';
@@ -25,19 +24,29 @@ interface InterviewSessionProps {
 }
 
 // --- 상태 및 리듀서 재설계 ---
+interface PTState {
+  interviewUuid: string;
+  questionUuid: string;
+  title: string;
+  situation: string;
+}
+
 interface InterviewState {
-  step: 'ready' | 'starting' | 'answering' | 'submitting' | 'complete' | 'error';
+  step: 'ready' | 'starting' | 'answering' | 'submitting' | 'complete' | 'error' | 'pt_presenting';
   interviewUuid: string | null;
   currentQuestion: Question | null;
   currentQuestionIndex: number;
   remainingTime: number;
   error: string | null;
   recordingId: string | null;
+  ptState: PTState | null; // PT 면접 상태 추가
 }
 
 type InterviewAction =
   | { type: 'START_INITIATED' }
+  | { type: 'SET_INTERVIEW_UUID'; payload: string }
   | { type: 'START_SUCCESS'; payload: { interviewUuid: string; question: Question } }
+  | { type: 'START_PT_SUCCESS'; payload: PTState } // PT 면접 시작 액션
   | { type: 'START_FAILURE'; payload: string }
   | { type: 'NEXT_QUESTION'; payload: Question }
   | { type: 'SUBMIT_INITIATED' }
@@ -53,6 +62,8 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
   switch (action.type) {
     case 'START_INITIATED':
       return { ...state, step: 'starting', error: null };
+    case 'SET_INTERVIEW_UUID':
+      return { ...state, interviewUuid: action.payload };
     case 'START_SUCCESS':
       return {
         ...state,
@@ -61,6 +72,13 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
         currentQuestion: action.payload.question,
         currentQuestionIndex: 0,
         remainingTime: TOTAL_ANSWER_TIME,
+      };
+    case 'START_PT_SUCCESS': // PT 면접 상태 처리
+      return {
+        ...state,
+        step: 'pt_presenting',
+        interviewUuid: action.payload.interviewUuid,
+        ptState: action.payload,
       };
     case 'START_FAILURE':
       return { ...state, step: 'error', error: action.payload };
@@ -100,6 +118,7 @@ const initialState: InterviewState = {
   remainingTime: TOTAL_ANSWER_TIME,
   error: null,
   recordingId: null,
+  ptState: null, // ptState 초기화
 };
 
 // ... InterviewerPanel ...
@@ -124,19 +143,38 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
 
 
 export default function InterviewSession({ settings }: InterviewSessionProps) {
-  const myUserName = useRef('User-' + crypto.randomUUID()).current;
+  const myUserName = useRef('User-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9))).current;
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, currentQuestion, currentQuestionIndex, remainingTime, interviewUuid, error, recordingId } = state;
   
   // 훅 순서 변경: useReducer 다음에 useOpenVidu 호출
-  const { publisher, joinSession, leaveSession } = useOpenVidu(interviewUuid || '', myUserName);
+  const { session, publisher, joinSession, joinSessionWithQuestion, leaveSession } = useOpenVidu(interviewUuid || '', myUserName);
 
   // --- 첫 질문 생성 ---
   const { mutate: generateFirstQuestionMutation, isPending: isGeneratingQuestion } = useMutation({
     mutationFn: generateQuestions,
-    onSuccess: (data, interviewUuid) => {
-      if (data.nextQuestion) {
-        dispatch({ type: 'START_SUCCESS', payload: { interviewUuid, question: data.nextQuestion } });
+    onSuccess: async (data, interviewUuid) => {
+      if (data.questions && data.questions.length > 0) {
+        const firstQuestion = data.questions[0];
+        // API 응답 구조를 기존 Question 타입에 맞게 변환
+        const questionData: Question = {
+          questionUuid: firstQuestion.id,
+          question: firstQuestion.question,
+          purpose: firstQuestion.intent,
+          suggestedAnswer: '', // API에서 제공하지 않음
+          userUuid: '', // API에서 제공하지 않음
+          interviewUuid: interviewUuid,
+          questionNumber: 1,
+        };
+        
+        dispatch({ type: 'START_SUCCESS', payload: { interviewUuid, question: questionData } });
+        // 질문을 받은 후 OpenVidu 세션에 참여
+        try {
+          await joinSessionWithQuestion(firstQuestion.id);
+        } catch (error) {
+          console.error('OpenVidu 세션 참여 실패:', error);
+          dispatch({ type: 'START_FAILURE', payload: '비디오 세션 연결에 실패했습니다.' });
+        }
       } else {
         dispatch({ type: 'START_FAILURE', payload: '첫 질문을 받아오지 못했습니다.' });
       }
@@ -148,8 +186,26 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
   const { mutate: startInterviewMutation, isPending: isStarting } = useMutation({
     mutationFn: startInterview,
     onSuccess: (data) => {
-      // 성공적으로 interviewUuid를 받으면, 즉시 첫 질문 생성을 요청합니다.
-      generateFirstQuestionMutation(data.interviewUuid);
+      // PT 면접과 일반 면접 분기
+      if (settings.interviewType === 'presentation') {
+        if (data.interviewUuid && data.questionUuid && data.title && data.situation) {
+          dispatch({
+            type: 'START_PT_SUCCESS',
+            payload: {
+              interviewUuid: data.interviewUuid,
+              questionUuid: data.questionUuid,
+              title: data.title,
+              situation: data.situation,
+            },
+          });
+        } else {
+          dispatch({ type: 'START_FAILURE', payload: 'PT 면접 정보를 받아오지 못했습니다.' });
+        }
+      } else {
+        // 기존 인성/직무 면접 로직
+        dispatch({ type: 'SET_INTERVIEW_UUID', payload: data.interviewUuid });
+        generateFirstQuestionMutation(data.interviewUuid);
+      }
     },
     onError: (err) => dispatch({ type: 'START_FAILURE', payload: err.message }),
   });
@@ -158,20 +214,51 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
   const { mutate: nextQuestionMutation, isPending: isSubmitting } = useMutation({
     mutationFn: async () => {
       if (!interviewUuid || !currentQuestion || !recordingId) {
-        throw new Error('필수 정보가 없습니다.');
+        throw new Error('필수 정보(interviewUuid, currentQuestion, recordingId)가 없습니다.');
       }
+
+      const isLastQuestion = currentQuestionIndex + 1 === settings.questionCount;
+
+      // 1. 녹화 중지 (답변 제출 역할 겸임)
+      console.log('[nextQuestionMutation] 1. 녹화 중지를 요청합니다. recordingId:', recordingId);
       await stopRecording(recordingId);
-      await submitAnswer({
-        interviewUuid,
-        questionUuid: currentQuestion.questionUuid,
-        recordingId,
-      });
-      const response = await generateQuestions(interviewUuid);
-      return response;
+      console.log('[nextQuestionMutation] 1. 녹화 중지 성공.');
+
+      if (isLastQuestion) {
+        // 마지막 질문이면 다음 질문을 생성하지 않고 바로 완료 처리
+        console.log('[nextQuestionMutation] 마지막 질문입니다. 면접을 완료합니다.');
+        dispatch({ type: 'COMPLETE_INTERVIEW' });
+        return { questions: [] }; // onSuccess에서 빈 배열로 처리되도록 반환
+      } else {
+        // 2. 다음 질문 생성
+        console.log('[nextQuestionMutation] 2. 다음 질문 생성을 요청합니다. interviewUuid:', interviewUuid);
+        const response = await generateQuestions(interviewUuid);
+        console.log('[nextQuestionMutation] 2. 다음 질문 생성 성공. Response:', response);
+        return response;
+      }
     },
-    onSuccess: (data) => {
-      if (data.nextQuestion) {
-        dispatch({ type: 'NEXT_QUESTION_SUCCESS', payload: data.nextQuestion });
+    onSuccess: async (data) => {
+      if (data.questions && data.questions.length > 0) {
+        const nextQuestion = data.questions[0];
+        // API 응답 구조를 기존 Question 타입에 맞게 변환
+        const questionData: Question = {
+          questionUuid: nextQuestion.id,
+          question: nextQuestion.question,
+          purpose: nextQuestion.intent,
+          suggestedAnswer: '', // API에서 제공하지 않음
+          userUuid: '', // API에서 제공하지 않음
+          interviewUuid: interviewUuid || '',
+          questionNumber: currentQuestionIndex + 2, // 다음 질문 번호
+        };
+        
+        dispatch({ type: 'NEXT_QUESTION_SUCCESS', payload: questionData });
+        // 새로운 질문으로 넘어갈 때 새로운 OpenVidu 세션에 참여
+        try {
+          await joinSessionWithQuestion(nextQuestion.id);
+        } catch (error) {
+          console.error('OpenVidu 세션 참여 실패:', error);
+          dispatch({ type: 'SUBMIT_FAILURE', payload: '비디오 세션 연결에 실패했습니다.' });
+        }
       } else {
         dispatch({ type: 'COMPLETE_INTERVIEW' });
       }
@@ -182,9 +269,7 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
 
   // --- OpenVidu 세션 및 녹화 관리 ---
   useEffect(() => {
-    if (interviewUuid) {
-      joinSession();
-    }
+    // 컴포넌트 언마운트 시 정리
     return () => {
       if (recordingId) {
         stopRecording(recordingId);
@@ -193,21 +278,24 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
         leaveSession();
       }
     };
-  }, [joinSession, leaveSession, interviewUuid, recordingId]);
+  }, []); // 의존성 배열을 비워서 컴포넌트 언마운트 시에만 실행
 
+  // OpenVidu 세션 연결 완료 후 녹화 시작
   useEffect(() => {
-    if (step === 'answering' && interviewUuid && currentQuestion && !recordingId) {
-      createAnswerAttempt(currentQuestion.questionUuid)
-        .then(attemptData => startRecording(attemptData.sessionId))
-        .then(recordingData => {
-          dispatch({ type: 'SET_RECORDING_ID', payload: recordingData.id });
+    if (session && step === 'answering' && currentQuestion && !recordingId) {
+      console.log('OpenVidu 세션 연결 완료, 녹화 시작');
+      startRecording(currentQuestion.questionUuid)
+        .then(response => {
+          const { sessionId, recordingId } = response;
+          console.log('녹화 시작 성공:', { sessionId, recordingId });
+          dispatch({ type: 'SET_RECORDING_ID', payload: recordingId });
         })
         .catch(err => {
           console.error("녹화 시작 실패:", err);
           dispatch({ type: 'SUBMIT_FAILURE', payload: '녹화를 시작하지 못했습니다.' });
         });
     }
-  }, [step, interviewUuid, currentQuestion, recordingId]);
+  }, [session]); // session만 의존성으로 설정
 
   useEffect(() => {
     if (step !== 'answering') return;
@@ -224,22 +312,27 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
     };
     const backendInterviewType = typeMap[settings.interviewType] || 'JOB';
 
-    // API로 전송할 payload 객체를 동적으로 구성합니다.
+    // resumeUuid가 필수이므로 값이 있는지 확인합니다.
+    if (!settings.resumeUuid) {
+      console.error('resumeUuid가 없습니다. 이력서를 업로드하거나 선택해주세요.');
+      dispatch({ type: 'START_FAILURE', payload: '이력서가 필요합니다. 이력서를 업로드하거나 선택해주세요.' });
+      return;
+    }
+
+    // API로 전송할 payload 객체를 구성합니다.
     const payload: {
       recruitUuid: string;
       interviewType: string;
-      resumeUuid?: string;
+      resumeUuid: string;
       portfolioUuid?: string;
       scriptFileUuid?: string;
     } = {
       recruitUuid: settings.recruitUuid,
       interviewType: backendInterviewType,
+      resumeUuid: settings.resumeUuid,
     };
 
-    // 각 UUID가 유효한 값일 때만 payload에 추가합니다.
-    if (settings.resumeUuid) {
-      payload.resumeUuid = settings.resumeUuid;
-    }
+    // 파일을 선택했을 때만 해당 필드를 추가합니다.
     if (settings.portfolioUuid) {
       payload.portfolioUuid = settings.portfolioUuid;
     }
@@ -247,6 +340,11 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
       payload.scriptFileUuid = settings.scriptFileUuid;
     }
 
+    console.log('=== Settings 객체 확인 ===');
+    console.log('전체 settings:', settings);
+    console.log('resumeUuid:', settings.resumeUuid);
+    console.log('portfolioUuid:', settings.portfolioUuid);
+    console.log('scriptFileUuid:', settings.scriptFileUuid);
     console.log('면접 시작 요청 데이터:', payload);
     startInterviewMutation(payload);
   }, [settings, startInterviewMutation]);
@@ -258,7 +356,18 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
 
   // --- 렌더링 로직 ---
 
-  if (settings.interviewType === 'presentation') return <PTInterviewLayout />;
+  if (step === 'pt_presenting' && state.ptState) {
+    return (
+      <PTInterviewLayout
+        interviewUuid={state.ptState.interviewUuid}
+        questionUuid={state.ptState.questionUuid}
+        title={state.ptState.title}
+        situation={state.ptState.situation}
+        onComplete={() => dispatch({ type: 'COMPLETE_INTERVIEW' })}
+      />
+    );
+  }
+
   if (step === 'complete') return <CompletionScreen resultId={interviewUuid} interviewType={settings.interviewType} />;
 
   const renderContent = () => {
@@ -290,6 +399,8 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
       return <div className="text-center text-red-600"><AlertTriangle className="w-12 h-12 mx-auto mb-4" />오류 발생: {error}</div>;
     }
     if (step === 'answering' && currentQuestion) {
+      const isLastQuestion = currentQuestionIndex + 1 === settings.questionCount;
+
       return (
         <div className="w-full h-full grid md:grid-cols-2 gap-8">
           <div className="flex flex-col">
@@ -303,10 +414,20 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
               <button
                 onClick={handleNextQuestion}
-                disabled={isSubmitting}
-                className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center shadow-md disabled:bg-gray-400"
+                disabled={isSubmitting || !recordingId} // 녹화 준비 중일 때도 비활성화
+                className={`w-full text-white h-14 rounded-lg text-lg font-semibold transition-colors flex items-center justify-center shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed ${
+                  isLastQuestion
+                    ? 'bg-green-600 hover:bg-green-700'
+                    : 'bg-blue-600 hover:bg-blue-700'
+                }`}
               >
-                <Video className="mr-2" /> 다음 질문으로
+                {isSubmitting ? (
+                  <><Loader className="mr-2 h-5 w-5 animate-spin" /> 답변 제출 중...</>
+                ) : !recordingId ? (
+                  <><Loader className="mr-2 h-5 w-5 animate-spin" /> 녹화 준비 중...</>
+                ) : (
+                  <><Video className="mr-2 h-5 w-5" /> {isLastQuestion ? '면접 완료하기' : '다음 질문으로'}</>
+                )}
               </button>
             </motion.div>
           </div>

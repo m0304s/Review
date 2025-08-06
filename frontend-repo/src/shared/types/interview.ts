@@ -9,7 +9,7 @@ export interface InterviewSettings {
   companyName: string;
   jobName: string;
   questionCount: number;
-  resumeUuid?: string | null;
+  resumeUuid: string; // 필수 필드로 변경
   portfolioUuid?: string | null;
   scriptFileUuid?: string | null;
 }
@@ -68,8 +68,25 @@ export interface StartInterviewResponse {
 }
 
 export interface GenerateQuestionsResponse {
-  // 명세서에는 {} 이지만, 실제로는 다음 질문이 올 것으로 예상하고 타입을 정의합니다.
-  nextQuestion: Question;
+  interviewSetUuid: string;
+  processingTimeMs: number;
+  questions: {
+    id: string;
+    question: string;
+    intent: string;
+    rationale: string;
+    category: string;
+    difficulty: string;
+    type: string;
+    relatedSources: string[];
+    followUps: {
+      id: string;
+      question: string;
+      intent: string;
+      rationale: string;
+      relatedSources: string[];
+    }[];
+  }[];
 }
 
 export interface RetryPtResponse {
@@ -114,14 +131,14 @@ export interface CreateAnswerAttemptResponse {
 }
 
 export interface StartRecordingResponse {
-  id: string;
   sessionId: string;
-  status: string;
-  duration: number;
-  url: string;
+  recordingId: string;
 }
 
-export interface StopRecordingResponse extends StartRecordingResponse {}
+export interface StopRecordingResponse {
+  sessionId: string;
+  recordingId: string;
+}
 
 // 답변 제출을 위한 타입 (가정)
 export interface SubmitAnswerRequest {

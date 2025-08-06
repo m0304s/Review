@@ -56,6 +56,7 @@ export const getResultsAPI = async (): Promise<InterviewResultResponse[]> => {
  */
 export const getResultDetailAPI = async (
   interviewUuid: string,
+  interviewType: string, // interviewType 추가
 ): Promise<InterviewResultResponse | undefined> => {
   if (IS_MOCKING_ENABLED) {
     console.log(`✅ Mocking enabled: Finding mock result for id "${interviewUuid}".`);
@@ -64,7 +65,8 @@ export const getResultDetailAPI = async (
     return Promise.resolve(result);
   }
   
-  // 실제 API 호출 시에는 interviewType이 필요할 수 있으나, 현재 목업 로직과의 통일성을 위해 uuid만 사용
-  const response = await apiClient.get(`/interview/history/${interviewUuid}`);
-  return response.data; // 'result' -> 'data'
+  // 실제 API 호출 시에는 interviewType이 필요
+  // apis.md에 따르면 /api/interview/history/{interviewType}/{interviewUuid} 형태
+  const response = await apiClient.get(`/api/interview/history/${interviewType}/${interviewUuid}`);
+  return response.result; // 'result' 필드 반환
 };

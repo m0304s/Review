@@ -13,7 +13,7 @@ const apiClient = axios.create({
   // 개발 환경(pnpm dev)에서는 baseURL을 비워두어 vite.config.ts의 프록시 설정을 사용하도록 하고,
   // 프로덕션 빌드 시에만 VITE_API_BASE_URL을 사용하도록 수정합니다.
   baseURL: import.meta.env.PROD ? import.meta.env.VITE_API_BASE_URL : '/',
-  timeout: 10000,
+  timeout: 15000, // 15초로 증가
   withCredentials: true, // 쿠키를 포함하여 요청
 });
 
@@ -24,6 +24,12 @@ let failedQueue: QueueItem[] = [];
 // 요청 인터셉터: 모든 요청이 보내지기 전에 실행
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    console.log('=== API 요청 인터셉터 ===');
+    console.log('요청 URL:', config.url);
+    console.log('요청 메서드:', config.method);
+    console.log('요청 데이터:', config.data);
+    console.log('요청 헤더:', config.headers);
+    
     // Zustand 스토어에서 토큰 가져오기
     // authStore에 'token' 상태가 추가되어야 정상 동작
     const { accessToken } = useAuthStore.getState();
@@ -32,6 +38,9 @@ apiClient.interceptors.request.use(
       // 로그인 상태에서 API 요청 보낼 수 있게 처리
       // 서버는 API에서 이 토큰을 확인해서 사용자 인증 확인
       config.headers.Authorization = `Bearer ${accessToken}`;
+      console.log('인증 토큰 추가됨');
+    } else {
+      console.log('인증 토큰 없음');
     }
     return config;
   },
@@ -54,10 +63,20 @@ const processQueue = (error: AxiosError | null, token: string | null = null) => 
 // 응답 인터셉터 - 토큰 갱신 로직 포함
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
+    console.log('=== API 응답 인터셉터 (성공) ===');
+    console.log('응답 상태:', response.status);
+    console.log('응답 데이터:', response.data);
+    console.log('응답 헤더:', response.headers);
     // 성공적인 응답 데이터만 반환
     return response.data;
   },
   async (error: AxiosError) => {
+    console.log('=== API 응답 인터셉터 (에러) ===');
+    console.log('에러 상태:', error.response?.status);
+    console.log('에러 데이터:', error.response?.data);
+    console.log('에러 메시지:', error.message);
+    console.log('에러 URL:', error.config?.url);
+    
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
     // 401 에러이고 토큰 갱신을 시도하지 않은 요청인 경우

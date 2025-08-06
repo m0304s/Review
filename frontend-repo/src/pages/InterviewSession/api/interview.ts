@@ -22,24 +22,72 @@ const headers = {
 
 export const createSession = async (sessionId: string): Promise<string> => {
   try {
-    const res = await axios.post<{ id: string }>(`${OPENVIDU_URL}openvidu/api/sessions`, { customSessionId: sessionId }, { headers });
+    console.log('=== OpenVidu 세션 생성 시작 ===');
+    console.log('요청 URL:', `${OPENVIDU_URL}openvidu/api/sessions`);
+    console.log('요청 데이터:', { customSessionId: sessionId });
+    
+    const res = await axios.post<{ id: string }>(
+      `${OPENVIDU_URL}openvidu/api/sessions`, 
+      { customSessionId: sessionId }, 
+      { 
+        headers: { 
+          'Authorization': 'Basic ' + btoa('OPENVIDUAPP:' + SECRET), 
+          'Content-Type': 'application/json' 
+        },
+        timeout: 60000 // 60초로 늘림
+      }
+    );
+    
+    console.log('=== OpenVidu 세션 생성 성공 ===');
+    console.log('응답 데이터:', res.data);
+    
     return res.data.id;
   } catch (error) {
     const axiosError = error as AxiosError;
     if (axiosError.response && axiosError.response.status === 409) {
+      console.log('세션이 이미 존재합니다. 기존 세션 ID 반환:', sessionId);
       return sessionId;
     }
-    console.error('OpenVidu createSession API 요청 실패:', error);
+    console.error('=== OpenVidu 세션 생성 실패 ===');
+    console.error('에러 객체:', error);
+    if (axios.isAxiosError(error)) {
+      console.error('에러 상태:', error.response?.status);
+      console.error('에러 데이터:', error.response?.data);
+      console.error('에러 메시지:', error.message);
+    }
     throw error;
   }
 };
 
 export const createToken = async (sessionId: string): Promise<string> => {
   try {
-    const res = await axios.post<{ token: string }>(`${OPENVIDU_URL}openvidu/api/sessions/${sessionId}/connection`, {}, { headers });
+    console.log('=== OpenVidu 토큰 생성 시작 ===');
+    console.log('요청 URL:', `${OPENVIDU_URL}openvidu/api/sessions/${sessionId}/connection`);
+    
+    const res = await axios.post<{ token: string }>(
+      `${OPENVIDU_URL}openvidu/api/sessions/${sessionId}/connection`, 
+      {}, 
+      { 
+        headers: { 
+          'Authorization': 'Basic ' + btoa('OPENVIDUAPP:' + SECRET), 
+          'Content-Type': 'application/json' 
+        },
+        timeout: 60000 // 60초로 늘림
+      }
+    );
+    
+    console.log('=== OpenVidu 토큰 생성 성공 ===');
+    console.log('응답 데이터:', res.data);
+    
     return res.data.token;
   } catch (error) {
-    console.error('OpenVidu createToken API 요청 실패:', error);
+    console.error('=== OpenVidu 토큰 생성 실패 ===');
+    console.error('에러 객체:', error);
+    if (axios.isAxiosError(error)) {
+      console.error('에러 상태:', error.response?.status);
+      console.error('에러 데이터:', error.response?.data);
+      console.error('에러 메시지:', error.message);
+    }
     throw error;
   }
 };
@@ -57,13 +105,35 @@ interface ApiResponse<T> {
  */
 export const startInterview = async (params: {
   recruitUuid: string;
-  resumeUuid?: string;
+  resumeUuid: string;
   portfolioUuid?: string;
   scriptFileUuid?: string;
   interviewType: string;
 }): Promise<StartInterviewResponse> => {
-  const response = (await apiClient.post<ApiResponse<StartInterviewResponse>>('/api/interview/start', params)) as unknown as ApiResponse<StartInterviewResponse>;
-  return response.result;
+  console.log('=== 면접 시작 API 요청 ===');
+  console.log('요청 URL:', '/api/interview/start');
+  console.log('요청 파라미터:', params);
+  console.log('요청 헤더:', apiClient.defaults.headers);
+  
+  try {
+    const response = (await apiClient.post<ApiResponse<StartInterviewResponse>>('/api/interview/start', params)) as unknown as ApiResponse<StartInterviewResponse>;
+    console.log('=== 면접 시작 API 응답 성공 ===');
+    console.log('전체 응답:', response);
+    console.log('응답 result:', response.result);
+    return response.result;
+  } catch (error) {
+    console.log('=== 면접 시작 API 응답 실패 ===');
+    console.error('에러 객체:', error);
+    if (error instanceof Error) {
+      console.error('에러 메시지:', error.message);
+    }
+    if (axios.isAxiosError(error)) {
+      console.error('에러 상태:', error.response?.status);
+      console.error('에러 데이터:', error.response?.data);
+      console.error('에러 헤더:', error.response?.headers);
+    }
+    throw error;
+  }
 };
 
 /**
@@ -74,13 +144,7 @@ export const generateQuestions = async (interviewUuid: string): Promise<Generate
   return response.result;
 };
 
-/**
- * 답변 제출 API
- */
-export const submitAnswer = async (params: SubmitAnswerRequest) => {
-  const response = await apiClient.post('/api/answers/submit', params);
-  return response; // 이 API는 result를 반환하지 않을 수 있으므로 그대로 반환
-};
+
 
 /**
  * PT 면접 재시도 API
@@ -109,9 +173,9 @@ export const createAnswerAttempt = async (questionUuid: string): Promise<CreateA
 /**
  * 녹화 시작 API
  */
-export const startRecording = async (sessionId: string): Promise<StartRecordingResponse> => {
-  const response = (await apiClient.post<ApiResponse<StartRecordingResponse>>('/api/recordings/start', { sessionId })) as unknown as ApiResponse<StartRecordingResponse>;
-  return response.result;
+export const startRecording = async (questionUuid: string): Promise<any> => {
+  const response = await apiClient.post('/api/recordings/start', { interviewId: questionUuid });
+  return response;
 };
 
 /**

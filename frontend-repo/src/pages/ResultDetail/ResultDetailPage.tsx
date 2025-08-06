@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
@@ -9,11 +9,13 @@ import QuestionAnalysis from '@/pages/ResultDetail/components/QuestionAnalysis';
 import ResultActions from '@/pages/ResultDetail/components/ResultActions';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import { getResultDetailAPI } from '@/shared/api/results';
-import { useNavigate } from 'react-router-dom';
+
 
 export default function ResultDetailPage() {
   const { id: interviewUuid } = useParams<{ id:string }>();
-  const navigate = useNavigate(); // 추가
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams(); // useSearchParams 추가
+  const interviewType = searchParams.get('type') || ''; // interviewType 추출
 
   const { 
     data: currentResult, 
@@ -21,9 +23,9 @@ export default function ResultDetailPage() {
     isError,
     error 
   } = useQuery({
-    queryKey: ['resultDetail', interviewUuid],
-    queryFn: () => getResultDetailAPI(interviewUuid!),
-    enabled: !!interviewUuid, // uuid가 있을 때만 쿼리 실행
+    queryKey: ['resultDetail', interviewUuid, interviewType], // queryKey에 interviewType 추가
+    queryFn: () => getResultDetailAPI(interviewUuid!, interviewType), // interviewType 전달
+    enabled: !!interviewUuid && !!interviewType, // interviewType이 있을 때만 쿼리 실행
   });
 
   if (isLoading) {

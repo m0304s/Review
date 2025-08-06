@@ -12,13 +12,10 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
 
   /** 2) 윈도우 언로드 시 정리(1회만 등록) */
   useEffect(() => {
-    console.log("[useOpenVidu] session:", session);
-    console.log("[useOpenVidu] publisher:", publisher);
-    console.log("[useOpenVidu] subscribers:", subscribers);
     const handleUnload = () => leaveSession();
     window.addEventListener('beforeunload', handleUnload);
     return () => window.removeEventListener('beforeunload', handleUnload);
-  }, [session, publisher, subscribers]);
+  }, []);
 
   /** 3) 세션 참여 */
   const joinSession = async () => {
@@ -86,5 +83,79 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
     return await createToken(createdSessionId);
   };
 
-  return { session, publisher, subscribers, joinSession, leaveSession };
+  /** 6) 질문 ID로 세션 참여 */
+  const joinSessionWithQuestion = async (questionUuid: string) => {
+    console.log('=== OpenVidu 세션 참여 시작 ===');
+    console.log('질문 ID:', questionUuid);
+    
+    if (session) {
+      console.log('기존 세션 종료');
+      leaveSession();
+    }
+    if (!ovRef.current) ovRef.current = new OpenVidu();
+
+    const newSession = ovRef.current.initSession();
+
+    newSession.on('streamCreated', (e) => {
+      const subscriber = newSession.subscribe(e.stream, undefined);
+      setSubscribers((prev) => [...prev, subscriber]);
+    });
+
+    newSession.on('streamDestroyed', (e) => {
+      setSubscribers((prev) =>
+        prev.filter((sub) => sub.stream.streamId !== e.stream.streamId),
+      );
+    });
+
+    newSession.on('exception', (exception) => {
+      console.warn('OpenVidu exception:', exception);
+    });
+
+    try {
+      console.log('토큰 발급 시작...');
+      const token = await getToken(questionUuid);
+      console.log('토큰 발급 완료:', token);
+      console.log('토큰 길이:', token.length);
+      
+      console.log('세션 연결 시작...');
+      console.log('연결할 사용자 이름:', myUserName);
+      console.log('연결할 세션 ID:', questionUuid);
+      
+      await newSession.connect(token, { clientData: myUserName });
+      console.log('세션 연결 완료');
+
+      console.log('퍼블리셔 초기화 시작...');
+      const newPublisher = await ovRef.current.initPublisherAsync(undefined, {
+        audioSource: undefined,
+        videoSource: undefined,
+        publishAudio: true,
+        publishVideo: true,
+        resolution: '640x480',
+        frameRate: 30,
+        insertMode: 'APPEND',
+        mirror: false,
+      });
+      console.log('퍼블리셔 초기화 완료');
+
+      console.log('퍼블리셔 발행 시작...');
+      await newSession.publish(newPublisher);
+      console.log('퍼블리셔 발행 완료');
+
+      console.log('상태 업데이트...');
+      setSession(newSession);
+      setPublisher(newPublisher);
+      console.log('=== OpenVidu 세션 참여 완료 ===');
+
+    } catch (err) {
+      console.error('=== OpenVidu 세션 연결 실패 ===');
+      console.error('에러 객체:', err);
+      if (err instanceof Error) {
+        console.error('에러 메시지:', err.message);
+        console.error('에러 스택:', err.stack);
+      }
+      throw err;
+    }
+  };
+
+  return { session, publisher, subscribers, joinSession, joinSessionWithQuestion, leaveSession };
 }
