@@ -13,6 +13,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import ssafy.i13e206.auth.dto.response.FindPasswordEmailResponseDto;
+import ssafy.i13e206.auth.dto.response.PasswordVerifyCodeResponseDto;
 import ssafy.i13e206.auth.service.AuthService;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
@@ -59,7 +61,7 @@ public class UserService {
     private final InterviewRepository interviewRepository;
     private final RefreshTokenRepository refreshTokenRepository;
 
-    private String code;
+    private static final long CODE_EXPIRATION_SECONDS = 180;
 
     @Transactional
     public String signup(SignupRequest signupRequest) {
@@ -101,19 +103,28 @@ public class UserService {
         return user.getUserUuid();
     }
 
-    public EmailSendResponse sendSimpleMessage(VerifyRequest verifyRequest) throws Exception {
-        code = createKey();
-        MimeMessage message = createMessage(verifyRequest.getEmail());
+    public EmailSendResponse sendEmailVerification(String email) throws Exception {
+        if (!userRepository.existsByEmail(email)) {
+            throw new IllegalArgumentException("가입되지 않은 이메일입니다.");
+        }
+
+        String code = createKey();
+        MimeMessage message = createMessage(email, code);
         try{
+            String redisKey = "emailVerification:" + email;
+            redisTemplate.opsForValue().set(redisKey, code, CODE_EXPIRATION_SECONDS, TimeUnit.SECONDS);
+
             mailSender.send(message);
-            return new EmailSendResponse(verifyRequest.getEmail(), LocalDateTime.now());
+            LocalDateTime now = LocalDateTime.now();
+            EmailSendResponse emailSendResponse = new EmailSendResponse(email, now);
+            return emailSendResponse;
         }catch(MailException e){
-            e.printStackTrace();
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("이메일 발송에 실패했습니다.");
         }
     }
 
-    public MimeMessage createMessage(String to) throws MessagingException, UnsupportedEncodingException {
+
+    public MimeMessage createMessage(String to, String code) throws MessagingException, UnsupportedEncodingException {
         MimeMessage message = mailSender.createMimeMessage();
 
         message.addRecipients(MimeMessage.RecipientType.TO, to);
@@ -151,8 +162,20 @@ public class UserService {
         return String.valueOf(key);
     }
 
-    public boolean verifyCode(String inputCode) {
-        return code != null && code.equals(inputCode);
+    public boolean verifyEmailCode(String email, String inputCode) {
+        String redisKey = "emailVerification:" + email;
+        String storedCode = redisTemplate.opsForValue().get(redisKey);
+
+        if (storedCode == null) {
+            throw new IllegalArgumentException("인증 코드가 만료되었거나 유효하지 않습니다.");
+        }
+
+        if (!storedCode.equals(inputCode)) {
+            return false;
+        } else {
+            redisTemplate.delete(redisKey);
+            return true;
+        }
     }
 
     public boolean isIdDuplicate (String id) {
