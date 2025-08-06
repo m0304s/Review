@@ -28,6 +28,9 @@ public class Portfolio {
     @Column(length = 50, nullable = false)
     private String position;
 
+    @Column(length = 50, nullable = false)
+    private String fileName;
+
     @Column(name= "portfolio_url", length = 255, nullable = false)
     private String portfolioUrl;
 

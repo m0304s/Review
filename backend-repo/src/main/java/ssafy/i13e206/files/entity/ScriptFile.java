@@ -29,6 +29,9 @@ public class ScriptFile {
     @Column(length = 50, nullable = false)
     private String position;
 
+    @Column(length = 50, nullable = false)
+    private String fileName;
+
     @Column(name= "script_url", length = 255, nullable = false)
     private String scriptUrl;
 
