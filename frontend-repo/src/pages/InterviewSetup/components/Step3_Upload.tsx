@@ -1,52 +1,31 @@
 // src/pages/InterviewSetup/components/Step3_Upload.tsx
 'use client';
 
-import type { ChangeEvent } from 'react';
 import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Button from '@/shared/components/Button';
-import FileInput from './FileInput'; // FileInput 컴포넌트를 import
+import DocumentSection from './DocumentSection';
 
 export default function Step3_Upload() {
-  const application = useInterviewSetupStore((state) => state.application);
-  const portfolio = useInterviewSetupStore((state) => state.portfolio);
-  const scriptFile = useInterviewSetupStore((state) => state.scriptFile);
-  const setApplication = useInterviewSetupStore((state) => state.setApplication);
-  const setPortfolio = useInterviewSetupStore((state) => state.setPortfolio);
-  const setScriptFile = useInterviewSetupStore((state) => state.setScriptFile);
   const goToNextStep = useInterviewSetupStore((state) => state.goToNextStep);
-
-  const handleFileChange = (setter: (file: File | null) => void) => (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setter(e.target.files[0]);
-    }
-  };
 
   return (
     <div className="flex flex-col h-full">
       <div className="flex-grow">
-        <h2 className="text-xl font-bold text-gray-800 mb-2">서류 업로드 (선택)</h2>
-        <p className="text-gray-600 mb-6">AI가 참고할 수 있도록 관련 서류를 업로드해주세요.</p>
-        <div className="space-y-4">
-          <FileInput
-            label="지원서 (Resume)"
-            file={application}
-            onFileChange={handleFileChange(setApplication)}
-            onFileRemove={() => setApplication(null)}
-            accept=".pdf,.docx"
+        <div className="space-y-8">
+          <DocumentSection
+            docType="resume"
+            title="지원서 (Resume)"
+            description="모의 면접에 사용될 이력서를 업로드하거나 기존 이력서를 선택하세요."
           />
-          <FileInput
-            label="포트폴리오 (Portfolio)"
-            file={portfolio}
-            onFileChange={handleFileChange(setPortfolio)}
-            onFileRemove={() => setPortfolio(null)}
-            accept=".pdf,.docx"
+          <DocumentSection
+            docType="portfolio"
+            title="포트폴리오 (Portfolio)"
+            description="포트폴리오를 업로드하거나 기존 포트폴리오를 선택하세요."
           />
-          <FileInput
-            label="예상 질문 및 답변 스크립트"
-            file={scriptFile}
-            onFileChange={handleFileChange(setScriptFile)}
-            onFileRemove={() => setScriptFile(null)}
-            accept=".pdf,.txt,.doc,.docx"
+          <DocumentSection
+            docType="script"
+            title="예상 질문 및 답변 스크립트"
+            description="스크립트를 업로드하면, 해당 내용 기반으로 질문이 생성됩니다."
           />
         </div>
       </div>

@@ -10,15 +10,17 @@ import InfoItem from './InfoItem'; // InfoItem 컴포넌트를 import
 
 export default function Step4_Confirm() {
   const navigate = useNavigate();
-  const interviewType = useInterviewSetupStore((state) => state.interviewType);
-  const company = useInterviewSetupStore((state) => state.company);
-  const job = useInterviewSetupStore((state) => state.job);
-  const application = useInterviewSetupStore((state) => state.application);
-  const portfolio = useInterviewSetupStore((state) => state.portfolio);
-  const scriptFile = useInterviewSetupStore((state) => state.scriptFile);
-  const questionCount = useInterviewSetupStore((state) => state.questionCount);
-  const setQuestionCount = useInterviewSetupStore((state) => state.setQuestionCount);
-  const uploadInterviewFiles = useInterviewSetupStore((state) => state.uploadInterviewFiles);
+  const {
+    interviewType,
+    company,
+    job,
+    resume,
+    portfolio,
+    script,
+    questionCount,
+    setQuestionCount,
+    uploadInterviewFiles,
+  } = useInterviewSetupStore();
 
   const interviewTypeMap: { [key: string]: string } = {
     'behavioral': '인성 면접',
@@ -42,12 +44,38 @@ export default function Step4_Confirm() {
 
   const handleStartInterview = async () => {
     try {
+      // 1. 새로운 파일이 있다면 업로드하고 UUID를 스토어에 업데이트
       await uploadInterviewFiles();
-      navigate(`/interview/guide?type=${interviewType}&job=${job}&company=${company}&count=${safeQuestionCount}`);
+      
+      // 2. 업로드 후의 최신 상태를 스토어에서 다시 가져옴
+      const latestState = useInterviewSetupStore.getState();
+      
+      // 3. URL 쿼리 파라미터 구성
+      const params = new URLSearchParams();
+      params.set('type', latestState.interviewType);
+      // 객체가 아닌, 이름과 uuid를 각각 전달
+      params.set('jobName', latestState.job.name);
+      params.set('companyName', latestState.company.name);
+      params.set('recruitUuid', latestState.job.uuid);
+      params.set('count', String(Math.min(latestState.questionCount, maxQuestionCount)));
+      
+      if (latestState.resume.uuid) params.set('resumeUuid', latestState.resume.uuid);
+      if (latestState.portfolio.uuid) params.set('portfolioUuid', latestState.portfolio.uuid);
+      if (latestState.script.uuid) params.set('scriptFileUuid', latestState.script.uuid);
+
+      // 4. 다음 페이지로 이동
+      navigate(`/interview/guide?${params.toString()}`);
+
     } catch (error) {
-      console.error('Error during file processing before interview start:', error);
+      console.error('면접 시작 프로세스 중 오류 발생:', error);
       alert('파일 처리 중 오류가 발생했습니다. 다시 시도해주세요.');
     }
+  };
+
+  const getFileName = (docState: { file: File | null, uuid: string | null }): string | null => {
+    if (docState.file) return docState.file.name;
+    if (docState.uuid) return `기존 파일 (${docState.uuid.substring(0, 8)}...)`;
+    return '없음';
   };
 
   return (
@@ -61,11 +89,11 @@ export default function Step4_Confirm() {
             <div className="p-4 border rounded-lg bg-gray-50/80">
               <dl>
                 <InfoItem label="면접 유형" value={displayInterviewType} />
-                <InfoItem label="기업" value={company} />
-                <InfoItem label="직무" value={job} />
-                <InfoItem label="지원서" value={application?.name || null} />
-                <InfoItem label="포트폴리오" value={portfolio?.name || null} />
-                <InfoItem label="답변 스크립트" value={scriptFile?.name || null} />
+                <InfoItem label="기업" value={company.name || '미선택'} />
+                <InfoItem label="직무" value={job.name || '미선택'} />
+                <InfoItem label="지원서" value={getFileName(resume)} />
+                <InfoItem label="포트폴리오" value={getFileName(portfolio)} />
+                <InfoItem label="답변 스크립트" value={getFileName(script)} />
               </dl>
             </div>
           </div>
@@ -93,13 +121,13 @@ export default function Step4_Confirm() {
         </div>
       </div>
       <div className="flex flex-col items-end mt-10">
-        <div className="flex items-center text-sm text-gray-600 font-semibold mb-2">
+        <Button onClick={handleStartInterview} size="lg" className="mb-2">
+          면접 시작하기
+        </Button>
+        <div className="flex items-center text-sm text-gray-600 font-semibold">
           <Clock className="w-4 h-4 mr-2" />
           <span>예상 소요 시간: 약 {estimatedTime}분</span>
         </div>
-        <Button onClick={handleStartInterview} size="lg">
-          면접 시작하기
-        </Button>
       </div>
     </div>
   );
