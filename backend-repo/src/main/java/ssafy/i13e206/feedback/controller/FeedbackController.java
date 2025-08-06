@@ -22,7 +22,7 @@ public class FeedbackController {
         try {
             PtFeedbackResponseDto ptFeedbackResponseDto = feedbackService.getPtInterviewFeedback(
                     request.getPtAnswerAttemptUuid(),
-                    request.getAnswerAttempts(),
+//                    request.getAnswerAttempts(),
                     request.getAttemptNumber());
             return ResponseEntity.ok(ApiResponse.success("PT 면접 피드백 조회에 성공했습니다.", ptFeedbackResponseDto));
         } catch (IllegalArgumentException e) {

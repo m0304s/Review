@@ -13,7 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class FeedbackRequestDto {
     private String ptAnswerAttemptUuid;
-    private List<AnswerAttemptKeyDto> answerAttempts;
+//    private List<AnswerAttemptKeyDto> answerAttempts;
     private int attemptNumber;
 }
 
