@@ -88,5 +88,52 @@ export interface InterviewResultSummary {
 }
 
 
+// 통합된 면접 상세 응답을 위한 새로운 타입들
+export interface Expression {
+  second: number;
+  expression: string;
+}
+
+export interface Segment {
+  start: number;
+  end: number;
+  text: string;
+  intent: string;
+}
+
+export interface Feedback {
+  videoUrl: string;
+  intent: string;
+  expressions: Expression[];
+  transcript: string;
+  segments: Segment[];
+}
+
+export interface UnifiedQuestion {
+  questionNumber: number;
+  question: string;
+  feedback: Feedback[];
+}
+
+export interface UnifiedInterviewDetail {
+  interviewUuid: string;
+  enterpriseName: string;
+  position: string;
+  interviewType: 'TENACITY' | 'JOB' | 'PT';
+  createdAt: string;
+  duration: string;
+  ptTitle?: string;
+  ptSituation?: string;
+  ptFeedBack?: Feedback[];
+  questionCount: number;
+  questions: UnifiedQuestion[];
+}
+
+export interface UnifiedInterviewResponse {
+  status: number;
+  message: string;
+  result: UnifiedInterviewDetail;
+}
+
 // 필터링을 위한 타입
 export type FilterType = 'all' | 'tech' | 'behavioral' | 'pt';

@@ -50,28 +50,15 @@ export const getResultsAPI = async (): Promise<InterviewResultSummary[]> => {
 };
 
 /**
- * 특정 면접 결과 상세 정보를 가져오는 API
- * @param {string} interviewUuid - 면접 UUID
- * @returns {Promise<InterviewResultResponse | undefined>}
+ * 특정 면접 결과 상세 정보를 가져오는 API (통합)
  */
-export const getResultDetailAPI = async (
-  interviewUuid: string,
-): Promise<InterviewHistoryResponse | undefined> => {
-  console.log(`🚀 Calling API: /interview/history/${interviewUuid}`);
+export const getResultDetailAPI = async (interviewUuid: string) => {
+  console.log(`🚀 Calling API: /api/interview/history/${interviewUuid}`);
   
-  const response = await apiClient.get(`/interview/history/${interviewUuid}`);
+  const response = await apiClient.get(`/api/interview/history/${interviewUuid}`);
   console.log('📥 API Detail Response:', response);
   
-  // 응답 구조 확인 및 타입 안전성 보장
-  if (response && typeof response === 'object' && 'result' in response) {
-    return response.result as InterviewHistoryResponse;
-  } else if (response && typeof response === 'object' && 'data' in response) {
-    return response.data as InterviewHistoryResponse;
-  } else if (response && typeof response === 'object') {
-    return response as InterviewHistoryResponse;
-  }
-  
-  return undefined;
+  return response;
 };
 
 /**

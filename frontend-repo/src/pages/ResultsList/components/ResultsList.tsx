@@ -139,7 +139,7 @@ const ResultsList = ({ results, currentPage, totalPages, onPageChange }: Results
               <div className="flex-shrink-0 flex flex-col sm:flex-row gap-3 mt-6">
                 <Button 
                   asLink 
-                  href={`/results/${result.interviewUuid}?type=${result.interviewType}`} 
+                  href={`/results/${result.interviewUuid}?type=${result.interviewType}`}
                   variant="primary" 
                   className="w-full sm:w-auto"
                 >
