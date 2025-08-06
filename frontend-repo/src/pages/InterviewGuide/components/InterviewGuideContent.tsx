@@ -4,12 +4,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, Play, ChevronRight, BookText, Video, Clock } from 'lucide-react';
+import { Play, ChevronRight, BookText, Video, Clock } from 'lucide-react';
 
 import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
 import Button from '@/shared/components/Button';
-import apiClient from '@/shared/api/client';
+
 
 // --- 하위 컴포넌트 ---
 
@@ -42,35 +42,11 @@ export default function InterviewGuideContent() {
     return map[interviewTypeParam] || '직무';
   }, [interviewTypeParam]);
 
-  const handleStartInterview = async () => {
+  const handleStartInterview = () => {
     if (!isReady || isStarting) return;
     setIsStarting(true);
-
-    const typeMap: { [key: string]: 'JOB' | 'PT' | 'TENACITY' } = {
-      'tech': 'JOB', 'presentation': 'PT', 'behavioral': 'TENACITY'
-    };
-
-    const startPayload = {
-      recruitUuid: searchParams.get('recruitUuid'),
-      resumeUuid: searchParams.get('resumeUuid'),
-      portfolioUuid: searchParams.get('portfolioUuid'),
-      scriptFileUuid: searchParams.get('scriptFileUuid'),
-      interviewType: typeMap[interviewTypeParam] || 'JOB'
-    };
-
-    try {
-      if (!startPayload.recruitUuid) {
-        throw new Error("Recruit UUID가 없습니다.");
-      }
-      await apiClient.post('/api/interview/start', startPayload);
-      setCountdown(5);
-    } catch (e) {
-      console.error('면접 세션 생성 실패:', e);
-      alert('면접 세션 생성에 실패했습니다. 설정 페이지로 돌아갑니다.');
-      navigate('/interview/setup');
-    } finally {
-      setIsStarting(false);
-    }
+    // API 호출 없이 바로 카운트다운 시작
+    setCountdown(5);
   };
 
   useEffect(() => {
