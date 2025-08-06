@@ -223,11 +223,10 @@ public class AuthService {
                     .email(email)
                     .isVerified(true)
                     .build();
+            redisTemplate.delete(redisKey);
         }
 
 
-        // 검증 성공 시, 재사용을 막기 위해 Redis에서 코드 삭제
-        redisTemplate.delete(redisKey);
         return passwordVerifyCodeResponseDto;
     }
 
