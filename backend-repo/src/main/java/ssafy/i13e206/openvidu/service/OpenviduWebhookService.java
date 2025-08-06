@@ -11,9 +11,11 @@ import ssafy.i13e206.interview.entity.PTAnswerAttempt;
 import ssafy.i13e206.interview.entity.PTAnswerAttemptId;
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
+import ssafy.i13e206.interview.repository.InterviewRepository;
 import ssafy.i13e206.interview.repository.PTAnswerAttemptRepository;
 import ssafy.i13e206.kafka.service.KafkaProducerService;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -23,6 +25,7 @@ public class OpenviduWebhookService {
 
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
+    private final InterviewRepository interviewRepository;
     private final KafkaProducerService kafkaProducerService;
     private static final String OPENVIDU_RECORDING_BASE_URL = "https://i13e206.p.ssafy.io:8442/openvidu/recordings/";
     private static final String RECORDING_FILE_BASE_PATH = "/home/ubuntu/openvidu_recordings/";
@@ -66,6 +69,7 @@ public class OpenviduWebhookService {
     private void updateAttemptAndSendKafka(AnswerAttempt attempt, String videoUrl, String filePath, String recordingIdForKafka) {
         attempt.setStatus(AttemptStatus.PROCESSING);
         attempt.setVideoPath(videoUrl);
+        attempt.getQuestion().getInterview().setFinishedAt(LocalDateTime.now());
         log.info("일반 면접 영상 분석 요청 발행: {}", recordingIdForKafka);
         kafkaProducerService.sendAnalysisRequest(recordingIdForKafka, filePath);
     }
@@ -76,6 +80,7 @@ public class OpenviduWebhookService {
     private void updateAttemptAndSendKafka(PTAnswerAttempt ptAttempt, String videoUrl, String filePath, String recordingIdForKafka) {
         ptAttempt.setStatus(AttemptStatus.PROCESSING);
         ptAttempt.setVideoPath(videoUrl);
+        ptAttempt.getPtInterview().getInterview().setFinishedAt(LocalDateTime.now());
         log.info("PT 면접 영상 분석 요청 발행: {}", recordingIdForKafka);
         kafkaProducerService.sendAnalysisRequest(recordingIdForKafka, filePath);
     }
