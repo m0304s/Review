@@ -28,6 +28,9 @@ public class Resume {
     @Column(length = 50, nullable = false)
     private String position;
 
+    @Column(length = 50, nullable = false)
+    private String fileName;
+
     @Column(name= "resume_url", length = 255, nullable = false)
     private String resumeUrl;
 

@@ -56,6 +56,7 @@ public class FileService {
         );
 
         User user = getUserFromUserDetails(userDetails);
+        String fileName = file.getOriginalFilename();
 
         String ocrText = "";
         try {
@@ -67,6 +68,7 @@ public class FileService {
         
         String fileUuid = saveFileMetadataToRDB(
                 fileUrl.toString(),
+                fileName,
                 req,
                 fileType,
                 user,
@@ -92,6 +94,7 @@ public class FileService {
 
     private String saveFileMetadataToRDB(
             String fileUrl,
+            String fileName,
             FileRequestDto req,
             FileType fileType,
             User user,
@@ -106,6 +109,7 @@ public class FileService {
                         .scriptUrl(fileUrl)
                         .ocrText(ocrText)
                         .scriptUploadedAt(LocalDateTime.now())
+                        .fileName(fileName)
                         .user(user)
                         .build();
                 // save() 메서드가 반환하는 엔티티에서 UUID를 추출
@@ -118,6 +122,7 @@ public class FileService {
                         .position(req.getPosition())
                         .resumeUrl(fileUrl)
                         .ocrText(ocrText)
+                        .fileName(fileName)
                         .resumeUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
@@ -130,6 +135,7 @@ public class FileService {
                         .position(req.getPosition())
                         .portfolioUrl(fileUrl)
                         .ocrText(ocrText)
+                        .fileName(fileName)
                         .portfolioUploadedAt(LocalDateTime.now())
                         .user(user)
                         .build();
