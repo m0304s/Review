@@ -31,7 +31,7 @@ public class Resume {
     @Column(length = 255, nullable = false)
     private String fileName;
 
-    @Column(name= "resume_url", length = 255, nullable = false)
+    @Column(name= "resume_url", length = 500, nullable = false)
     private String resumeUrl;
 
     @Lob

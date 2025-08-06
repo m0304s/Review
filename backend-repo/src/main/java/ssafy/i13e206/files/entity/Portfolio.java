@@ -31,7 +31,7 @@ public class Portfolio {
     @Column(length = 255, nullable = false)
     private String fileName;
 
-    @Column(name= "portfolio_url", length = 255, nullable = false)
+    @Column(name= "portfolio_url", length = 500, nullable = false)
     private String portfolioUrl;
 
     @Lob
