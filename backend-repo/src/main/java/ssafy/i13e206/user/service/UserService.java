@@ -104,10 +104,6 @@ public class UserService {
     }
 
     public EmailSendResponse sendEmailVerification(String email) throws Exception {
-        if (!userRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException("가입되지 않은 이메일입니다.");
-        }
-
         String code = createKey();
         MimeMessage message = createMessage(email, code);
         try{
