@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer,useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getInterviewQuestionsAPI } from '@/pages/InterviewSession/api/interview';
 import ProgressBar from './ProgressBar';
@@ -11,64 +11,47 @@ import { motion } from 'framer-motion';
 import { Video, Loader, AlertTriangle, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
+import { useSearchParams } from 'react-router-dom';
 
-// ① 이 파일 안에 props 타입을 선언
+// ① props 타입
 interface InterviewSessionProps {
   interviewType: string;
-  sessionId: string;        // 페이지에서 내려주는 고유 세션 ID
+  sessionId: string;
 }
 
-// --- 상태 및 리듀서 단순화 ---
+// ② 상태/리듀서
 interface InterviewState {
   step: 'loading' | 'answering' | 'complete';
   questions: InterviewData['questions'];
   currentQuestionIndex: number;
-  remainingTime: number; // 남은 시간
+  remainingTime: number;
   resultId: string | null;
 }
-
 type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: InterviewData['questions'] }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
   | { type: 'TICK' };
 
-const TOTAL_ANSWER_TIME = 300; // 질문당 답변 시간 (초), 예: 5분
+const TOTAL_ANSWER_TIME = 60;
 
 function interviewReducer(state: InterviewState, action: InterviewAction): InterviewState {
   switch (action.type) {
     case 'START_INTERVIEW':
-      return {
-        ...state,
-        questions: action.payload,
-        step: 'answering',
-        currentQuestionIndex: 0,
-        remainingTime: TOTAL_ANSWER_TIME,
-      };
+      return { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME };
     case 'NEXT_QUESTION':
-      if (state.currentQuestionIndex < state.questions.length - 1) {
-        return {
-          ...state,
-          currentQuestionIndex: state.currentQuestionIndex + 1,
-          remainingTime: TOTAL_ANSWER_TIME,
-        };
-      }
-      // 마지막 질문이었으면 완료 처리
-      const resultId = `result-${Date.now()}`;
-      return { ...state, step: 'complete', resultId };
-    case 'COMPLETE_INTERVIEW':
-      const finalResultId = `result-${Date.now()}`;
-      return { ...state, step: 'complete', resultId: finalResultId };
-    case 'TICK':
-      if (state.remainingTime > 0) {
-        return { ...state, remainingTime: state.remainingTime - 1 };
-      }
-      // 시간이 다 되면 자동으로 다음 질문으로
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
       }
-      const timeoutResultId = `result-${Date.now()}`;
-      return { ...state, step: 'complete', resultId: timeoutResultId };
+      return { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+    case 'COMPLETE_INTERVIEW':
+      return { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+    case 'TICK':
+      if (state.remainingTime > 0) return { ...state, remainingTime: state.remainingTime - 1 };
+      if (state.currentQuestionIndex < state.questions.length - 1) {
+        return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
+      }
+      return { ...state, step: 'complete', resultId: `result-${Date.now()}` };
     default:
       return state;
   }
@@ -85,7 +68,6 @@ const initialState: InterviewState = {
 const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
   const minutes = Math.floor(time / 60);
   const seconds = time % 60;
-
   return (
     <div className="w-full h-full bg-gray-800 rounded-2xl p-8 flex flex-col justify-center items-center text-center">
       <div className="mb-8">
@@ -94,7 +76,9 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
       </div>
       <div>
         <Timer className="w-16 h-16 mx-auto text-yellow-400 mb-4" />
-        <p className="text-5xl font-bold tracking-tighter">{`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}</p>
+        <p className="text-5xl font-bold tracking-tighter">
+          {`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
+        </p>
         <p className="text-sm text-gray-400">남은 답변 시간</p>
       </div>
     </div>
@@ -102,59 +86,92 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
 };
 
 // --- 메인 컴포넌트 ---
-
 export default function InterviewSession({ interviewType, sessionId }: InterviewSessionProps) {
-  // 세션 ID는 부모가 준 값 그대로 사용
   const mySessionId = sessionId;
-
-  // 사용자는 한 번만 생성되도록 useRef
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
-  const {
-  // session,
-  publisher,
-  // subscribers,
-  joinSession,
-  leaveSession
-  } = useOpenVidu(mySessionId, myUserName);
 
+  const {publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
+  
+  // 1) OV join/leave: 마운트 1회
   useEffect(() => {
     joinSession();
-    console.log("[InterviewSession] publisher:", publisher);
-    return () => {
-      leaveSession();
-    };
-  }, [publisher]);
-
+    return () => leaveSession();
+  }, []); // ✅
+  
+  
+  // 2) 질문 상태
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId } = state;
+  
+  const [searchParams] = useSearchParams();``
+  const storeKey = searchParams.get('storeKey') || '';
+  const interviewUuid = searchParams.get('interviewUuid') || '';
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['interviewQuestions', interviewType],
-    queryFn: () => getInterviewQuestionsAPI(interviewType),
-    enabled: interviewType !== 'presentation',
-  });
+  // 3) 세션스토리지 우선 로딩 + 게이팅
+  const [storageChecked, setStorageChecked] = useState(false);
 
   useEffect(() => {
-    if (data && data.questions) {
-      dispatch({ type: 'START_INTERVIEW', payload: data.questions });
+    if (!storeKey) { 
+      setStorageChecked(true);
+      return;
     }
-  }, [data]);
+  const raw = sessionStorage.getItem(storeKey);
+  if (raw) {
+    try {
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
+        dispatch({ type: 'START_INTERVIEW', payload: saved.questions });
+      }
+    } catch {}
+  }
+  setStorageChecked(true); // ✅ 확인 완료 시점
+}, [storeKey]);
 
+// 4) 폴백: 저장된 질문이 없을 때만 서버 조회
+const shouldFetch =
+  storageChecked &&
+  interviewType !== 'presentation' &&
+  (!questions || questions.length === 0);
+
+const { data, isLoading, isError, error } = useQuery({
+  queryKey: ['interviewQuestions', interviewUuid],
+  queryFn: () => getInterviewQuestionsAPI(interviewType),
+  enabled: shouldFetch,
+});
+
+useEffect(() => {
+  if (!questions?.length && data?.questions) {
+    dispatch({ type: 'START_INTERVIEW', payload: data.questions });
+  }
+}, [data, questions?.length]);
+
+  // 5) 타이머
   useEffect(() => {
     if (step !== 'answering') return;
     const timerId = setInterval(() => dispatch({ type: 'TICK' }), 1000);
     return () => clearInterval(timerId);
   }, [step]);
 
+  // 6) PT
   if (interviewType === 'presentation') return <PTInterviewLayout />;
   if (step === 'complete') return <CompletionScreen resultId={resultId} interviewType={interviewType} />;
 
   const renderContent = () => {
     if (step === 'loading' || isLoading) {
-      return <div className="text-center"><Loader className="w-12 h-12 animate-spin mx-auto mb-4" />면접 준비 중...</div>;
+      return (
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          면접 준비 중...
+        </div>
+      );
     }
     if (isError) {
-      return <div className="text-center text-red-400"><AlertTriangle className="w-12 h-12 mx-auto mb-4" />질문 로딩 실패: {error.message}</div>;
+      return (
+        <div className="text-center text-red-400">
+          <AlertTriangle className="w-12 h-12 mx-auto mb-4" />
+          질문 로딩 실패: {(error as Error).message}
+        </div>
+      );
     }
     if (!questions || questions.length === 0) {
       return <div className="text-center">면접 질문이 없습니다.</div>;
@@ -164,23 +181,30 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
       <div className="w-full h-full grid md:grid-cols-2 gap-8">
         {/* Left Panel: Camera */}
         <div className="flex flex-col">
-            <div className="flex-grow">
+          <div className="flex-grow">
             {publisher && (
               <div className="relative w-full pb-[56.25%] rounded-lg overflow-hidden shadow-lg border border-white/20">
-                {/* UserVideo just renders the <video> element */}
-                <UserVideo
-                  streamManager={publisher} className="absolute inset-0 w-full h-full object-cover"
-                />
+                <UserVideo streamManager={publisher} className="absolute inset-0 w-full h-full object-cover" />
               </div>
             )}
-
+            {/* ✅ 원격 참가자 렌더링 */}
+            {subscribers.map((sub) => (
+              <div key={sub.stream.streamId} className="relative w-full pb-[56.25%] mt-2 rounded-lg overflow-hidden border border-white/20">
+                <UserVideo streamManager={sub} className="absolute inset-0 w-full h-full object-cover" />
+              </div>
+            ))}
           </div>
+
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
-            <button onClick={() => dispatch({ type: 'NEXT_QUESTION' })} className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center">
+            <button
+              onClick={() => dispatch({ type: 'NEXT_QUESTION' })}
+              className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center"
+            >
               <Video className="mr-2" /> 다음 질문으로
             </button>
           </motion.div>
         </div>
+
         {/* Right Panel: Timer & Question */}
         <InterviewerPanel question={questions[currentQuestionIndex].question} time={remainingTime} />
       </div>
@@ -192,9 +216,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
       <header className="w-full max-w-7xl mx-auto">
         <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={questions?.length || 1} />
       </header>
-      <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">
-        {renderContent()}
-      </main>
+      <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">{renderContent()}</main>
     </div>
   );
 }

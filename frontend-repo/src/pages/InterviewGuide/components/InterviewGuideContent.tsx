@@ -89,7 +89,8 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 export default function InterviewGuideContent() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-
+  const [lastInterviewUuid, setLastInterviewUuid] = useState<string | null>(null);
+  
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [lastStorageKey, setLastStorageKey] = useState<string | null>(null);
@@ -163,6 +164,8 @@ export default function InterviewGuideContent() {
       const interviewUuid: string | undefined = start?.result?.interviewUuid;
       if (!interviewUuid) throw new Error('interviewUuid 없음');
 
+      setLastInterviewUuid(interviewUuid);
+
       // 공통 저장 객체
       const baseSession: StoredSessionData = {
         interviewUuid,
@@ -176,6 +179,7 @@ export default function InterviewGuideContent() {
       };
 
       if (isPT) {
+        setCountdown(15);
         // 2-A) PT: start 응답에 초기 발표 질문 정보 동봉
         baseSession.ptInitial = {
           questionUuid: start?.result?.questionUuid ?? undefined,
@@ -189,11 +193,10 @@ export default function InterviewGuideContent() {
         const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
         sessionStorage.setItem(storageKey, JSON.stringify(baseSession));
         setLastStorageKey(storageKey);
-
         console.log('>>> [PT] 저장 완료: key =', storageKey);
-        setCountdown(5);
       } else {
         // 2-B) 직무/인성: 질문 생성 호출
+        setCountdown(15);
         console.log('>>> [Q] generateQuestions 요청:', { interviewUuid });
         const qRes = await generateQuestionsWithRetry(interviewUuid);
         console.log('>>> [Q] 응답:', qRes);
@@ -224,7 +227,6 @@ export default function InterviewGuideContent() {
         setLastStorageKey(storageKey);
 
         console.log('>>> [Q] 저장 완료: key =', storageKey);
-        setCountdown(3);
       }
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
@@ -240,14 +242,14 @@ export default function InterviewGuideContent() {
       const qs =
         `/interview/session?type=${encodeURIComponent(typeParam)}&job=${encodeURIComponent(job)}&company=${encodeURIComponent(company)}&count=${encodeURIComponent(
           count
-        )}` + (lastStorageKey ? `&storeKey=${encodeURIComponent(lastStorageKey)}` : '');
+        )}` + (lastStorageKey ? `&storeKey=${encodeURIComponent(lastStorageKey)}` : '')  + (lastInterviewUuid ? `&interviewUuid=${encodeURIComponent(lastInterviewUuid)}` : '');
       console.log('>>> [Navigate] 이동:', qs);
       navigate(qs);
       return;
     }
     const id = setTimeout(() => setCountdown((v) => (v == null ? null : v - 1)), 1000);
     return () => clearTimeout(id);
-  }, [countdown, navigate, typeParam, job, company, count, lastStorageKey]);
+  }, [countdown, navigate, typeParam, job, company, count, lastStorageKey, lastInterviewUuid]);
 
   return (
     <main className="px-4 py-10 bg-gray-50">
