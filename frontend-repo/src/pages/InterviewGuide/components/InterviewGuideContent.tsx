@@ -8,8 +8,9 @@ import { CheckCircle, AlertTriangle, Play } from 'lucide-react';
 import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
 import Button from '@/shared/components/Button';
+
 import apiClient from '@/shared/api/client';
-import { useAuthStore } from '@/shared/store/authStore';
+
 
 const GuideItem = ({ children }: { children: React.ReactNode }) => (
   <li className="flex items-start">
@@ -35,7 +36,6 @@ export default function InterviewGuideContent() {
   const navigate = useNavigate();
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
-  const { accessToken, initializeAuth } = useAuthStore();
   
   const interviewType = searchParams.get('type') || '직무';
   const job = searchParams.get('job') || 'N/A';
@@ -44,25 +44,16 @@ export default function InterviewGuideContent() {
   
   const handleStartInterview = async () => {
     if (!isReady) return;
-
+    // 1. 목 데이터 선언
+    const startPayload = {
+      "recruitUuid": "76b3e483-121b-4e99-b1b9-4857617de406",
+      "resumeUuid": "71785a74-a36e-4e8c-9ed0-e8bb110a0c60",
+      "portfolioUuid": "",
+      "scriptFileUuid": "",
+      "interviewType": "JOB" 
+    };
     try {
-      if (!accessToken) {
-        await initializeAuth();
-        const newAccessToken = useAuthStore.getState().accessToken;
-        if (!newAccessToken) {
-          alert('인증 정보가 없습니다. 다시 로그인해주세요.');
-          navigate('/auth/login');
-          return;
-        }
-      }
-      // 1. 목 데이터 선언
-      const startPayload = {
-        "recruitUuid": "76b3e483-121b-4e99-b1b9-4857617de406",
-        "resumeUuid": "71785a74-a36e-4e8c-9ed0-e8bb110a0c60",
-        "portfolioUuid": "",
-        "scriptFileUuid": "",
-        "interviewType": "JOB" 
-      };
+
       // 2. API 호출
       const res = await apiClient.post('/api/interview/start', startPayload);
       console.log('면접 시작 API 응답:', res);
