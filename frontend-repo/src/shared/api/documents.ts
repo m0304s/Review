@@ -1,6 +1,7 @@
 // src/api/documents.ts
 import apiClient from '@/shared/api/client';
 import type { UploadFileResponse, Document as UserFile } from '@/shared/types/document';
+import type { ApiResponse } from '@/shared/api/api';
 
 const API_MOCKING_ENABLED = import.meta.env.VITE_API_MOCKING === 'enabled';
 
@@ -88,14 +89,12 @@ export const uploadFilesAPI = async (
       fileType: fileTypes
     });
     
-    const response = await apiClient.post('/api/files', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    const { result } = response.data as { result: UploadFileResponse[] };
-    return result;
-    
+    const res = await apiClient.post<
+      ApiResponse<UploadFileResponse[]>,            // 서버가 보내는 data의 타입
+      ApiResponse<UploadFileResponse[]>             // 실제로 받는 반환 타입(인터셉터로 data만 반환)
+    >('/api/files', formData);
+    return res.result ?? [];
+      
   } catch (error) {
     console.error('Upload error details:', {
       error,
@@ -148,6 +147,9 @@ export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
   }
 
   // 실제 API 호출. 응답 객체에 result 필드가 있고, 그 안에 file 배열이 있음
-  const response = await apiClient.get('/api/user/mypage') as any;
-  return response.result.file || [];
+    const res2 = await apiClient.get<
+      ApiResponse<{ file: UserFile[] }>,
+      ApiResponse<{ file: UserFile[] }>
+    >('/api/user/mypage');
+    return res2.result?.file ?? [];
 };
