@@ -11,6 +11,7 @@ interface SearchableDropdownProps {
   onChange: (value: string) => void;
   required?: boolean;
   className?: string;
+  disabled?: boolean;
 }
 
 export default function SearchableDropdown({
@@ -20,7 +21,8 @@ export default function SearchableDropdown({
   value,
   onChange,
   required = false,
-  className = ''
+  className = '',
+  disabled = false
 }: SearchableDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -53,17 +55,20 @@ export default function SearchableDropdown({
   }, []);
 
   const handleOptionSelect = (option: string) => {
+    if (disabled) return;
     onChange(option);
     setIsOpen(false);
     setSearchTerm('');
   };
 
   const handleClear = () => {
+    if (disabled) return;
     onChange('');
     setSearchTerm('');
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (disabled) return;
     const newValue = e.target.value;
     setSearchTerm(newValue);
     
@@ -74,6 +79,16 @@ export default function SearchableDropdown({
       // 일치하지 않으면 빈 값으로 설정 (사용자가 직접 입력 중)
       onChange('');
     }
+  };
+
+  const handleInputFocus = () => {
+    if (disabled) return;
+    setIsOpen(true);
+  };
+
+  const handleToggleDropdown = () => {
+    if (disabled) return;
+    setIsOpen(!isOpen);
   };
 
   const displayValue = value || searchTerm;
@@ -91,13 +106,16 @@ export default function SearchableDropdown({
             type="text"
             value={displayValue}
             onChange={handleInputChange}
-            onFocus={() => setIsOpen(true)}
+            onFocus={handleInputFocus}
             placeholder={placeholder}
-            className="w-full px-4 py-3 pr-10 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
+            disabled={disabled}
+            className={`w-full px-4 py-3 pr-10 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow ${
+              disabled ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''
+            }`}
           />
           
           <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-            {value && (
+            {value && !disabled && (
               <button
                 onClick={handleClear}
                 className="p-1 text-gray-400 hover:text-gray-600 mr-1"
@@ -106,15 +124,18 @@ export default function SearchableDropdown({
               </button>
             )}
             <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="p-1 text-gray-400 hover:text-gray-600"
+              onClick={handleToggleDropdown}
+              disabled={disabled}
+              className={`p-1 text-gray-400 hover:text-gray-600 ${
+                disabled ? 'cursor-not-allowed' : ''
+              }`}
             >
               <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </button>
           </div>
         </div>
 
-        {isOpen && (
+        {isOpen && !disabled && (
           <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-hidden">
             <div className="p-2 border-b border-gray-100">
               <div className="relative">

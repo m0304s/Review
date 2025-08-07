@@ -77,25 +77,25 @@ export const testimonialsData = [
   {
     quote: "리.뷰.좋.아.",
     author: "박희재",
-    title: "취업 준비생",
+    title: "깃 충돌 중독",
     avatar: "https://randomuser.me/api/portraits/men/32.jpg"
   },
   {
     quote: "암온더넥스트레벨.",
     author: "권인",
-    title: "이직 준비중인 디자이너",
+    title: "이직 준비중인 디자이너?",
     avatar: "https://randomuser.me/api/portraits/women/44.jpg"
   },
   {
     quote: "뉴진스포에버.",
     author: "김민석",
-    title: "신입 개발자",
+    title: "팀장",
     avatar: "https://randomuser.me/api/portraits/men/75.jpg"
   },
   {
     quote: "ai가나인가내가ai인가",
     author: "최민석",
-    title: "취업 준비생",
+    title: "서버 폭파범",
     avatar: "https://randomuser.me/api/portraits/men/32.jpg"
   },
   {
@@ -107,7 +107,7 @@ export const testimonialsData = [
   {
     quote: "낋여오너라",
     author: "이희산",
-    title: "신입 개발자",
+    title: "레슨 선생",
     avatar: "https://randomuser.me/api/portraits/men/75.jpg"
   }
 ];

@@ -20,7 +20,13 @@ export default defineConfig(({ mode }) => {
         changeOrigin: true,
         secure: true,
         cookieDomainRewrite: 'localhost'
-      }
+      },
+     '/oauth2': {                                  // ✅ OAuth 엔드포인트도 프록시
+      target: 'https://i13e206.p.ssafy.io:8445',
+      changeOrigin: true,
+      secure: true,
+      cookieDomainRewrite: 'localhost',
+    },
     }
   }
   }

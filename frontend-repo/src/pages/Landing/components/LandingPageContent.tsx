@@ -411,9 +411,9 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
 
 // --- 메인 컴포넌트 ---
 
-const LandingPageContent = () => {
+const LandingPageContent = ({ setActiveSection }: { setActiveSection: (section: string) => void }) => {
   const navigate = useNavigate();
-  const [activeSection, setActiveSection] = useState('hero');
+  const [activeInternal, setActiveInternal] = useState('hero');
 
   const handleStartInterview = useCallback(() => {
     navigate('/interview');
@@ -442,14 +442,15 @@ const LandingPageContent = () => {
     const currentSection = sections.find(section => section.inView);
     if (currentSection) {
       setActiveSection(currentSection.id);
+      setActiveInternal(currentSection.id);
     }
-  }, [heroInView, featuresInView, howto0InView, howto1InView, howto2InView, testimonialsInView, ctaInView]);
+  }, [heroInView, featuresInView, howto0InView, howto1InView, howto2InView, testimonialsInView, ctaInView, setActiveSection]);
 
   const howToRefs = [howto0Ref, howto1Ref, howto2Ref];
 
   return (
     <>
-      {activeSection !== 'hero' && activeSection !== 'cta-section' && <SideNav activeSection={activeSection} />}
+      {activeInternal !== 'hero' && activeInternal !== 'cta-section' && <SideNav activeSection={activeInternal} />}
       <HeroSection ref={heroRef} />
       <FeaturesSection ref={featuresRef} />
       <div id="how-to">

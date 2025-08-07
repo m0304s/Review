@@ -11,7 +11,7 @@ interface QueueItem {
 
 const apiClient = axios.create({
   // 개발 환경에서는 프록시를 통해 요청, 프로덕션에서는 환경변수 사용
-  baseURL: import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'),
+  baseURL: import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'),
   timeout: 10000,
   withCredentials: true, // 쿠키를 포함하여 요청
 });
