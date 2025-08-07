@@ -7,10 +7,10 @@ import ScrollToTopButton from '@/pages/Landing/components/ScrollToTopButton';
 const LandingPage = () => {
   const mainRef = useRef<HTMLElement>(null);
   const [showTopButton, setShowTopButton] = useState(false);
+  const [activeSection, setActiveSection] = useState('hero');
 
   const handleScroll = () => {
     if (mainRef.current) {
-      // 400px 이상 스크롤되면 버튼을 표시
       setShowTopButton(mainRef.current.scrollTop > 400);
     }
   };
@@ -24,13 +24,15 @@ const LandingPage = () => {
 
   return (
     <div className="bg-white h-screen flex flex-col">
-      <Header onLogoClick={scrollToTop} />
+      <Header onLogoClick={scrollToTop} activeSection={activeSection} />
       <main
         ref={mainRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-scroll snap-y snap-mandatory"
+        className="flex-1 overflow-y-scroll"
       >
-        <LandingPageContent />
+        <div className="snap-y snap-mandatory">
+          <LandingPageContent setActiveSection={setActiveSection} />
+        </div>
         <Footer />
       </main>
       <ScrollToTopButton isVisible={showTopButton} onClick={scrollToTop} />
