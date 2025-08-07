@@ -29,7 +29,7 @@ RUN pip install --no-cache-dir \
     uvicorn==0.29.0 \
     fastapi==0.110.1 \
     python-dotenv==1.0.1 \
-    aiokafka==0.8.1 \
+    aiokafka==0.12.0 \
     whisper==1.1.1 \
     torch==2.2.2 \
     transformers==4.40.1 \
