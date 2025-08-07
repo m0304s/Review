@@ -110,7 +110,7 @@ export default function AnswerAttemptToggle({
                         <div className="mt-3 bg-white p-3 rounded-lg shadow-sm">
                           <div className="text-xs text-gray-600 mb-2 flex justify-between items-center">
                             <span>표정 타임라인</span>
-                            <span>{Math.floor(videoState.time)}s / {Math.max(...feedback.expressions.map(e => e.second), 1)}s</span>
+                            <span>{Math.floor(videoState.time)}s / {Math.max(...(feedback.expressions?.map(e => e.second) || [1]), 1)}s</span>
                           </div>
                           
                           {/* 재생 버튼과 진행 바 */}
@@ -143,13 +143,13 @@ export default function AnswerAttemptToggle({
                             {/* 단순한 진행 바 */}
                             <div 
                               className="flex-1 relative h-3 bg-gray-200 rounded-full cursor-pointer hover:bg-gray-300 transition-colors"
-                              onClick={(e) => onTimelineClick(e, Math.max(...feedback.expressions.map(e => e.second), 1))}
+                              onClick={(e) => onTimelineClick(e, Math.max(...(feedback.expressions?.map(e => e.second) || [1]), 1))}
                             >
                             {/* 진행 바 */}
                             <div
                               className="absolute top-0 left-0 h-full bg-blue-500 rounded-full transition-all duration-100"
                               style={{
-                                width: `${Math.min((videoState.time / Math.max(...feedback.expressions.map(e => e.second), 1)) * 100, 100)}%`
+                                width: `${Math.min((videoState.time / Math.max(...(feedback.expressions?.map(e => e.second) || [1]), 1)) * 100, 100)}%`
                               }}
                             ></div>
                             
@@ -157,7 +157,7 @@ export default function AnswerAttemptToggle({
                             <div
                               className="absolute top-1/2 transform -translate-y-1/2 w-5 h-5 bg-white border-2 border-blue-500 rounded-full shadow-lg transition-all duration-100 cursor-pointer hover:scale-110"
                               style={{
-                                left: `${Math.min((videoState.time / Math.max(...feedback.expressions.map(e => e.second), 1)) * 100, 100)}%`,
+                                left: `${Math.min((videoState.time / Math.max(...(feedback.expressions?.map(e => e.second) || [1]), 1)) * 100, 100)}%`,
                                 transform: 'translate(-50%, -50%)'
                               }}
                             ></div>
