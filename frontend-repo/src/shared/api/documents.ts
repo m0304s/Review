@@ -106,6 +106,17 @@ export const uploadFilesAPI = async (
   }
 };
 
+// --- getUserDocumentsAPI 함수 내에서만 사용할 로컬 타입 정의 ---
+interface MyPageData {
+  file: UserFile[];
+}
+interface ApiResponse<T> {
+  status: string;
+  message: string;
+  result: T;
+}
+// ---
+
 /**
  * 사용자의 모든 문서 목록을 가져오는 API
  * @returns {Promise<UserFile[]>} - 사용자 문서 정보 배열
@@ -121,6 +132,7 @@ export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
             fileType: 'resume',
             company: 'Mock Company A',
             job: 'Frontend Developer',
+            fileName: 'my_resume.pdf',
             fileUrl: 'https://example.com/mock-resume.pdf',
             uploadedAt: new Date('2023-08-01T10:00:00Z').toISOString(),
           },
@@ -129,6 +141,7 @@ export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
             fileType: 'portfolio',
             company: 'Mock Company B',
             job: 'Backend Developer',
+            fileName: 'my_portfolio.pdf',
             fileUrl: 'https://example.com/mock-portfolio.pdf',
             uploadedAt: new Date('2023-08-02T11:30:00Z').toISOString(),
           },
@@ -137,6 +150,7 @@ export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
             fileType: 'resume',
             company: 'Mock Company C',
             job: 'Fullstack Developer',
+            fileName: 'final_resume.pdf',
             fileUrl: 'https://example.com/mock-resume-2.pdf',
             uploadedAt: new Date('2023-08-03T15:00:00Z').toISOString(),
           },
@@ -145,7 +159,14 @@ export const getUserDocumentsAPI = async (): Promise<UserFile[]> => {
     });
   }
 
-  // 실제 API 호출. 응답 객체에 result 필드가 있고, 그 안에 file 배열이 있음
-   const response = await apiClient.get('/api/user/mypage') as any;
-  return response.result.file || [];
+  // 실제 API 호출. 프로젝트의 다른 API들과 동일한 타입 단언 패턴을 사용
+  const response = (await apiClient.get<ApiResponse<MyPageData>>(
+    '/api/user/mypage',
+  )) as unknown as ApiResponse<MyPageData>;
+
+  if (response && response.result && Array.isArray(response.result.file)) {
+    return response.result.file;
+  }
+  
+  return []; // 데이터가 없거나 구조가 다르면 빈 배열 반환
 };
