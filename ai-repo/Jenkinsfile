@@ -16,7 +16,7 @@ pipeline {
         TEST_CONTAINER       = "review-AI-test"
         PROD_CONTAINER       = "review-AI-prod"
         RECORDINGS_HOST_PATH = "/home/ubuntu/openvidu_recordings"
-        CPU_SET              = "0,2"
+        // CPU_SET              = "0,2"
     }
 
     stages {
@@ -83,7 +83,6 @@ pipeline {
                     sh """
                         docker run -d \\
                             --name ${TEST_CONTAINER} \\
-                            --cpuset-cpus=${CPU_SET} \\
                             -p ${TEST_PORT}:8000 \\
                             --network ${TEST_NETWORK} \\
                             --env-file ./ai-repo/.env \\
@@ -114,7 +113,6 @@ pipeline {
                     sh """
                         docker run -d \\
                             --name ${PROD_CONTAINER} \\
-                            --cpuset-cpus=${CPU_SET} \\
                             -p ${PROD_PORT}:8000 \\
                             --network ${PROD_NETWORK} \\
                             --env-file ./ai-repo/.env \\
