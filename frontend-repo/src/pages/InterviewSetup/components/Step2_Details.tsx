@@ -6,6 +6,7 @@ import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Button from '@/shared/components/Button';
 import SearchableDropdown from '@/shared/components/SearchableDropdown';
 // import { getCompaniesAPI, getJobsByCompanyAPI, type Company, type Job } from '@/shared/api/companies';
+import { getCompaniesAPI, getJobsByCompanyAPI } from '@/shared/api/companies';
 
 export default function Step2_Details() {
   const company = useInterviewSetupStore((state) => state.company);
