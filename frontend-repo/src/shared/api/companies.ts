@@ -56,13 +56,13 @@ export const getCompaniesAPI = async (): Promise<Company[]> => {
     // API 응답 구조에 따라 처리
     if (response.result && Array.isArray(response.result)) {
       // result 배열인 경우 (실제 API 응답 구조)
-      return response.result.map((item: any) => ({
+      return response.result.map((item: any): Company => ({
         id: item.enterpriseUuid,
         name: item.enterpriseName
       }));
     } else if (Array.isArray(response.data)) {
       // 단순 배열인 경우 (기존 구조)
-      return response.data.map((name: string, index: number) => ({
+      return response.data.map((name: string, index: number): Company => ({
         id: `mock-${index}`,
         name
       }));
@@ -110,8 +110,7 @@ export const getJobsByCompanyAPI = async (companyId: string): Promise<Job[]> => 
 
   try {
     const response = await apiClient.get(`/api/company/job/${companyId}`) as any;
-    // API 응답 구조에 맞게 result 배열에서 recruitUuid와 position 추출
-    const jobs = response.result?.map((item: { recruitUuid: string; position: string }) => ({
+    const jobs = response.result?.map((item: { recruitUuid: string; position: string }): Job => ({
       id: item.recruitUuid,
       name: item.position
     })) || [];

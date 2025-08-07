@@ -15,7 +15,7 @@ export default function Step2_Details() {
   const goToNextStep = useInterviewSetupStore((state) => state.goToNextStep);
 
   // 회사 목록을 가져오는 쿼리
-  const { data: companies = [], isLoading: companiesLoading, error: companiesError } = useQuery({
+  const { data: companies = [], isLoading: companiesLoading, error: companiesError } = useQuery<Company[]>({
     queryKey: ['companies'],
     queryFn: getCompaniesAPI,
   });
@@ -25,7 +25,7 @@ export default function Step2_Details() {
   const selectedCompanyId = selectedCompany?.id;
 
   // 선택된 회사의 직무 목록을 가져오는 쿼리
-  const { data: jobs = [], isLoading: jobsLoading, error: jobsError } = useQuery({
+  const { data: jobs = [], isLoading: jobsLoading, error: jobsError } = useQuery<Job[]>({
     queryKey: ['jobs', selectedCompanyId],
     queryFn: () => getJobsByCompanyAPI(selectedCompanyId!),
     enabled: !!selectedCompanyId, // 회사가 선택되었을 때만 실행
