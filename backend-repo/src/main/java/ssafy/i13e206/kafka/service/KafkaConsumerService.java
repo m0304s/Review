@@ -7,6 +7,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
 import ssafy.i13e206.feedback.service.AnalysisResultService;
+import ssafy.i13e206.global.service.WebSocketService;
 import ssafy.i13e206.kafka.dto.TranscriptMessage;
 
 @Service
@@ -16,6 +17,7 @@ public class KafkaConsumerService {
 
     private final ObjectMapper objectMapper;
     private final AnalysisResultService analysisResultService;
+    private final WebSocketService webSocketService;
 
     @KafkaListener(topics = "analysis-result-topic", groupId = "interview-group")
     public void consumeAnalysisResult(String message) {
@@ -25,6 +27,8 @@ public class KafkaConsumerService {
             analysisResultService.saveAnalysisResult(result);
 //            AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
 //            interviewContinuationService.processAnalysisAndContinue(result);
+
+            webSocketService.sendAnalysisResult(result);
         } catch (Exception e) {
             log.error("Failed to process message from Kafka", e);
         }
@@ -40,6 +44,7 @@ public class KafkaConsumerService {
 //                    transcriptMsg.recordingId(),
 //                    transcriptMsg.transcript()
 //            );
+            webSocketService.sendTranscript(transcriptMsg);
         } catch (Exception e) {
             log.error("Failed to process transcript message from Kafka", e);
         }
