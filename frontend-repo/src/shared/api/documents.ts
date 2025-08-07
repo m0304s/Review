@@ -18,20 +18,6 @@ export const uploadFilesAPI = async (
   job: string,
   fileTypes: ('script' | 'resume' | 'portfolio')[]
 ): Promise<UploadFileResponse[]> => {
-  if (API_MOCKING_ENABLED) {
-    console.log('✅ Mocking enabled: uploadFilesAPI');
-    return new Promise(resolve => {
-      setTimeout(() => {
-        const mockResponses: UploadFileResponse[] = files.map((file, index) => ({
-          fileUuid: `mock-uuid-${file.name}-${Date.now()}-${index}`,
-          fileUrl: `mock-url-${file.name}`,
-          uploadedAt: new Date().toISOString(),
-          fileType: fileTypes[index] || 'unknown',
-        }));
-        resolve(mockResponses);
-      }, 500);
-    });
-  }
 
   // 파일을 Base64로 인코딩하는 함수
   const fileToBase64 = (file: File): Promise<string> => {

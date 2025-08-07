@@ -59,9 +59,9 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   setCompany: (company) => set({ company, job: { uuid: '', name: '' } }), // 회사가 바뀌면 직무는 초기화
   setJob: (job) => set({ job }),
   
-  setResume: (data) => set({ resume: { file: data.file || null, uuid: data.uuid || null } }),
-  setPortfolio: (data) => set({ portfolio: { file: data.file || null, uuid: data.uuid || null } }),
-  setScript: (data) => set({ script: { file: data.file || null, uuid: data.uuid || null } }),
+  setResume: (data) => set(state => ({ resume: { ...state.resume, ...data } })),
+  setPortfolio: (data) => set(state => ({ portfolio: { ...state.portfolio, ...data } })),
+  setScript: (data) => set(state => ({ script: { ...state.script, ...data } })),
 
   setQuestionCount: (count) => set({ questionCount: count }),
   setCurrentStep: (step) => set({ currentStep: step }),
@@ -99,17 +99,25 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
         fileTypes
       );
       console.log('파일 업로드 성공:', uploadedResponses);
+      console.log('응답 개수:', uploadedResponses.length);
+      console.log('첫 번째 응답의 fileType:', uploadedResponses[0]?.fileType);
 
       // 4. 반환된 UUID를 상태에 저장 (핵심 수정 사항)
+      console.log('UUID 설정 시작:', uploadedResponses);
       uploadedResponses.forEach(res => {
-        if (res.fileType === 'resume') {
-          setResume({ uuid: res.fileUuid, file: null });
-        } else if (res.fileType === 'portfolio') {
-          setPortfolio({ uuid: res.fileUuid, file: null });
-        } else if (res.fileType === 'script') {
-          setScript({ uuid: res.fileUuid, file: null });
+        console.log('Processing response:', res);
+        if (res.fileType === 'RESUME') {
+          console.log('Resume UUID 설정:', res.fileUuid);
+          setResume({ uuid: res.fileUuid });
+        } else if (res.fileType === 'PORTFOLIO') {
+          console.log('Portfolio UUID 설정:', res.fileUuid);
+          setPortfolio({ uuid: res.fileUuid });
+        } else if (res.fileType === 'SCRIPT') {
+          console.log('Script UUID 설정:', res.fileUuid);
+          setScript({ uuid: res.fileUuid });
         }
       });
+      console.log('UUID 설정 완료, 현재 상태:', get().resume);
 
     } catch (error) {
       console.error('파일 업로드 실패:', error);

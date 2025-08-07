@@ -97,8 +97,8 @@ export default function InterviewGuideContent() {
 
   // --- URL 파라미터 수집 ---
   const typeParam = searchParams.get('type') || 'tech';        // 'tech' | 'behavioral' | 'presentation'
-  const job = searchParams.get('job') || 'N/A';
-  const company = searchParams.get('company') || 'N/A';
+  const job = searchParams.get('jobName') || 'N/A';
+  const company = searchParams.get('companyName') || 'N/A';
   const count = searchParams.get('count') || '5';
 
   const recruitUuid = searchParams.get('recruitUuid') || '';
@@ -111,12 +111,19 @@ export default function InterviewGuideContent() {
     tech: 'JOB',
     behavioral: 'TENACITY',
     presentation: 'PT',
-    직무: 'JOB',
-    인성: 'TENACITY',
     PT: 'PT',
   };
   const backendInterviewType = map[typeParam] || 'JOB';
   const isPT = backendInterviewType === 'PT';
+  
+  // 화면 표시용 매핑
+  const displayMap: Record<string, string> = {
+    tech: '직무',
+    behavioral: '인성',
+    presentation: 'PT',
+    PT: 'PT',
+  };
+  const displayInterviewType = displayMap[typeParam] || typeParam;
 
   // 초기 유입 파라미터 콘솔 확인
   useEffect(() => {
@@ -157,6 +164,7 @@ export default function InterviewGuideContent() {
 
     try {
       // 1) 시작 호출
+      console.log(resumeUuid)
       const startRaw = await apiClient.post('/api/interview/start', payload, { withCredentials: true });
       const start = unwrap(startRaw);
       console.log('>>> [Start] 응답:', start);
@@ -289,7 +297,7 @@ export default function InterviewGuideContent() {
             <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg inline-block">
               <h3 className="text-lg font-semibold text-blue-800">선택한 면접 정보</h3>
               <p className="text-blue-700 mt-2">
-                {company} / {job} ({typeParam} 면접, {count}개 질문)
+                {company} / {job} ({displayInterviewType} 면접, {count}개 질문)
               </p>
             </div>
 
