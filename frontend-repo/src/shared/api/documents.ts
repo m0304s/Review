@@ -93,7 +93,7 @@ export const uploadFilesAPI = async (
         'Content-Type': 'multipart/form-data',
       },
     });
-    const { result } = response.data as { result: UploadFileResponse[] };
+    const { result } = response as unknown as { result: UploadFileResponse[] };
     return result;
     
   } catch (error) {
