@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import AnswerAttemptToggle from './AnswerAttemptToggle';
 
 interface Question {
@@ -28,7 +28,6 @@ interface IndividualFollowUpQuestionProps {
   onVideoPlay: (videoId: string) => void;
   onVideoPause: (videoId: string) => void;
   onTimelineClick: (event: React.MouseEvent<HTMLDivElement>, maxTime: number) => void;
-  calculateEmotionFrequency: (expressions: any[], currentTime: number) => any[];
   animateEmotions: boolean;
 }
 
@@ -39,7 +38,6 @@ export default function IndividualFollowUpQuestion({
   onVideoPlay,
   onVideoPause,
   onTimelineClick,
-  calculateEmotionFrequency,
   animateEmotions
 }: IndividualFollowUpQuestionProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -79,7 +77,6 @@ export default function IndividualFollowUpQuestion({
             onVideoPlay={onVideoPlay}
             onVideoPause={onVideoPause}
             onTimelineClick={onTimelineClick}
-            calculateEmotionFrequency={calculateEmotionFrequency}
             animateEmotions={animateEmotions}
           />
         </div>

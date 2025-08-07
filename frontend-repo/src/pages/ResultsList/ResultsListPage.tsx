@@ -6,7 +6,7 @@ import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
 import ResultsMainContent from '@/pages/ResultsList/components/ResultsMainContent';
 import { getResultsAPI } from '@/shared/api/results';
-import type { InterviewResultResponse, InterviewResultSummary } from '@/shared/types/result';
+import type { InterviewResultSummary } from '@/shared/types/result';
 
 export default function ResultsListPage() {
   const { data: results, isLoading, error } = useQuery<InterviewResultSummary[]>({

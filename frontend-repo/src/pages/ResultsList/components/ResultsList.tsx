@@ -46,7 +46,7 @@ const ResultsList = ({ results, currentPage, totalPages, onPageChange }: Results
       // 성공 메시지 모달 표시
       setSuccessModal({ 
         isOpen: true, 
-        message: (response as any)?.message || '면접 이력이 성공적으로 삭제되었습니다.' 
+        message: (response as { message?: string })?.message || '면접 이력이 성공적으로 삭제되었습니다.' 
       });
     },
     onError: (error) => {

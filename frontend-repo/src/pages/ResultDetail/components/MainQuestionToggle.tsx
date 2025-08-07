@@ -29,7 +29,6 @@ interface MainQuestionToggleProps {
   onVideoPlay: (videoId: string) => void;
   onVideoPause: (videoId: string) => void;
   onTimelineClick: (event: React.MouseEvent<HTMLDivElement>, maxTime: number) => void;
-  calculateEmotionFrequency: (expressions: any[], currentTime: number) => any[];
   animateEmotions: boolean;
 }
 
@@ -41,7 +40,6 @@ export default function MainQuestionToggle({
   onVideoPlay,
   onVideoPause,
   onTimelineClick,
-  calculateEmotionFrequency,
   animateEmotions
 }: MainQuestionToggleProps) {
   const [isOpen, setIsOpen] = useState(isInitiallyOpen);
@@ -81,7 +79,6 @@ export default function MainQuestionToggle({
             onVideoPlay={onVideoPlay}
             onVideoPause={onVideoPause}
             onTimelineClick={onTimelineClick}
-            calculateEmotionFrequency={calculateEmotionFrequency}
             animateEmotions={animateEmotions}
           />
         </div>

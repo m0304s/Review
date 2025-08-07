@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
@@ -29,7 +29,7 @@ export default function ResultDetailPage() {
     queryKey: ['resultDetail', interviewUuid],
     queryFn: async () => {
       const response = await getResultDetailAPI(interviewUuid!);
-      return (response as any)?.result || response;
+      return (response as { result?: UnifiedInterviewDetail })?.result || response;
     },
     enabled: !!interviewUuid,
   });
@@ -45,17 +45,20 @@ export default function ResultDetailPage() {
   };
 
   // 질문을 3개씩 그룹핑하여 본질문과 꼬리질문으로 분류
-  const questionGroups = [];
-  if (interviewData?.questions) {
-    for (let i = 0; i < interviewData.questions.length; i += 3) {
-      const mainQuestion = interviewData.questions[i];
-      const followUpQuestions = interviewData.questions.slice(i + 1, i + 3);
-      questionGroups.push({
-        mainQuestion,
-        followUpQuestions
-      });
+  const questionGroups = useMemo(() => {
+    const groups = [];
+    if (interviewData?.questions) {
+      for (let i = 0; i < interviewData.questions.length; i += 3) {
+        const mainQuestion = interviewData.questions[i];
+        const followUpQuestions = interviewData.questions.slice(i + 1, i + 3);
+        groups.push({
+          mainQuestion,
+          followUpQuestions
+        });
+      }
     }
-  }
+    return groups;
+  }, [interviewData?.questions]);
   
   // 면접 타입에 따른 한글 변환
   const getInterviewTypeInKorean = (type: string) => {
@@ -118,109 +121,6 @@ export default function ResultDetailPage() {
     }));
   };
 
-  // 현재 재생 시점까지의 감정 빈도수 계산
-  const calculateEmotionFrequency = useCallback((expressions: any[], currentTime: number) => {
-    console.log('감정 빈도 계산:', { 
-      expressionsLength: expressions.length, 
-      currentTime,
-      expressions: expressions // 전체 데이터 구조 확인
-    });
-
-    const emotionMap: { [key: string]: number } = {
-      'angry': 0, 'disgust': 0, 'fear': 0, 'happy': 0, 
-      'neutral': 0, 'sad': 0, 'surprise': 0
-    };
-
-    // 감정명 매핑 (한국어 -> 영어, 영어 -> 영어)
-    const emotionTranslation: { [key: string]: string } = {
-      // 한국어 -> 영어
-      '화남': 'angry', 
-      '혐오': 'disgust', 
-      '두려움': 'fear', 
-      '기쁨': 'happy',
-      '중성': 'neutral', 
-      '슬픔': 'sad', 
-      '놀람': 'surprise', 
-      '자신감': 'happy', 
-      '긴장': 'fear',
-      // 영어 -> 영어 (이미 영어인 경우)
-      'angry': 'angry',
-      'disgust': 'disgust',
-      'fear': 'fear',
-      'happy': 'happy',
-      'neutral': 'neutral',
-      'sad': 'sad',
-      'surprise': 'surprise'
-    };
-
-    // 현재 시간까지의 모든 감정 데이터를 카운트
-    let processedCount = 0;
-    expressions.forEach((expression, index) => {
-      // 디버깅은 처음 5개만
-      if (index < 5) {
-        console.log(`표현 ${index}:`, expression);
-      }
-      
-      // 다양한 시간 필드 확인
-      const timeValue = expression.second || expression.time || expression.timestamp;
-      
-      // 현재 시간까지의 모든 감정을 카운트
-      // 감정은 해당 시간부터 다음 감정 시간까지 지속된다고 가정
-      let shouldInclude = false;
-      
-      if (timeValue !== undefined && timeValue !== null) {
-        // 기본 조건: 감정 시간이 현재 시간 이하
-        shouldInclude = timeValue <= currentTime;
-        
-        // 특별 조건 1: 비디오 시작 시 첫 번째 감정 (0초부터 첫 감정까지)
-        if (!shouldInclude && currentTime < timeValue && index === 0) {
-          shouldInclude = true;
-        }
-        
-        // 특별 조건 2: 현재 시간이 마지막 감정 시간에 근접하면 마지막 감정도 포함
-        // 마지막 감정은 비디오 끝까지 지속된다고 가정
-        const maxEmotionTime = Math.max(...expressions.map(e => e.second || e.time || e.timestamp || 0));
-        if (!shouldInclude && currentTime >= timeValue - 1 && timeValue === maxEmotionTime) {
-          shouldInclude = true;
-          console.log(`마지막 감정 강제 포함: ${expression.expression} at ${timeValue}s (currentTime: ${currentTime})`);
-        }
-      }
-      
-      if (shouldInclude) {
-        const koreanEmotion = expression.expression || expression.emotion;
-        const englishEmotion = emotionTranslation[koreanEmotion];
-        
-        if (englishEmotion && emotionMap.hasOwnProperty(englishEmotion)) {
-          emotionMap[englishEmotion]++;
-          processedCount++;
-          if (index < 3) { // 처음 3개만 로그
-            console.log(`처리됨: ${koreanEmotion} -> ${englishEmotion} at ${timeValue}s (currentTime: ${currentTime})`);
-          }
-        } else {
-          if (index < 3) {
-            console.log('알 수 없는 감정:', koreanEmotion, expression);
-          }
-        }
-      } else {
-        if (index < 3) {
-          console.log(`제외됨: ${expression.expression} at ${timeValue}s (currentTime: ${currentTime})`);
-        }
-      }
-    });
-
-    console.log('처리된 감정 개수:', processedCount, '감정맵:', emotionMap);
-
-    // 빈도수 기준으로 정렬
-    const sortedEmotions = Object.entries(emotionMap)
-      .map(([emotion, count]) => ({
-        emotion,
-        count
-      }))
-      .sort((a, b) => b.count - a.count);
-
-    console.log('정렬된 감정:', sortedEmotions);
-    return sortedEmotions;
-  }, []);
 
   // 타임라인 클릭으로 비디오 시간 이동
   const handleTimelineClick = (event: React.MouseEvent<HTMLDivElement>, maxTime: number) => {
@@ -268,7 +168,7 @@ export default function ResultDetailPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToPreviousQuestion, goToNextQuestion]);
+  }, [goToPreviousQuestion, goToNextQuestion, questionGroups]);
 
   // 조건부 렌더링을 Hook 실행 후에 처리
   if (isLoading) {
@@ -284,7 +184,7 @@ export default function ResultDetailPage() {
   if (isError) {
     return (
       <div className="flex justify-center items-center h-screen bg-red-50">
-        <p className="text-xl text-red-600">오류가 발생했습니다: {(error as any)?.message}</p>
+        <p className="text-xl text-red-600">오류가 발생했습니다: {(error as Error)?.message}</p>
       </div>
     );
   }
@@ -513,12 +413,11 @@ export default function ResultDetailPage() {
                       onVideoPlay={handleVideoPlay}
                       onVideoPause={handleVideoPause}
                       onTimelineClick={handleTimelineClick}
-                      calculateEmotionFrequency={calculateEmotionFrequency}
                       animateEmotions={animateEmotions}
                     />
                     
                     {/* 꼬리질문 토글들 */}
-                    {questionGroups[currentQuestionIndex].followUpQuestions.map((followUpQuestion, index) => (
+                    {questionGroups[currentQuestionIndex].followUpQuestions.map((followUpQuestion) => (
                       <IndividualFollowUpQuestion
                         key={followUpQuestion.questionNumber}
                         question={followUpQuestion}
@@ -527,7 +426,6 @@ export default function ResultDetailPage() {
                         onVideoPlay={handleVideoPlay}
                         onVideoPause={handleVideoPause}
                         onTimelineClick={handleTimelineClick}
-                        calculateEmotionFrequency={calculateEmotionFrequency}
                         animateEmotions={animateEmotions}
                       />
                     ))}
