@@ -93,6 +93,8 @@ export default function Step2_Details() {
               const selectedCompany = companies.find(c => c.name === selectedCompanyName);
               if (selectedCompany) {
                 setCompany({ uuid: selectedCompany.id, name: selectedCompany.name });
+              } else {
+                setCompany({ uuid: '', name: '' });
               }
             }}
             required
@@ -106,6 +108,8 @@ export default function Step2_Details() {
               const selectedJob = jobs.find(j => j.name === selectedJobName);
               if (selectedJob) {
                 setJob({ uuid: selectedJob.id, name: selectedJob.name });
+              } else {
+                setJob({ uuid: '', name: '' });
               }
             }}
             required
