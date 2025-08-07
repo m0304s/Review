@@ -26,7 +26,7 @@ export default function PTInterviewLayout() {
   const { publisher, joinSession, leaveSession } = useOpenVidu(sessionId, userName);
 
   useEffect(() => {
-    joinSession();
+    joinSession(sessionId);
     return () => leaveSession();
   }, []);
 
