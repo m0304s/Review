@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import SimplifiedEmotionGraph from './SimplifiedEmotionGraph';
 
 interface Expression {
@@ -29,7 +29,6 @@ interface AnswerAttemptToggleProps {
   onVideoPlay: (videoId: string) => void;
   onVideoPause: (videoId: string) => void;
   onTimelineClick: (event: React.MouseEvent<HTMLDivElement>, maxTime: number) => void;
-  calculateEmotionFrequency: (expressions: any[], currentTime: number) => any[];
   animateEmotions: boolean;
 }
 
@@ -41,7 +40,6 @@ export default function AnswerAttemptToggle({
   onVideoPlay,
   onVideoPause,
   onTimelineClick,
-  calculateEmotionFrequency,
   animateEmotions
 }: AnswerAttemptToggleProps) {
   const [selectedAttempt, setSelectedAttempt] = useState(0);
