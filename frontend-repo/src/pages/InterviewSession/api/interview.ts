@@ -138,6 +138,7 @@ export const startRecording = async (interviewId: string): Promise<any> => {
       url,
       { interviewId }, // interviewId만 전송
       {
+        withCredentials: true,
         headers: {
           // apiClient 인터셉터가 자동으로 헤더를 추가하므로 여기서 설정할 필요 없음
           'Content-Type': 'application/json',
