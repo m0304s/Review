@@ -49,10 +49,15 @@ whisper_model = whisper.load_model("base")
 # KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "../models/kobert")
 KOBERT_MODEL_DIR = "../models/kobert"
 logger.info(f"KoBERT 모델 로딩 경로: {KOBERT_MODEL_DIR}")
-tokenizer = AutoTokenizer.from_pretrained(KOBERT_MODEL_DIR, local_files_only=True)
+tokenizer = AutoTokenizer.from_pretrained(
+    KOBERT_MODEL_DIR, 
+    local_files_only=True,
+    trust_remote_code=True
+)
 kobert_model = AutoModelForSequenceClassification.from_pretrained(
     KOBERT_MODEL_DIR,
-    local_files_only=True
+    local_files_only=True,
+    trust_remote_code=True
 ).to(DEVICE).eval()
 logger.info("AI 모델 로딩 완료.")
 
