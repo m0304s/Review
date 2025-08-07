@@ -48,7 +48,7 @@ export interface Question {
   suggestedAnswer: string;
   feedback: string;
   improvementSuggestions: string;
-  emotionTimeline: any[];
+  emotionTimeline: Array<{ second: number; expression: string; }>;
   answerAttempts: AnswerAttempt[];
   children: Question[];
 }
