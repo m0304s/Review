@@ -59,6 +59,7 @@ export default function Step4_Confirm() {
       params.set('recruitUuid', latestState.job.uuid);
       params.set('count', String(Math.min(latestState.questionCount, maxQuestionCount)));
       
+      console.log('Resume state:', latestState.resume);
       if (latestState.resume.uuid) params.set('resumeUuid', latestState.resume.uuid);
       if (latestState.portfolio.uuid) params.set('portfolioUuid', latestState.portfolio.uuid);
       if (latestState.script.uuid) params.set('scriptFileUuid', latestState.script.uuid);

@@ -12,7 +12,7 @@ export interface Document {
 
 export interface UploadFileResponse {
   fileUuid: string;
-  fileUrl: string;
+  fileUrl: string; 
   uploadedAt: string;
-  fileType: 'script' | 'resume' | 'portfolio' | 'unknown'; // 가능하다면 union 타입 지정
+  fileType: 'SCRIPT' | 'RESUME' | 'PORTFOLIO' | 'unknown'; // 가능하다면 union 타입 지정
 }
