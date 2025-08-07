@@ -1,7 +1,8 @@
 
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { interviewDataMap } from '@/pages/InterviewSession/interviewData';
 import apiClient from '@/shared/api/client';
+import { useAuthStore } from '@/shared/store/authStore';
 import type { InterviewData } from '@/shared/types/interview';
 
 const OPENVIDU_URL = "https://i13e206.p.ssafy.io:8442/";
@@ -13,23 +14,68 @@ const headers = {
 
 export const createSession = async (sessionId: string) => {
   try {
+    console.log('=== OpenVidu 세션 생성 시작 ===');
+    console.log('요청 URL:', `${OPENVIDU_URL}openvidu/api/sessions`);
+    console.log('요청 데이터:', { customSessionId: sessionId });
+    
     const res = await axios.post(`${OPENVIDU_URL}openvidu/api/sessions`,
-      { customSessionId: sessionId }, { headers });
+      { customSessionId: sessionId }, { 
+        headers,
+        timeout: 60000 // 60초로 늘림
+      });
+    
+    console.log('=== OpenVidu 세션 생성 성공 ===');
+    console.log('응답 데이터:', res.data);
+    console.log('요청한 customSessionId:', sessionId);
+    console.log('실제 반환된 세션 ID:', res.data.id);
+    
+    // customSessionId가 무시되었는지 확인
+    if (res.data.id !== sessionId) {
+      console.warn('⚠️ OpenVidu가 customSessionId를 무시하고 자체 세션 ID를 생성했습니다.');
+      console.warn('요청한 ID:', sessionId);
+      console.warn('실제 세션 ID:', res.data.id);
+    }
+    
     return res.data.id;
-  } catch (e: any) {
-    // 409(이미 존재)는 정상 재사용 경로
-    if (e?.response?.status === 409) return sessionId;
-    console.error('OpenVidu createSession 실패:', e);
-    throw e;
+  } catch (error) {
+    const axiosError = error as AxiosError;
+    if (axiosError.response && axiosError.response.status === 409) {
+      console.log('세션이 이미 존재합니다. 기존 세션 ID 반환:', sessionId);
+      return sessionId;
+    }
+    console.error('=== OpenVidu 세션 생성 실패 ===');
+    console.error('에러 객체:', error);
+    if (axios.isAxiosError(error)) {
+      console.error('에러 상태:', error.response?.status);
+      console.error('에러 데이터:', error.response?.data);
+      console.error('에러 메시지:', error.message);
+    }
+    throw error;
   }
 };
 
 export const createToken = async (sessionId: string) => {
   try {
-    const res = await axios.post(`${OPENVIDU_URL}openvidu/api/sessions/${sessionId}/connection`, {}, { headers });
+    console.log('=== OpenVidu 토큰 생성 시작 ===');
+    console.log('요청 URL:', `${OPENVIDU_URL}openvidu/api/sessions/${sessionId}/connection`);
+    
+    const res = await axios.post(`${OPENVIDU_URL}openvidu/api/sessions/${sessionId}/connection`, {}, { 
+      headers,
+      timeout: 60000 // 60초로 늘림
+    });
+    
+    console.log('=== OpenVidu 토큰 생성 성공 ===');
+    console.log('응답 데이터:', res.data);
+    
     return res.data.token;
   } catch (error) {
-    console.error('OpenVidu createToken API 요청 실패:', error);
+    console.error('=== OpenVidu 토큰 생성 실패 ===');
+    console.error('에러 객체:', error);
+    if (axios.isAxiosError(error)) {
+      console.error('에러 상태:', error.response?.status);
+      console.error('에러 데이터:', error.response?.data);
+      console.error('에러 메시지:', error.message);
+    }
     throw error;
   }
 };
@@ -41,6 +87,8 @@ type InterviewType = 'job' | 'personality' | 'pt';
 const typeMap: Record<string, InterviewType> = {
   '직무': 'job',
   '인성': 'personality',
+  'behavioral': 'personality', 
+  'personality': 'personality', 
   'pt': 'pt',
   'PT': 'pt',
 };
@@ -70,4 +118,84 @@ export const getInterviewQuestionsAPI = async (
   params: { type: safeType }
   });
   return response.data;
+};
+
+/**
+ * 녹화 시작 API
+ */
+export const startRecording = async (interviewId: string): Promise<any> => {
+  console.log('=== startRecording 함수 호출 ===');
+  console.log('전달된 interviewId:', interviewId);
+  
+  try {
+    console.log('=== API 요청 정보 ===');
+    const url = '/api/recordings/start'; // apiClient는 baseURL을 포함하므로 경로만 명시
+    console.log('URL:', url);
+    console.log('데이터:', { interviewId });
+    
+    // axios 대신 apiClient 사용
+    const response = await apiClient.post(
+      url,
+      { interviewId }, // interviewId만 전송
+      {
+        headers: {
+          // apiClient 인터셉터가 자동으로 헤더를 추가하므로 여기서 설정할 필요 없음
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        }
+      }
+    );
+    
+    console.log('=== startRecording 성공 ===');
+    // apiClient는 응답 데이터만 반환하므로 .data를 붙일 필요 없음
+    console.log('응답:', response); 
+    return response;
+  } catch (error) {
+    console.error('=== startRecording 실패 ===');
+    console.error('에러:', error);
+    throw error;
+  }
+};
+
+/**
+ * 녹화 중지 API
+ */
+export const stopRecording = async (recordingId: string): Promise<any> => {
+  console.log('=== stopRecording 함수 호출 ===');
+  console.log('recordingId:', recordingId);
+  
+  // JWT 토큰 상태 확인
+  const authState = useAuthStore.getState();
+  console.log('=== JWT 토큰 상태 (중지) ===');
+  console.log('isLoggedIn:', authState.isLoggedIn);
+  console.log('accessToken 존재:', !!authState.accessToken);
+  
+  try {
+    console.log('=== API 요청 정보 (중지) ===');
+    const APPLICATION_SERVER_URL = 'https://i13e206.p.ssafy.io:8445/';
+    const url = APPLICATION_SERVER_URL + 'api/recordings/stop';
+    console.log('URL:', url);
+    console.log('데이터:', { recordingId });
+    
+    const response = await axios.post(
+      url,
+      { recordingId },
+      {
+        headers: {
+          'Authorization': 'Bearer ' + authState.accessToken,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      }
+    );
+    
+    console.log('=== stopRecording 성공 ===');
+    console.log('응답:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('=== stopRecording 실패 ===');
+    console.error('에러:', error);
+    throw error;
+  }
 };

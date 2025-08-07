@@ -1,106 +1,244 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { createSession, createToken } from '@/pages/InterviewSession/api/interview';
 
 /** 토큰에 /openvidu 경로만 주입. 쿼리는 그대로 유지 */
-function fixOpenViduToken(raw: string) {
-  try {
-    if (raw.includes('/openvidu')) return raw;
-    return raw.replace(/^(wss:\/\/[^?]+)\?/, '$1/openvidu?');
-  } catch {
-    return raw;
-  }
-}
+// function fixOpenViduToken(raw: string) {
+//   try {
+//     if (raw.includes('/openvidu')) return raw;
+//     return raw.replace(/^(wss:\/\/[^?]+)\?/, '$1/openvidu?');
+//   } catch {
+//     return raw;
+//   }
+// }
 
 export function useOpenVidu(mySessionId: string, myUserName: string) {
-  // ✅ 모든 훅은 커스텀 훅 본문 내부에서만 호출
+  /** 1) 단 한 번만 만들도록 ref를 null로 시작 */
   const ovRef = useRef<OpenVidu | null>(null);
-  const joiningRef = useRef<boolean>(false);                 // ⬅ 여기로 이동
-  const [session, setSession] = useState<Session | null>(null);
-  const [publisher, setPublisher] = useState<Publisher | null>(null);
+  const joiningRef = useRef<boolean>(false); // 중복 호출 방지
+  const mountedRef = useRef<boolean>(true); // 컴포넌트가 마운트되었는지 확인
+  const cleanupRef = useRef<boolean>(false); // 정리 중인지 확인
+  const currentSessionIdRef = useRef<string | undefined>(undefined); // 현재 세션 ID 저장
+
+  const [session,     setSession]     = useState<Session   | null>(null);
+  const [publisher,   setPublisher]   = useState<Publisher | null>(null);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
 
-  const leaveSession = () => {
+  /** 2) 컴포넌트 마운트/언마운트 추적 */
+  useEffect(() => {
+    mountedRef.current = true;
+    cleanupRef.current = false;
+    
+    return () => {
+      mountedRef.current = false;
+      cleanupRef.current = true;
+    };
+  }, []);
+
+  /** 3) 윈도우 언로드 시 정리 */
+  useEffect(() => {
+    const handleUnload = () => {
+      if (mountedRef.current && !cleanupRef.current) {
+        leaveSession();
+      }
+    };
+    
+    window.addEventListener('beforeunload', handleUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+      leaveSession(); // 컴포넌트 언마운트 시 세션 정리
+      cleanupRef.current = true; // 정리 중 표시
+    };
+  }, []);
+
+  /** 4) 세션 퇴장 */
+  const leaveSession = useCallback(() => {
+    if (!mountedRef.current || cleanupRef.current) return;
+    
+    console.log('=== 세션 퇴장 시작 ===');
+    cleanupRef.current = true;
+    
     try {
       if (publisher) {
+        console.log('퍼블리셔 정리 중...');
         // @ts-ignore
         publisher.stream?.getMediaStream()?.getTracks()?.forEach((t) => t.stop());
       }
-      session?.disconnect();
+      if (session) {
+        console.log('세션 연결 해제 중...');
+        session.disconnect();
+      }
+    } catch (error) {
+      console.error('세션 퇴장 중 오류:', error);
     } finally {
-      setSession(null);
-      setPublisher(null);
-      setSubscribers([]);
-      joiningRef.current = false; // 안전 초기화
+      if (mountedRef.current) {
+        console.log('상태 초기화 중...');
+        setSession(null);
+        setPublisher(null);
+        setSubscribers([]);
+        currentSessionIdRef.current = undefined; // 세션 ID 초기화
+        joiningRef.current = false;
+      }
+      cleanupRef.current = false;
+      console.log('=== 세션 퇴장 완료 ===');
     }
-  };
+  }, [session, publisher]);
 
-  useEffect(() => {
-    const handleUnload = () => leaveSession();
-    window.addEventListener('beforeunload', handleUnload);
-    return () => window.removeEventListener('beforeunload', handleUnload);
+  /** 5) 토큰 발급 */
+  const getToken = useCallback(async (sessionId: string) => {
+    const createdSessionId = await createSession(sessionId);
+    return await createToken(createdSessionId);
   }, []);
 
-  const getToken = async (sessionId: string) => {
-    const createdSessionId = await createSession(sessionId); // 409 → 재사용
-    const raw = await createToken(createdSessionId);
-    const fixed = fixOpenViduToken(raw);
-    if (fixed !== raw) {
-      console.warn('[OV] token path fixed:', fixed.slice(0, 140));
-    } else {
-      console.log('[OV] token (prefix):', raw.slice(0, 140));
+  /** 6) 세션 참여 - 단일 함수로 통합 */
+  const joinSession = useCallback(async (sessionId: string) => {
+    if (!mountedRef.current || cleanupRef.current) {
+      console.log('컴포넌트가 언마운트되었거나 정리 중입니다.');
+      return;
     }
-    return fixed;
-  };
-
-  const joinSession = async () => {
-    if (session) return;
-    if (joiningRef.current) return;   // StrictMode/중복 호출 가드
+    
+    const targetSessionId = sessionId;
+    
+    // 이미 같은 세션에 연결되어 있으면 리턴
+    if (session && currentSessionIdRef.current === targetSessionId) {
+      console.log('이미 같은 세션에 연결되어 있습니다:', targetSessionId);
+      return;
+    }
+    
+    if (joiningRef.current) {
+      console.log('이미 세션 참여 중입니다.');
+      return;
+    }
+    
     joiningRef.current = true;
+    console.log('=== 세션 참여 시작 ===');
 
     try {
+      // 기존 세션 정리
+      if (session) {
+        console.log('기존 세션 종료:', currentSessionIdRef.current);
+        leaveSession();
+        await new Promise(resolve => setTimeout(resolve, 3000)); // 대기 시간 증가
+      }
+
+      if (!mountedRef.current || cleanupRef.current) {
+        console.log('정리 후 컴포넌트가 언마운트되었습니다.');
+        return;
+      }
+
       if (!ovRef.current) ovRef.current = new OpenVidu();
+
       const newSession = ovRef.current.initSession();
 
+      // OpenVidu 버전 불일치 경고 무시
+      newSession.on('exception', (exception) => {
+        // 버전 불일치 경고는 무시
+        if (exception.message && exception.message.includes('incompatible')) {
+          console.warn('OpenVidu 버전 불일치 경고 무시:', exception.message);
+          return;
+        }
+        console.warn('OpenVidu exception:', exception);
+      });
+
       newSession.on('streamCreated', (e) => {
-        const subscriber = newSession.subscribe(e.stream, undefined);
-        setSubscribers((prev) => [...prev, subscriber]);
+        if (mountedRef.current && !cleanupRef.current) {
+          const subscriber = newSession.subscribe(e.stream, undefined);
+          setSubscribers((prev) => [...prev, subscriber]);
+        }
       });
+
       newSession.on('streamDestroyed', (e) => {
-        setSubscribers((prev) => prev.filter((s) => s.stream.streamId !== e.stream.streamId));
+        if (mountedRef.current && !cleanupRef.current) {
+          setSubscribers((prev) =>
+            prev.filter((sub) => sub.stream.streamId !== e.stream.streamId),
+          );
+        }
       });
-      newSession.on('reconnecting', () => console.warn('[OV] reconnecting...'));
-      newSession.on('reconnected', () => console.info('[OV] reconnected'));
-      newSession.on('sessionDisconnected', (e) => console.warn('[OV] disconnected:', e.reason));
 
-      // 1) 퍼블리셔 선생성(로컬 프리뷰)
-      const localPublisher = await ovRef.current.initPublisherAsync(undefined, {
-        audioSource: undefined,
-        videoSource: undefined,
-        publishAudio: true,
-        publishVideo: true,
-        resolution: '640x480',
-        frameRate: 30,
-        insertMode: 'APPEND',
-        mirror: false,
-      });
-      setPublisher(localPublisher);
+      try {
+        console.log('세션 ID:', targetSessionId);
+        console.log('사용자 이름:', myUserName);
+        
+        console.log('토큰 발급 시작...');
+        const token = await getToken(targetSessionId);
+        console.log('토큰 발급 완료');
+        
+        if (!mountedRef.current || cleanupRef.current) {
+          console.log('토큰 발급 후 컴포넌트가 언마운트되었습니다.');
+          return;
+        }
+        
+        console.log('세션 연결 시작...');
+        await newSession.connect(token, { clientData: myUserName });
+        console.log('세션 연결 완료');
 
-      // 2) 토큰 획득(경로 보정 포함) 후 연결
-      const token = await getToken(mySessionId);
-      await newSession.connect(token, { clientData: myUserName });
+        if (!mountedRef.current || cleanupRef.current) {
+          console.log('연결 후 컴포넌트가 언마운트되었습니다.');
+          return;
+        }
 
-      // 3) 연결 성립 후 publish
-      await newSession.publish(localPublisher);
+        console.log('퍼블리셔 초기화 시작...');
+        const newPublisher = await ovRef.current.initPublisherAsync(undefined, {
+          audioSource: undefined,
+          videoSource: undefined,
+          publishAudio: true,
+          publishVideo: true,
+          resolution: '640x480',
+          frameRate: 30,
+          insertMode: 'APPEND',
+          mirror: false,
+        });
+        console.log('퍼블리셔 초기화 완료');
+        console.log('퍼블리셔 정보:', {
+          hasVideo: newPublisher.stream?.hasVideo,
+          hasAudio: newPublisher.stream?.hasAudio,
+          streamId: newPublisher.stream?.streamId,
+          videoDimensions: newPublisher.stream?.videoDimensions
+        });
 
-      setSession(newSession);
-    } catch (err) {
-      console.error('세션 연결 실패:', err);
-      throw err;
+        if (!mountedRef.current || cleanupRef.current) {
+          console.log('퍼블리셔 초기화 후 컴포넌트가 언마운트되었습니다.');
+          return;
+        }
+
+        console.log('퍼블리셔 발행 시작...');
+        await newSession.publish(newPublisher);
+        console.log('퍼블리셔 발행 완료');
+        console.log('발행 후 퍼블리셔 상태:', {
+          hasVideo: newPublisher.stream?.hasVideo,
+          hasAudio: newPublisher.stream?.hasAudio,
+          streamId: newPublisher.stream?.streamId
+        });
+
+        if (!mountedRef.current || cleanupRef.current) {
+          console.log('발행 후 컴포넌트가 언마운트되었습니다.');
+          return;
+        }
+
+        console.log('상태 업데이트...');
+        setSession(newSession);
+        setPublisher(newPublisher);
+        currentSessionIdRef.current = targetSessionId; // 현재 세션 ID 저장
+        console.log('=== 세션 참여 완료 ===');
+
+      } catch (err) {
+        console.error('=== OpenVidu 세션 연결 실패 ===');
+        console.error('에러 객체:', err);
+        if (err instanceof Error) {
+          console.error('에러 메시지:', err.message);
+          console.error('에러 스택:', err.stack);
+        }
+        throw err;
+      }
     } finally {
       joiningRef.current = false;
     }
-  };
+  }, [mySessionId, myUserName, getToken]); // session, leaveSession 제거하여 무한 루프 방지
 
-  return { session, publisher, subscribers, joinSession, leaveSession };
+  /** 7) 질문 ID로 세션 참여 - joinSession의 별칭 */
+  const joinSessionWithQuestion = useCallback(async (questionUuid: string) => {
+    return joinSession(questionUuid);
+  }, [joinSession]);
+
+  return { session, publisher, subscribers, joinSession, joinSessionWithQuestion, leaveSession };
 }

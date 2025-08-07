@@ -26,12 +26,23 @@ apiClient.interceptors.request.use(
     // Zustand 스토어에서 토큰 가져오기
     // authStore에 'token' 상태가 추가되어야 정상 동작
     const { accessToken } = useAuthStore.getState();
+    
+    console.log('=== API 요청 인터셉터 ===');
+    console.log('요청 URL:', config.url);
+    console.log('요청 메서드:', config.method);
+    console.log('accessToken 존재:', !!accessToken);
+    console.log('accessToken 길이:', accessToken?.length);
+    
     if (accessToken) {
       // 헤더에 'Bearer 토큰' 형식으로 인증 정보를 추가
       // 로그인 상태에서 API 요청 보낼 수 있게 처리
       // 서버는 API에서 이 토큰을 확인해서 사용자 인증 확인
       config.headers.Authorization = `Bearer ${accessToken}`;
+      console.log('Authorization 헤더 추가됨');
+    } else {
+      console.log('accessToken이 없어서 Authorization 헤더 추가 안됨');
     }
+    
     return config;
   },
   (error: AxiosError) => Promise.reject(error),

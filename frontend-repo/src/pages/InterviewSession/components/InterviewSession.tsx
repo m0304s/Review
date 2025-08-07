@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getInterviewQuestionsAPI } from '@/pages/InterviewSession/api/interview';
+import { useEffect, useReducer, useRef } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { startRecording } from '@/pages/InterviewSession/api/interview';
 import ProgressBar from './ProgressBar';
 import CompletionScreen from './CompletionScreen';
 import PTInterviewLayout from './PTInterviewLayout';
@@ -16,7 +16,7 @@ import { useSearchParams } from 'react-router-dom';
 type BaseQ = { id?: string | number; question: string };
 type FullQ = BaseQ & { followUps?: BaseQ[] };
 
-type ExpandedQ = BaseQ & {
+type ExpandedQ = BaseQ & {  
   kind: 'main' | 'follow';
   parentId?: string | number;
   followIndex?: number; // 1부터
@@ -71,27 +71,42 @@ type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
-  | { type: 'TICK' };
+  | { type: 'TICK' }
+  | { type: 'LOAD_QUESTIONS'; payload: ExpandedQ[] };
 
 const TOTAL_ANSWER_TIME = 60;
 
 function interviewReducer(state: InterviewState, action: InterviewAction): InterviewState {
+  let newState: InterviewState;
+  
   switch (action.type) {
     case 'START_INTERVIEW':
-      return { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME };
+      newState = { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME };
+      return newState;
     case 'NEXT_QUESTION':
       if (state.currentQuestionIndex < state.questions.length - 1) {
-        return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
+        newState = { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
+        return newState;
       }
-      return { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      newState = { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      return newState;
     case 'COMPLETE_INTERVIEW':
-      return { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      newState = { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      return newState;
     case 'TICK':
-      if (state.remainingTime > 0) return { ...state, remainingTime: state.remainingTime - 1 };
-      if (state.currentQuestionIndex < state.questions.length - 1) {
-        return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
+      if (state.remainingTime > 0) {
+        newState = { ...state, remainingTime: state.remainingTime - 1 };
+        return newState;
       }
-      return { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      if (state.currentQuestionIndex < state.questions.length - 1) {
+        newState = { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
+        return newState;
+      }
+      newState = { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      return newState;
+    case 'LOAD_QUESTIONS':
+      newState = { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME };
+      return newState;
     default:
       return state;
   }
@@ -129,23 +144,41 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const mySessionId = sessionId;
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
 
-  const { publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
+  const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
 
-  // ✅ 여기(컴포넌트 본문)로 이동
-  const joinedRef = useRef(false);
+  // ✅ 세션 초기화 상태 관리
+  // const recordingStartedRef = useRef(false);
 
-  // 1) OV join/leave: 마운트 1회
-  useEffect(() => {
-    if (joinedRef.current) return;   // 두 번째 호출 차단
-    joinedRef.current = true;
+  // 1) 세션 초기화 - 제거 (질문별 세션 생성에서 처리)
+  // useEffect(() => {
+  //   // 이미 초기화되었거나 초기화 중이면 리턴
+  //   if (sessionInitializedRef.current || isInitializingRef.current) {
+  //     return;
+  //   }
 
-    joinSession();
+  //   isInitializingRef.current = true;
+  //   sessionInitializedRef.current = true;
 
-    return () => {
-      leaveSession();
-      joinedRef.current = false;
-    };
-  }, []);
+  //   const initializeSession = async () => {
+  //     try {
+  //       await joinSession();
+  //     } catch (error) {
+  //       console.error('세션 초기화 실패:', error);
+  //       // 실패 시 상태 초기화하여 재시도 가능하게 함
+  //       sessionInitializedRef.current = false;
+  //       isInitializingRef.current = false;
+  //     }
+  //   };
+
+  //   initializeSession();
+
+  //   // 컴포넌트 언마운트 시에만 정리
+  //   return () => {
+  //     leaveSession();
+  //     sessionInitializedRef.current = false;
+  //     isInitializingRef.current = false;
+  //   };
+  // }, []); // 빈 의존성 배열로 한 번만 실행
 
   // 2) 질문 상태
   const [state, dispatch] = useReducer(interviewReducer, initialState);
@@ -153,45 +186,92 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
-  const interviewUuid = searchParams.get('interviewUuid') || '';
+  // const interviewUuid = searchParams.get('interviewUuid') || '';
 
-  // 3) 세션스토리지 우선 로딩 + 게이팅
-  const [storageChecked, setStorageChecked] = useState(false);
+  // 녹화 시작 뮤테이션
+  const startRecordingMutation = useMutation({
+    mutationFn: (variables: { interviewId: string }) => {
+      console.log('=== 녹화 시작 API 호출 ===');
+      console.log('전달할 변수:', variables);
+      return startRecording(variables.interviewId);
+    },
+    onSuccess: () => console.log('✅ 녹화 시작 성공'),
+    onError: (error: any) => console.error('🔥 녹화 시작 실패', error),
+  });
+
+  // 3) 세션스토리지 우선 로딩
   useEffect(() => {
-    if (!storeKey) {
-      setStorageChecked(true);
-      return;
-    }
+    if (!storeKey) return;
     const raw = sessionStorage.getItem(storeKey);
     if (raw) {
       try {
         const saved = JSON.parse(raw);
         if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
           const expanded = expandQuestions(toFullQs(saved.questions));
-          dispatch({ type: 'START_INTERVIEW', payload: expanded });
+          dispatch({ type: 'LOAD_QUESTIONS', payload: expanded });
         }
-      } catch {}
+      } catch (error) {
+        console.error('세션스토리지 파싱 에러:', error);
+      }
     }
-    setStorageChecked(true); // ✅ 확인 완료 시점
-  }, [storeKey]);
-
-  // 4) 폴백: 저장된 질문이 없을 때만 서버 조회
-  const shouldFetch = storageChecked && interviewType !== 'presentation' && questions.length === 0;
-
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['interviewQuestions', interviewUuid],
-    queryFn: () => getInterviewQuestionsAPI(interviewType),
-    enabled: shouldFetch,
-  });
-
+  }, [storeKey, dispatch]);
+  
+  // 4) 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성합니다.
   useEffect(() => {
-    if (questions.length === 0 && data?.questions) {
-      const expanded = expandQuestions(toFullQs(data.questions));
-      dispatch({ type: 'START_INTERVIEW', payload: expanded });
-    }
-  }, [data, questions.length]);
+    // 유효한 상태인지 확인
+    if (questions.length === 0 || step !== 'answering') return;
 
-  // 5) 타이머
+    const currentQuestion = questions[currentQuestionIndex];
+    const questionId = currentQuestion?.id;
+
+    if (!questionId) {
+      console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 ID가 없어 세션을 시작할 수 없습니다.`);
+      return;
+    }
+
+    const newSessionId = questionId.toString();
+
+    // 세션을 관리하는 비동기 함수
+    const sessionManager = async () => {
+      try {
+        // 기존 세션이 있다면 먼저 종료
+        if (session) {
+          console.log(`[Session] 이전 세션(${session.sessionId})을 종료합니다.`);
+          await leaveSession();
+        }
+        
+        // 새 질문 ID로 새 세션에 참여
+        console.log(`[Session] 새 세션(${newSessionId}) 참여를 시작합니다.`);
+        await joinSession(newSessionId);
+
+      } catch (error) {
+        console.error(`[Session] 세션 처리 중 오류가 발생했습니다:`, error);
+      }
+    };
+
+    sessionManager();
+
+  }, [currentQuestionIndex, questions, step]); // 질문이 바뀌거나, 면접이 시작될 때 실행
+
+  // 5) 세션이 성공적으로 연결되면 녹화를 시작합니다.
+  useEffect(() => {
+    // publisher가 존재한다는 것은 세션 연결 및 카메라 초기화가 완료되었다는 의미
+    if (session && publisher && questions.length > 0) {
+      const currentQuestion = questions[currentQuestionIndex];
+      const questionId = currentQuestion?.id;
+      
+      if (questionId) {
+        console.log(`[Recording] 세션(${session.sessionId}) 연결 완료. OpenVidu 세션 ID(${session.sessionId})로 녹화를 시작합니다.`);
+        startRecordingMutation.mutate({
+          interviewId: session.sessionId, // OpenVidu 세션 ID를 interviewId로 전달
+        });
+      } else {
+        console.error(`[Recording] 현재 질문(${currentQuestionIndex + 1})의 ID를 찾을 수 없습니다.`);
+      }
+    }
+  }, [session, publisher, questions, currentQuestionIndex]); // 세션, 퍼블리셔, 질문 목록, 현재 질문 인덱스가 변경될 때 실행
+
+  // 6) 타이머
   useEffect(() => {
     if (step !== 'answering') return;
     const timerId = setInterval(() => dispatch({ type: 'TICK' }), 1000);
@@ -203,24 +283,29 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   if (step === 'complete') return <CompletionScreen resultId={resultId} interviewType={interviewType} />;
 
   const renderContent = () => {
-    if (step === 'loading' || isLoading) {
+    
+    if (step === 'loading') {
       return (
         <div className="text-center">
           <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
-          면접 준비 중...
-        </div>
-      );
-    }
-    if (isError) {
-      return (
-        <div className="text-center text-red-400">
-          <AlertTriangle className="w-12 h-12 mx-auto mb-4" />
-          질문 로딩 실패: {(error as Error).message}
+          <div className="text-lg mb-2">면접 준비 중...</div>
+          {startRecordingMutation.isPending && (
+            <div className="text-sm text-blue-400">녹화 시작 중...</div>
+          )}
+          {startRecordingMutation.isError && (
+            <div className="flex items-center justify-center text-yellow-400 text-sm">
+              <AlertTriangle className="w-4 h-4 mr-1" />
+              녹화 없이 진행됩니다
+              </div>
+          )}
         </div>
       );
     }
     if (questions.length === 0) {
-      return <div className="text-center">면접 질문이 없습니다.</div>;
+      return <div className="flex items-center justify-center text-gray-300">
+        <AlertTriangle className="w-5 h-5 mr-2 text-yellow-400" />
+        면접 질문이 없습니다.
+      </div>;
     }
 
     const cur = questions[currentQuestionIndex]; // ✅ 여기서 현재 질문 참조
@@ -230,17 +315,40 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
         {/* Left Panel: Camera */}
         <div className="flex flex-col">
           <div className="flex-grow">
-            {publisher && (
-              <div className="relative w-full pb-[56.25%] rounded-lg overflow-hidden shadow-lg border border-white/20">
-                <UserVideo streamManager={publisher} className="absolute inset-0 w-full h-full object-cover" />
+            {/* 로컬 카메라 (Publisher) */}
+            <div className="mb-4">
+              <h3 className="text-sm text-gray-400 mb-2">내 카메라</h3>
+              {publisher ? (
+                <div className="relative w-full h-64 rounded-lg overflow-hidden shadow-lg border border-white/20 bg-gray-800">
+                  <UserVideo streamManager={publisher} className="w-full h-full" />
+                </div>
+              ) : (
+                <div className="relative w-full h-64 rounded-lg overflow-hidden shadow-lg border border-white/20 bg-gray-800 flex items-center justify-center">
+                  <div className="text-center text-gray-400">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-2"></div>
+                    <div className="flex items-center justify-center text-gray-300">
+                      <AlertTriangle className="w-5 h-5 mr-2 text-yellow-400" />
+                      카메라 초기화 중...
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* 원격 참가자들 (Subscribers) */}
+            {subscribers.length > 0 && (
+              <div className="mb-4">
+                <h3 className="text-sm text-gray-400 mb-2">원격 참가자 ({subscribers.length}명)</h3>
+                {subscribers.map((sub, index) => (
+                  <div key={sub.stream.streamId} className="relative w-full h-32 mb-2 rounded-lg overflow-hidden border border-white/20 bg-gray-800">
+                    <UserVideo streamManager={sub} className="w-full h-full" />
+                    <div className="absolute top-2 left-2 bg-black bg-opacity-50 px-2 py-1 rounded text-xs">
+                      참가자 {index + 1}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
-            {/* 원격 참가자 렌더링 */}
-            {subscribers.map((sub) => (
-              <div key={sub.stream.streamId} className="relative w-full pb-[56.25%] mt-2 rounded-lg overflow-hidden border border-white/20">
-                <UserVideo streamManager={sub} className="absolute inset-0 w-full h-full object-cover" />
-              </div>
-            ))}
           </div>
 
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
