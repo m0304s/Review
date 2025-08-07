@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
+import Modal from '@/shared/components/Modal';
 import type { Document } from '@/shared/types/document';
 import { RiFileTextLine, RiFolderLine, RiFileEditLine } from 'react-icons/ri';
 
@@ -20,14 +20,25 @@ export default function DocumentsList({ documents }: DocumentsListProps) {
   const [typeFilter, setTypeFilter] = useState<'resume' | 'portfolio' | 'script' | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('latest');
-  const navigate = useNavigate();
+  
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [currentDocTitle, setCurrentDocTitle] = useState('');
 
   const handlePreview = (doc: Document) => {
-    if (doc.fileUrl.startsWith('http')) {
-      window.open(doc.fileUrl, '_blank', 'noopener,noreferrer');
+    if (doc.fileUrl) {
+      setCurrentDocTitle(`[${doc.fileType}] ${doc.company} - ${doc.job}`);
+      setPreviewUrl(doc.fileUrl);
+      setIsModalOpen(true);
     } else {
-      navigate(`/preview-mock?file=${encodeURIComponent(doc.fileUrl)}`);
+      alert('미리보기할 수 없는 파일입니다.');
     }
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setPreviewUrl(null);
+    setCurrentDocTitle('');
   };
 
   const processedDocuments = useMemo(() => {
@@ -125,6 +136,22 @@ export default function DocumentsList({ documents }: DocumentsListProps) {
           </div>
         )}
       </div>
+
+      <Modal isOpen={isModalOpen} onClose={closeModal} title={currentDocTitle} size="4xl">
+        <div className="w-full h-[80vh]">
+          {previewUrl ? (
+            <iframe
+              src={previewUrl}
+              className="w-full h-full border-none"
+              title="File Preview"
+            />
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <p className="text-gray-500">미리보기할 파일이 없습니다.</p>
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }
