@@ -40,7 +40,8 @@ RUN pip install --no-cache-dir \
     mysql-connector-python==8.4.0 \
     psutil==5.9.8 \
     httpx==0.27.0 \
-    imageio==2.34.0
+    imageio==2.34.0 \
+    tf-keras
 
 # 앱 소스 복사
 COPY api    ./api
