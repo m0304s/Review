@@ -7,6 +7,8 @@ import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
 import ResultActions from '@/pages/ResultDetail/components/ResultActions';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
+import MainQuestionToggle from '@/pages/ResultDetail/components/MainQuestionToggle';
+import IndividualFollowUpQuestion from '@/pages/ResultDetail/components/IndividualFollowUpQuestion';
 import { getResultDetailAPI } from '@/shared/api/results';
 import { useNavigate } from 'react-router-dom';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
@@ -41,6 +43,19 @@ export default function ResultDetailPage() {
     duration: '',
     questionCount: 0
   };
+
+  // 질문을 3개씩 그룹핑하여 본질문과 꼬리질문으로 분류
+  const questionGroups = [];
+  if (interviewData?.questions) {
+    for (let i = 0; i < interviewData.questions.length; i += 3) {
+      const mainQuestion = interviewData.questions[i];
+      const followUpQuestions = interviewData.questions.slice(i + 1, i + 3);
+      questionGroups.push({
+        mainQuestion,
+        followUpQuestions
+      });
+    }
+  }
   
   // 면접 타입에 따른 한글 변환
   const getInterviewTypeInKorean = (type: string) => {
@@ -56,18 +71,18 @@ export default function ResultDetailPage() {
     }
   };
 
-  // 캐러셀 네비게이션 함수들
+  // 캐러셀 네비게이션 함수들 (본질문 그룹 기준으로 수정)
   const goToPreviousQuestion = useCallback(() => {
-    if (interviewData?.questions && currentQuestionIndex > 0) {
+    if (questionGroups && currentQuestionIndex > 0) {
       setCurrentQuestionIndex(currentQuestionIndex - 1);
     }
-  }, [interviewData, currentQuestionIndex]);
+  }, [questionGroups, currentQuestionIndex]);
 
   const goToNextQuestion = useCallback(() => {
-    if (interviewData?.questions && currentQuestionIndex < interviewData.questions.length - 1) {
+    if (questionGroups && currentQuestionIndex < questionGroups.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     }
-  }, [interviewData, currentQuestionIndex]);
+  }, [questionGroups, currentQuestionIndex]);
 
   const goToQuestion = useCallback((index: number) => {
     setCurrentQuestionIndex(index);
@@ -242,7 +257,7 @@ export default function ResultDetailPage() {
   // 키보드 네비게이션
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (interviewData?.questions) {
+      if (questionGroups) {
         if (event.key === 'ArrowLeft') {
           goToPreviousQuestion();
         } else if (event.key === 'ArrowRight') {
@@ -430,30 +445,32 @@ export default function ResultDetailPage() {
         )}
 
         {/* 질문별 상세 분석 캐러셀 (인성/직무 면접인 경우) */}
-        {interviewData.questions && interviewData.questions.length > 0 && (
+        {questionGroups && questionGroups.length > 0 && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-2xl font-bold text-gray-800">질문별 상세 분석</h2>
               <div className="flex items-center space-x-2">
                 <span className="text-sm text-gray-600">
-                  {currentQuestionIndex + 1} / {interviewData.questions.length}
+                  {currentQuestionIndex + 1} / {questionGroups.length}
                 </span>
               </div>
             </div>
             
             {/* 질문 네비게이션 인디케이터 */}
-            <div className="flex justify-center space-x-2 mb-6">
-              {interviewData.questions.map((_, index) => (
+            <div className="flex justify-center space-x-3 mb-6">
+              {questionGroups.map((group, index) => (
                 <button
                   key={index}
                   onClick={() => goToQuestion(index)}
-                  className={`w-3 h-3 rounded-full transition-colors ${
+                  className={`px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 ${
                     index === currentQuestionIndex 
-                      ? 'bg-blue-600' 
-                      : 'bg-gray-300 hover:bg-gray-400'
+                      ? 'bg-blue-600 text-white shadow-md scale-105' 
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-800'
                   }`}
-                  aria-label={`질문 ${index + 1}로 이동`}
-                />
+                  aria-label={`질문 ${group.mainQuestion.questionNumber}로 이동`}
+                >
+                  Q{group.mainQuestion.questionNumber}
+                </button>
               ))}
             </div>
             
@@ -474,7 +491,7 @@ export default function ResultDetailPage() {
               {/* 다음 버튼 */}
               <button
                 onClick={goToNextQuestion}
-                disabled={currentQuestionIndex === interviewData.questions.length - 1}
+                disabled={currentQuestionIndex === questionGroups.length - 1}
                 className="absolute right-0 top-1/2 transform -translate-y-1/2 translate-x-12 z-10 bg-white rounded-full shadow-lg p-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
                 aria-label="다음 질문"
               >
@@ -483,305 +500,44 @@ export default function ResultDetailPage() {
                 </svg>
               </button>
               
-              {/* 현재 질문 표시 */}
-              <div className="bg-white rounded-lg shadow-lg p-6 overflow-hidden">
-                {interviewData.questions[currentQuestionIndex] && (
+              {/* 현재 슬라이드의 모든 토글 */}
+              <div className="space-y-4">
+                {questionGroups[currentQuestionIndex] && (
                   <>
-                    <h3 className="text-xl font-bold text-gray-900 mb-4">
-                      질문 {interviewData.questions[currentQuestionIndex].questionNumber}: {interviewData.questions[currentQuestionIndex].question}
-                    </h3>
+                    {/* 본질문 토글 (처음에 열려있음) */}
+                    <MainQuestionToggle
+                      question={questionGroups[currentQuestionIndex].mainQuestion}
+                      isInitiallyOpen={true}
+                      videoStates={videoStates}
+                      onVideoTimeUpdate={handleVideoTimeUpdate}
+                      onVideoPlay={handleVideoPlay}
+                      onVideoPause={handleVideoPause}
+                      onTimelineClick={handleTimelineClick}
+                      calculateEmotionFrequency={calculateEmotionFrequency}
+                      animateEmotions={animateEmotions}
+                    />
                     
-                    {interviewData.questions[currentQuestionIndex].feedback.map((feedback, feedbackIndex) => {
-                      const videoId = `q${currentQuestionIndex}-f${feedbackIndex}`;
-                      const videoState = videoStates[videoId] || { time: 0, playing: false };
-                      
-                      return (
-                        <div key={feedbackIndex} className="space-y-6 pb-8 border-b border-gray-200 last:border-b-0 last:pb-0">
-                          {/* 영상과 표정 분석을 나란히 배치 */}
-                          {(feedback.videoUrl || (feedback.expressions && feedback.expressions.length > 0)) && (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                              {/* 왼쪽: 동영상 */}
-                              {feedback.videoUrl && (
-                                <div>
-                                  <h4 className="text-lg font-semibold text-gray-800 mb-3">답변 영상</h4>
-                                  <video 
-                                    src={feedback.videoUrl} 
-                                    controls 
-                                    className="w-full rounded-lg shadow-md"
-                                    onTimeUpdate={(e) => handleVideoTimeUpdate(e, videoId)}
-                                    onPlay={() => handleVideoPlay(videoId)}
-                                    onPause={() => handleVideoPause(videoId)}
-                                    onSeeked={(e) => handleVideoTimeUpdate(e, videoId)}
-                                    onLoadedMetadata={(e) => {
-                                      console.log(`비디오 ${videoId} 메타데이터 로드됨:`, e.currentTarget.duration);
-                                    }}
-                                    onError={(e) => {
-                                      console.error(`비디오 ${videoId} 로드 오류:`, e);
-                                    }}
-                                  >
-                                    브라우저가 비디오를 지원하지 않습니다.
-                                  </video>
-                                </div>
-                              )}
-                            
-                            {/* 오른쪽: 표정 분석 그래프 */}
-                            {feedback.expressions && feedback.expressions.length > 0 && (
-                              <div>
-                                <div className="flex items-center justify-between mb-3">
-                                  <h4 className="text-lg font-semibold text-gray-800">표정 분석</h4>
-                                  <div className="flex items-center space-x-2">
-                                    <div className={`w-2 h-2 rounded-full ${videoState.playing ? 'bg-red-500 animate-pulse' : 'bg-gray-400'}`}></div>
-                                    <span className="text-xs text-gray-600 font-mono">
-                                      {Math.floor(videoState.time)}s / {feedback.expressions.length}개
-                                    </span>
-                                  </div>
-                                </div>
-                                
-                                {/* 타임라인 시각화 */}
-                                <div className="mb-4 bg-white p-3 rounded-lg shadow-sm">
-                                  <div className="text-xs text-gray-600 mb-2 flex justify-between">
-                                    <span>표정 타임라인 (클릭하여 이동)</span>
-                                    <span>{Math.max(...feedback.expressions.map(e => e.second), 1)}초</span>
-                                  </div>
-                                  <div 
-                                    className="relative h-8 bg-gray-100 rounded-full overflow-hidden cursor-pointer hover:bg-gray-200 transition-colors"
-                                    onClick={(e) => handleTimelineClick(e, Math.max(...feedback.expressions.map(e => e.second), 1))}
-                                  >
-                                    {feedback.expressions.map((expression, expIndex) => (
-                                      <div
-                                        key={expIndex}
-                                        className="absolute top-0 h-full opacity-70 hover:opacity-90 transition-all duration-200 cursor-pointer"
-                                        style={{
-                                          left: `${(expression.second / Math.max(...feedback.expressions.map(e => e.second), 1)) * 100}%`,
-                                          width: '3px',
-                                          backgroundColor: (() => {
-                                            const colorMap: { [key: string]: string } = {
-                                              '기쁨': '#f59e0b',
-                                              '슬픔': '#3b82f6',
-                                              '화남': '#ef4444',
-                                              '놀람': '#f97316',
-                                              '두려움': '#6b7280',
-                                              '혐오': '#10b981',
-                                              '중성': '#9ca3af',
-                                              '자신감': '#8b5cf6',
-                                              '긴장': '#ec4899',
-                                            };
-                                            return colorMap[expression.expression] || '#6366f1';
-                                          })()
-                                        }}
-                                        title={`${expression.second}초: ${expression.expression}`}
-                                      />
-                                    ))}
-                                    {/* 현재 재생 시점 인디케이터 */}
-                                    <div
-                                      className="absolute top-0 h-full w-1 bg-red-500 shadow-lg transition-all duration-100 pointer-events-none"
-                                      style={{
-                                        left: `${Math.min((videoState.time / Math.max(...feedback.expressions.map(e => e.second), 1)) * 100, 100)}%`,
-                                        opacity: videoState.playing ? 1 : 0.7
-                                      }}
-                                    >
-                                      <div className="absolute -top-2 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-2 border-r-2 border-b-4 border-transparent border-b-red-500"></div>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="bg-gradient-to-br from-purple-50 to-indigo-50 p-4 rounded-lg shadow-inner">
-                                  <div className="h-80">
-                                    {(() => {
-                                      const emotionData = calculateEmotionFrequency(feedback.expressions, videoState.time);
-                                      const maxCount = Math.max(...emotionData.map(e => e.count), 1);
-                                      
-                                      console.log(`렌더링 시점 [${videoId}]:`, { videoTime: videoState.time, maxCount, emotionData });
-                                      
-                                      // 감정별 색상과 한국어 이름 매핑
-                                      const emotionConfig: { [key: string]: { color: string, korean: string, emoji: string } } = {
-                                        'happy': { color: '#f59e0b', korean: '기쁨', emoji: '😊' },
-                                        'sad': { color: '#3b82f6', korean: '슬픔', emoji: '😢' },
-                                        'angry': { color: '#ef4444', korean: '화남', emoji: '😠' },
-                                        'surprise': { color: '#f97316', korean: '놀람', emoji: '😲' },
-                                        'fear': { color: '#6b7280', korean: '두려움', emoji: '😨' },
-                                        'disgust': { color: '#10b981', korean: '혐오', emoji: '🤢' },
-                                        'neutral': { color: '#9ca3af', korean: '중성', emoji: '😐' }
-                                      };
-
-                                      return (
-                                        <div className="space-y-3">
-                                          <div className="text-xs text-gray-600 mb-4 flex justify-between items-center">
-                                            <span>실시간 감정 분석 {videoState.playing && '(재생 중)'}</span>
-                                            <span>총 {feedback.expressions.filter(e => e.second <= videoState.time).length}개 감정</span>
-                                          </div>
-                                          
-                                          <div className="relative" style={{ height: `${emotionData.length * 40}px` }}>
-                                            {emotionData.map((emotion, index) => {
-                                              const barWidth = emotion.count > 0 ? (emotion.count / maxCount) * 80 + 10 : 0;
-                                              
-                                              return (
-                                                <div
-                                                  key={emotion.emotion}
-                                                  className="absolute left-0 flex items-center space-x-3 transition-all duration-700 ease-out w-full"
-                                                  style={{
-                                                    transform: `translateY(${index * 40}px)`,
-                                                    opacity: animateEmotions ? 1 : 0,
-                                                    transitionDelay: `${index * 50}ms`
-                                                  }}
-                                                >
-                                                  {/* 순위 표시 */}
-                                                  <div className="w-6 text-center">
-                                                    <div className="text-xs font-bold text-gray-400">
-                                                      {emotion.count > 0 ? `#${index + 1}` : '-'}
-                                                    </div>
-                                                  </div>
-                                                  
-                                                  {/* Y축: 감정 라벨 */}
-                                                  <div className="w-16 flex flex-col items-end text-right">
-                                                    <div className="text-lg">
-                                                      {emotionConfig[emotion.emotion]?.emoji}
-                                                    </div>
-                                                    <div className="text-xs font-medium text-gray-600">
-                                                      {emotionConfig[emotion.emotion]?.korean}
-                                                    </div>
-                                                  </div>
-                                                  
-                                                  {/* X축: 막대 그래프 */}
-                                                  <div className="flex-1 relative">
-                                                    <div className="h-8 bg-white rounded-full shadow-sm overflow-hidden">
-                                                      <div
-                                                        className="h-full rounded-full transition-all duration-1000 ease-out flex items-center justify-end pr-2"
-                                                        style={{
-                                                          backgroundColor: emotionConfig[emotion.emotion]?.color,
-                                                          width: `${barWidth}%`,
-                                                          transform: `scaleX(${emotion.count > 0 ? 1 : 0})`,
-                                                          transformOrigin: 'left center',
-                                                          transitionDelay: `${index * 100}ms`
-                                                        }}
-                                                      >
-                                                        {emotion.count > 0 && (
-                                                          <span className="text-white text-xs font-bold">
-                                                            {emotion.count}
-                                                          </span>
-                                                        )}
-                                                      </div>
-                                                      
-                                                      {/* 성장 애니메이션 효과 */}
-                                                      {videoState.playing && emotion.count > 0 && (
-                                                        <div 
-                                                          className="absolute top-0 left-0 h-full bg-gradient-to-r from-transparent via-white to-transparent opacity-40 rounded-full animate-pulse"
-                                                          style={{
-                                                            width: '30px',
-                                                            animation: `${barWidth > 30 ? 'pulse 1.5s infinite' : 'none'}`
-                                                          }}
-                                                        />
-                                                      )}
-                                                    </div>
-                                                  </div>
-                                                </div>
-                                              );
-                                            })}
-                                          </div>
-                                        </div>
-                                      );
-                                    })()}
-                                  </div>
-                                  
-                                  {/* 범례 */}
-                                  <div 
-                                    className="mt-4 pt-3 border-t border-purple-200 transition-all duration-500"
-                                    style={{
-                                      opacity: animateEmotions ? 1 : 0,
-                                      transform: animateEmotions ? 'translateY(0)' : 'translateY(20px)',
-                                      transitionDelay: '1s'
-                                    }}
-                                  >
-                                    <div className="flex flex-wrap gap-3 text-xs">
-                                      {Array.from(new Set(feedback.expressions.map(e => e.expression))).map((emotion, legendIndex) => (
-                                        <div 
-                                          key={emotion} 
-                                          className="flex items-center space-x-2 bg-white px-3 py-1 rounded-full shadow-sm border border-purple-100 transition-all duration-300 hover:shadow-md hover:scale-105"
-                                          style={{
-                                            opacity: animateEmotions ? 1 : 0,
-                                            transform: animateEmotions ? 'scale(1)' : 'scale(0.8)',
-                                            transitionDelay: `${1200 + legendIndex * 100}ms`
-                                          }}
-                                        >
-                                          <div 
-                                            className="w-3 h-3 rounded-full shadow-sm"
-                                            style={{
-                                              backgroundColor: (() => {
-                                                const colorMap: { [key: string]: string } = {
-                                                  '기쁨': '#f59e0b',
-                                                  '슬픔': '#3b82f6',
-                                                  '화남': '#ef4444',
-                                                  '놀람': '#f97316',
-                                                  '두려움': '#6b7280',
-                                                  '혐오': '#10b981',
-                                                  '중성': '#9ca3af',
-                                                  '자신감': '#8b5cf6',
-                                                  '긴장': '#ec4899',
-                                                };
-                                                return colorMap[emotion] || '#6366f1';
-                                              })()
-                                            }}
-                                          ></div>
-                                          <span className="text-gray-700 font-medium">{emotion}</span>
-                                          <span className="text-gray-500 text-xs">
-                                            {feedback.expressions.filter(e => e.expression === emotion).length}회
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        
-                        {/* 의도 */}
-                        {feedback.intent && (
-                          <div>
-                            <h4 className="text-lg font-semibold text-gray-800 mb-2">평가 의도</h4>
-                            <p className="text-gray-700 bg-blue-50 p-4 rounded-lg">{feedback.intent}</p>
-                          </div>
-                        )}
-                        
-                        {/* 전사 내용 */}
-                        {feedback.transcript && (
-                          <div>
-                            <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 전사</h4>
-                            <p className="text-gray-700 bg-gray-50 p-4 rounded-lg font-mono">{feedback.transcript}</p>
-                          </div>
-                        )}
-                        
-                        {/* 세그먼트 분석 */}
-                        {feedback.segments && feedback.segments.length > 0 && (
-                          <div>
-                            <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 분석</h4>
-                            <div className="space-y-2">
-                              {feedback.segments.map((segment, segmentIndex) => (
-                                <div key={segmentIndex} className="border-l-4 border-blue-500 pl-4 py-2">
-                                  <div className="flex justify-between items-center mb-1">
-                                    <span className="text-sm text-gray-600">
-                                      {Math.floor(segment.start)}초 - {Math.floor(segment.end)}초
-                                    </span>
-                                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
-                                      {segment.intent}
-                                    </span>
-                                  </div>
-                                  <p className="text-gray-700">{segment.text}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                    {/* 꼬리질문 토글들 */}
+                    {questionGroups[currentQuestionIndex].followUpQuestions.map((followUpQuestion, index) => (
+                      <IndividualFollowUpQuestion
+                        key={followUpQuestion.questionNumber}
+                        question={followUpQuestion}
+                        videoStates={videoStates}
+                        onVideoTimeUpdate={handleVideoTimeUpdate}
+                        onVideoPlay={handleVideoPlay}
+                        onVideoPause={handleVideoPause}
+                        onTimelineClick={handleTimelineClick}
+                        calculateEmotionFrequency={calculateEmotionFrequency}
+                        animateEmotions={animateEmotions}
+                      />
+                    ))}
                   </>
                 )}
               </div>
             </div>
           </div>
         )}
+
 
         <ResultActions />
       </main>
