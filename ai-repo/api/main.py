@@ -164,7 +164,7 @@ async def process_analysis_request(request: dict):
 
                 main_emotion = demographies[0]['dominant_emotion']
                 scores = demographies[0]['emotion']
-                dominant_score = scores.get(main_emotion, 0.0)
+                dominant_score = float(scores.get(main_emotion, 0.0))
 
                 expressions.append({
                     "second": idx + 1,
