@@ -28,9 +28,11 @@ const LandingPage = () => {
       <main
         ref={mainRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-scroll snap-y snap-mandatory"
+        className="flex-1 overflow-y-scroll"
       >
-        <LandingPageContent setActiveSection={setActiveSection} />
+        <div className="snap-y snap-mandatory">
+          <LandingPageContent setActiveSection={setActiveSection} />
+        </div>
         <Footer />
       </main>
       <ScrollToTopButton isVisible={showTopButton} onClick={scrollToTop} />
