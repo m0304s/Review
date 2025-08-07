@@ -40,7 +40,8 @@ public class RecordingController {
      */
     @PostMapping("/stop")
     public ResponseEntity<Void> stopRecording(@RequestBody StopRecordingRequest request,
-                                              @AuthenticationPrincipal User user) {
+                                              @AuthenticationPrincipal User user
+    ) {
         recordingService.stopRecording(request.getRecordingId());
         return ResponseEntity.ok().build();
     }
