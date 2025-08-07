@@ -14,11 +14,13 @@ public class WebSocketService {
 
     public void sendAnalysisResult(Object result) {
         log.info("분석 결과 전송: {}",result.toString());
-        messagingTemplate.convertAndSend("/topic/analysis-result", result);
+        messagingTemplate.convertAndSendToUser(
+                "userId","/queue/analysis-results",result);
     }
 
     public void sendTranscript(Object transcript) {
         log.info("전사 결과 전송: {}",transcript.toString());
-        messagingTemplate.convertAndSend("/topic/transcript", transcript);
+        messagingTemplate.convertAndSendToUser(
+                "userId","/queue/transcript-results",transcript);
     }
 }
