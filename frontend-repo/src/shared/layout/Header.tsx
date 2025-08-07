@@ -2,7 +2,7 @@ import { useAuthStore } from '@/shared/store/authStore';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 
-const Header = () => {
+const Header = ({ onLogoClick }: { onLogoClick?: () => void }) => {
   const { isLoggedIn, logout } = useAuthStore();
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
@@ -40,10 +40,18 @@ const Header = () => {
     navigate('/');
   };
 
+  const handleLogoClick = () => {
+    if (onLogoClick) {
+      onLogoClick();
+    } else if (isLandingPage) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
     <header className={headerClasses}>
       <div className="flex items-center">
-        <Link to="/" className={`text-2xl font-bold ${logoColorClasses}`}>
+        <Link to="/" onClick={handleLogoClick} className={`text-2xl font-bold ${logoColorClasses}`}>
           Re:View
         </Link>
       </div>

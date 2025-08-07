@@ -13,11 +13,14 @@ const headers = {
 
 export const createSession = async (sessionId: string) => {
   try {
-    const res = await axios.post(`${OPENVIDU_URL}openvidu/api/sessions`, { customSessionId: sessionId }, { headers });
+    const res = await axios.post(`${OPENVIDU_URL}openvidu/api/sessions`,
+      { customSessionId: sessionId }, { headers });
     return res.data.id;
-  } catch (error) {
-    console.error('OpenVidu createSession API 요청 실패:', error);
-    throw error;
+  } catch (e: any) {
+    // 409(이미 존재)는 정상 재사용 경로
+    if (e?.response?.status === 409) return sessionId;
+    console.error('OpenVidu createSession 실패:', e);
+    throw e;
   }
 };
 
@@ -63,8 +66,8 @@ export const getInterviewQuestionsAPI = async (
   }
 
   // 실제 API 호출
-  const response = await apiClient.get<InterviewData>('/interview/questions', {
-    params: { type: safeType } // 영문 키만 백엔드에 전달
+  const response = await apiClient.get<InterviewData>('/api/interview/questions', {
+  params: { type: safeType }
   });
   return response.data;
 };

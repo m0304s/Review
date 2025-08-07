@@ -24,7 +24,7 @@ const LandingPage = () => {
 
   return (
     <div className="bg-white h-screen flex flex-col">
-      <Header />
+      <Header onLogoClick={scrollToTop} />
       <main
         ref={mainRef}
         onScroll={handleScroll}

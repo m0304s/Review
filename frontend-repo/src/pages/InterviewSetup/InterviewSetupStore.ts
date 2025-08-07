@@ -2,43 +2,51 @@
 import { create } from 'zustand';
 import * as DocumentsAPI from '@/shared/api/documents';
 
+// 각 문서의 상태 타입
+interface DocumentState {
+  file: File | null;
+  uuid: string | null;
+}
+
 // 면접 설정에 사용될 상태의 타입 정의
 interface InterviewSetupState {
   currentStep: number;
   interviewType: string;
-  company: string;
-  job: string;
-  application: File | null;
-  portfolio: File | null;
-  scriptFile: File | null; // 답변 스크립트 파일 추가
+  company: { uuid: string; name: string };
+  job: { uuid: string; name: string };
+  resume: DocumentState;
+  portfolio: DocumentState;
+  script: DocumentState;
   questionCount: number;
 }
 
 // 상태를 변경하는 액션의 타입 정의
 interface InterviewSetupActions {
   setInterviewType: (type: string) => void;
-  setCompany: (company: string) => void;
-  setJob: (job: string) => void;
-  setApplication: (file: File | null) => void;
-  setPortfolio: (file: File | null) => void;
-  setScriptFile: (file: File | null) => void; // 답변 스크립트 파일 액션 추가
+  setCompany: (company: { uuid: string; name: string }) => void;
+  setJob: (job: { uuid: string; name: string }) => void;
+  setResume: (data: Partial<DocumentState>) => void;
+  setPortfolio: (data: Partial<DocumentState>) => void;
+  setScript: (data: Partial<DocumentState>) => void;
   setQuestionCount: (count: number) => void;
   setCurrentStep: (step: number) => void;
   goToNextStep: () => void;
   goToPrevStep: () => void;
   reset: () => void;
-  uploadInterviewFiles: () => Promise<void>; // 파일 업로드 액션 추가
+  uploadInterviewFiles: () => Promise<void>;
 }
 
 // 초기 상태
+const initialDocumentState: DocumentState = { file: null, uuid: null };
+
 const initialState: InterviewSetupState = {
   currentStep: 1,
   interviewType: '',
-  company: '',
-  job: '',
-  application: null,
-  portfolio: null,
-  scriptFile: null,
+  company: { uuid: '', name: '' },
+  job: { uuid: '', name: '' },
+  resume: initialDocumentState,
+  portfolio: initialDocumentState,
+  script: initialDocumentState,
   questionCount: 5,
 };
 
@@ -48,11 +56,13 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
 
   // --- 액션 구현 ---
   setInterviewType: (type) => set({ interviewType: type }),
-  setCompany: (company) => set({ company }),
+  setCompany: (company) => set({ company, job: { uuid: '', name: '' } }), // 회사가 바뀌면 직무는 초기화
   setJob: (job) => set({ job }),
-  setApplication: (file) => set({ application: file }),
-  setPortfolio: (file) => set({ portfolio: file }),
-  setScriptFile: (file) => set({ scriptFile: file }),
+  
+  setResume: (data) => set({ resume: { file: data.file || null, uuid: data.uuid || null } }),
+  setPortfolio: (data) => set({ portfolio: { file: data.file || null, uuid: data.uuid || null } }),
+  setScript: (data) => set({ script: { file: data.file || null, uuid: data.uuid || null } }),
+
   setQuestionCount: (count) => set({ questionCount: count }),
   setCurrentStep: (step) => set({ currentStep: step }),
   
@@ -62,40 +72,49 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   reset: () => set(initialState),
 
   uploadInterviewFiles: async () => {
-    const state = get();
-    const filesToUpload: File[] = [];
-    const fileTypes: ('script' | 'resume' | 'portfolio')[] = [];
+    const { company, job, resume, portfolio, script, setResume, setPortfolio, setScript } = get();
+    
+    // 1. 업로드할 파일 목록 생성
+    const filesToUpload: { file: File; type: 'resume' | 'portfolio' | 'script' }[] = [];
+    if (resume.file) filesToUpload.push({ file: resume.file, type: 'resume' });
+    if (portfolio.file) filesToUpload.push({ file: portfolio.file, type: 'portfolio' });
+    if (script.file) filesToUpload.push({ file: script.file, type: 'script' });
 
-    if (state.application) {
-      filesToUpload.push(state.application);
-      fileTypes.push('resume');
-    }
-    if (state.portfolio) {
-      filesToUpload.push(state.portfolio);
-      fileTypes.push('portfolio');
-    }
-    if (state.scriptFile) {
-      filesToUpload.push(state.scriptFile);
-      fileTypes.push('script');
+    if (filesToUpload.length === 0) {
+      console.log('새로 업로드할 파일이 없습니다.');
+      return;
     }
 
-    if (filesToUpload.length > 0) {
-      try {
-        // TODO: 업로드 로딩 상태 관리 필요
-        console.log('Uploading files...', filesToUpload.map(f => f.name));
-        const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
-          filesToUpload,
-          state.company,
-          state.job,
-          fileTypes
-        );
-        console.log('Files uploaded successfully:', uploadedResponses);
-        // 업로드 성공 후 필요한 추가 로직 (예: 업로드된 파일 정보 저장 등)
-      } catch (error) {
-        console.error('File upload failed:', error);
-        // TODO: 에러 처리 로직 (사용자에게 알림 등)
-        throw error; // 에러를 다시 던져서 상위 컴포넌트에서 처리할 수 있도록 함
-      }
+    // 2. API 호출을 위한 데이터 준비
+    const fileObjects = filesToUpload.map(item => item.file);
+    const fileTypes = filesToUpload.map(item => item.type);
+
+    try {
+      console.log('파일 업로드 시도:', fileObjects.map(f => f.name));
+      // 3. API 호출
+      const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
+        fileObjects,
+        company.name, // 이제 name을 사용
+        job.name,     // 이제 name을 사용
+        fileTypes
+      );
+      console.log('파일 업로드 성공:', uploadedResponses);
+
+      // 4. 반환된 UUID를 상태에 저장 (핵심 수정 사항)
+      uploadedResponses.forEach(res => {
+        if (res.fileType === 'resume') {
+          setResume({ uuid: res.fileUuid, file: null });
+        } else if (res.fileType === 'portfolio') {
+          setPortfolio({ uuid: res.fileUuid, file: null });
+        } else if (res.fileType === 'script') {
+          setScript({ uuid: res.fileUuid, file: null });
+        }
+      });
+
+    } catch (error) {
+      console.error('파일 업로드 실패:', error);
+      // 에러를 다시 던져서 UI단에서 처리할 수 있게 함
+      throw error;
     }
   },
 }));
