@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiFileText } from 'react-icons/fi';
+import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiFileText } from 'react-icons/fi';
 
 import { getMyPageDataAPI } from '@/pages/Profile/api/profile';
 import type { Profile, Summary } from '@/shared/types/user';
