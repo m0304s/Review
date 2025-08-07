@@ -1,14 +1,14 @@
 'use client';
 
 import { useSearchParams } from 'react-router-dom';
-import InterviewSession from '@/pages/InterviewSession/components/InterviewSession';
-import Header from '@/shared/layout/Header';
+import InterviewSession from './components/InterviewSession';
+import Header from '../../shared/layout/Header';
+import { useMemo } from 'react';
 
 export default function InterviewSessionPage() {
   const [searchParams] = useSearchParams();
 
-  // 1. URL로부터 면접 설정 값들을 모두 읽어옴
-  const interviewSettings = {
+  const interviewSettings = useMemo(() => ({
     interviewType: searchParams.get('type') || 'behavioral',
     recruitUuid: searchParams.get('recruitUuid') || '',
     companyName: searchParams.get('companyName') || '',
@@ -17,9 +17,10 @@ export default function InterviewSessionPage() {
     resumeUuid: searchParams.get('resumeUuid'),
     portfolioUuid: searchParams.get('portfolioUuid'),
     scriptFileUuid: searchParams.get('scriptFileUuid'),
-  };
+  }), [searchParams]);
 
-  // 필수 값이 없으면 에러 처리 또는 리디렉션 (여기서는 간단히 에러 메시지)
+  const interviewUuid = searchParams.get('interviewUuid') || null;
+
   if (!interviewSettings.recruitUuid) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -31,8 +32,7 @@ export default function InterviewSessionPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      {/* 2. 설정 값 전체를 InterviewSession 컴포넌트로 전달 */}
-      <InterviewSession settings={interviewSettings} />
+      <InterviewSession settings={interviewSettings} interviewUuid={interviewUuid} />
     </div>
   );
 }

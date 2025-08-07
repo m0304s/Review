@@ -18,6 +18,7 @@ import { motion } from 'framer-motion';
 import { Video, Loader, AlertTriangle, Timer, PlayCircle } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
+import { useWebSocket } from '../../../hooks/useWebSocket';
 
 interface InterviewSessionProps {
   settings: InterviewSettings;
@@ -40,6 +41,11 @@ interface InterviewState {
   error: string | null;
   recordingId: string | null;
   ptState: PTState | null; // PT 면접 상태 추가
+}
+
+interface Props {
+  onTranscript: (data: any) => void;
+  onAnalysis: (data: any) => void;
 }
 
 type InterviewAction =
@@ -150,6 +156,21 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
   // 훅 순서 변경: useReducer 다음에 useOpenVidu 호출
   const { session, publisher, joinSession, joinSessionWithQuestion, leaveSession } = useOpenVidu(interviewUuid || '', myUserName);
 
+  const handleTranscript = useCallback((payload: any) => {
+    console.log('📄 [콜백 실행] 전사 결과:', payload);
+  }, []);
+
+  const handleAnalysis = useCallback((payload: any) => {
+    console.log('💡 [콜백 실행] 분석 결과:', payload);
+  }, []);
+
+  useWebSocket(
+    interviewUuid,
+    handleTranscript,
+    handleAnalysis,
+  );
+
+
   // --- 첫 질문 생성 ---
   const { mutate: generateFirstQuestionMutation, isPending: isGeneratingQuestion } = useMutation({
     mutationFn: generateQuestions,
@@ -209,6 +230,8 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
     },
     onError: (err) => dispatch({ type: 'START_FAILURE', payload: err.message }),
   });
+
+  
 
   // --- 다음 질문으로 넘어가기 ---
   const { mutate: nextQuestionMutation, isPending: isSubmitting } = useMutation({
@@ -296,6 +319,7 @@ export default function InterviewSession({ settings }: InterviewSessionProps) {
         });
     }
   }, [session]); // session만 의존성으로 설정
+
 
   useEffect(() => {
     if (step !== 'answering') return;
