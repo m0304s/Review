@@ -51,7 +51,8 @@ export default function DocumentsList({ documents }: DocumentsListProps) {
     if (searchTerm) {
       processed = processed.filter(doc =>
         (doc.company?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-        (doc.job?.toLowerCase() || '').includes(searchTerm.toLowerCase())
+        (doc.job?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+        (doc.fileName?.toLowerCase() || '').includes(searchTerm.toLowerCase())
       );
     }
 
@@ -78,7 +79,7 @@ export default function DocumentsList({ documents }: DocumentsListProps) {
       <div className="flex flex-col md:flex-row gap-4 mb-6">
         <input
           type="text"
-          placeholder="회사 또는 직무 키워드로 검색..."
+          placeholder="회사, 직무 또는 파일 이름으로 검색..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
@@ -114,9 +115,11 @@ export default function DocumentsList({ documents }: DocumentsListProps) {
                   <div>
                     <p className="font-semibold">
                       [{doc.fileType === 'resume' ? '지원서' : doc.fileType === 'portfolio' ? '포트폴리오' : '답변 스크립트'}] {doc.company} - {doc.job}
-                      {doc.fileName && <span className="ml-2 text-gray-500 font-normal">({doc.fileName})</span>}
                     </p>
-                    <p className="text-sm text-gray-500">업로드: {new Date(doc.uploadedAt).toLocaleDateString()}</p>
+                    <p className="text-sm text-gray-500">
+                      업로드: {new Date(doc.uploadedAt).toLocaleDateString()}
+                      {doc.fileName && <span className="ml-2 font-normal">({doc.fileName})</span>}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
