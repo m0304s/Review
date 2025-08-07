@@ -5,6 +5,7 @@ export interface Document {
   fileType: 'resume' | 'portfolio' | 'script';
   company: string;
   job: string;
+  fileName?: string; // 원본 파일명 (선택적)
   fileUrl: string;
   uploadedAt: string;
 }

@@ -114,6 +114,7 @@ export default function DocumentsList({ documents }: DocumentsListProps) {
                   <div>
                     <p className="font-semibold">
                       [{doc.fileType === 'resume' ? '지원서' : doc.fileType === 'portfolio' ? '포트폴리오' : '답변 스크립트'}] {doc.company} - {doc.job}
+                      {doc.fileName && <span className="ml-2 text-gray-500 font-normal">({doc.fileName})</span>}
                     </p>
                     <p className="text-sm text-gray-500">업로드: {new Date(doc.uploadedAt).toLocaleDateString()}</p>
                   </div>
