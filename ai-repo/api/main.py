@@ -47,7 +47,7 @@ logger.info(f"사용 디바이스: {DEVICE}")
 whisper_model = whisper.load_model("base")
 
 # KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "../models/kobert")
-KOBERT_MODEL_DIR = "../models/kobert"
+KOBERT_MODEL_DIR = "/app/models/kobert"
 logger.info(f"KoBERT 모델 로딩 경로: {KOBERT_MODEL_DIR}")
 tokenizer = AutoTokenizer.from_pretrained(
     KOBERT_MODEL_DIR, 
