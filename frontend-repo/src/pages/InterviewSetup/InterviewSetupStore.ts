@@ -12,6 +12,7 @@ interface DocumentState {
 interface InterviewSetupState {
   currentStep: number;
   interviewType: string;
+  displayedType: { id: string; name: string; description: string; longDescription: string; icon: React.ElementType } | null;
   company: { uuid: string; name: string };
   job: { uuid: string; name: string };
   resume: DocumentState;
@@ -23,6 +24,7 @@ interface InterviewSetupState {
 // 상태를 변경하는 액션의 타입 정의
 interface InterviewSetupActions {
   setInterviewType: (type: string) => void;
+  setDisplayedType: (type: InterviewSetupState['displayedType']) => void;
   setCompany: (company: { uuid: string; name: string }) => void;
   setJob: (job: { uuid: string; name: string }) => void;
   setResume: (data: Partial<DocumentState>) => void;
@@ -42,6 +44,7 @@ const initialDocumentState: DocumentState = { file: null, uuid: null };
 const initialState: InterviewSetupState = {
   currentStep: 1,
   interviewType: '',
+  displayedType: null,
   company: { uuid: '', name: '' },
   job: { uuid: '', name: '' },
   resume: initialDocumentState,
@@ -56,6 +59,7 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
 
   // --- 액션 구현 ---
   setInterviewType: (type) => set({ interviewType: type }),
+  setDisplayedType: (type) => set({ displayedType: type }),
   setCompany: (company) => set({ company, job: { uuid: '', name: '' } }), // 회사가 바뀌면 직무는 초기화
   setJob: (job) => set({ job }),
   
@@ -64,10 +68,16 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
   setScript: (data) => set(state => ({ script: { ...state.script, ...data } })),
 
   setQuestionCount: (count) => set({ questionCount: count }),
-  setCurrentStep: (step) => set({ currentStep: step }),
+  setCurrentStep: (step) => {
+    // 다른 단계로 이동할 때 설명 카드 상태 초기화
+    if (get().currentStep === 1 && step !== 1) {
+      set({ displayedType: null });
+    }
+    set({ currentStep: step });
+  },
   
-  goToNextStep: () => set(state => ({ currentStep: state.currentStep + 1 })),
-  goToPrevStep: () => set(state => ({ currentStep: state.currentStep - 1 })),
+  goToNextStep: () => set(state => ({ currentStep: state.currentStep + 1, displayedType: null })),
+  goToPrevStep: () => set(state => ({ currentStep: state.currentStep - 1, displayedType: null })),
 
   reset: () => set(initialState),
 
