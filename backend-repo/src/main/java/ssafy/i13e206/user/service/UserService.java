@@ -16,13 +16,17 @@ import org.springframework.stereotype.Service;
 import ssafy.i13e206.auth.dto.response.FindPasswordEmailResponseDto;
 import ssafy.i13e206.auth.dto.response.PasswordVerifyCodeResponseDto;
 import ssafy.i13e206.auth.service.AuthService;
+import ssafy.i13e206.feedback.entity.Feedback;
+import ssafy.i13e206.feedback.repository.FeedbackResultRepository;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
 import ssafy.i13e206.files.repository.PortfolioRepository;
 import ssafy.i13e206.files.repository.ResumeRepository;
 import ssafy.i13e206.files.repository.ScriptRepository;
-import ssafy.i13e206.interview.repository.InterviewRepository;
+import ssafy.i13e206.global.util.S3Uploader;
+import ssafy.i13e206.interview.entity.*;
+import ssafy.i13e206.interview.repository.*;
 import ssafy.i13e206.security.jwt.JwtTokenProvider;
 import ssafy.i13e206.security.jwt.RefreshTokenRepository;
 import ssafy.i13e206.user.constant.LoginType;
@@ -58,8 +62,15 @@ public class UserService {
     private final PortfolioRepository portfolioRepository;
     private final ResumeRepository resumeRepository;
     private final ScriptRepository scriptRepository;
+    private final InterviewSetRepository interviewSetRepository;
     private final InterviewRepository interviewRepository;
+    private final FeedbackResultRepository feedbackResultRepository;
+    private final AnswerAttemptRepository answerAttemptRepository;
+    private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
+    private final PTInterviewRepository ptInterviewRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final QuestionRepository questionRepository;
+    private final S3Uploader s3Uploader;
 
     private static final long CODE_EXPIRATION_SECONDS = 180;
 
@@ -192,11 +203,86 @@ public class UserService {
     }
 
     private void deleteUserData(User user) {
-        userRepository.delete(user);
-        portfolioRepository.deleteByUser(user);
+        List<Resume>    resumes    = resumeRepository.findByUser(user);
+        for (Resume resume : resumes) {
+            s3Uploader.deleteFile(resume.getResumeUrl());
+        }
+        List<Portfolio> portfolios = portfolioRepository.findByUser(user);
+        for (Portfolio portfolio : portfolios) {
+            s3Uploader.deleteFile(portfolio.getPortfolioUrl());
+        }
+        List<ScriptFile> scripts    = scriptRepository.findByUser(user);
+        for (ScriptFile scriptFile : scripts) {
+            s3Uploader.deleteFile(scriptFile.getScriptUrl());
+        }
+
+        // 해당 파일들에 연결된 InterviewSet 조회
+        List<InterviewSet> sets = new ArrayList<>();
+        if (!resumes.isEmpty())    sets.addAll(interviewSetRepository.findByResumeIn(resumes));
+        if (!portfolios.isEmpty()) sets.addAll(interviewSetRepository.findByPortfolioIn(portfolios));
+        if (!scripts.isEmpty())    sets.addAll(interviewSetRepository.findByScriptFileIn(scripts));
+
+        for (InterviewSet set : sets) {
+            List<Interview> interviews = interviewRepository.findByInterviewSet(set);
+
+            for (Interview iv : interviews) {
+                // 일반 Q&A 삭제
+                deleteQnA(iv);
+                // PT 관련 데이터 삭제
+                deletePT(iv);
+                // 인터뷰 자체 삭제
+                interviewRepository.delete(iv);
+            }
+            interviewSetRepository.delete(set);
+        }
+
         resumeRepository.deleteByUser(user);
+        portfolioRepository.deleteByUser(user);
         scriptRepository.deleteByUser(user);
-        interviewRepository.deleteByUser(user);
+
+        userRepository.delete(user);
+    }
+
+    /** 인터뷰(iv)에 딸린 Question→AnswerAttempt→Feedback 전부 삭제 */
+    private void deleteQnA(Interview iv) {
+        // 1) 루트 질문부터 가져와서
+        List<Question> roots = questionRepository.findByInterviewAndParentIsNull(iv);
+
+        // 2) 각 루트 질문을 재귀 삭제
+        for (Question q : roots) {
+            deleteQuestionRecursively(q);
+        }
+    }
+
+    private void deleteQuestionRecursively(Question q) {
+        // 1) 자식 질문이 있으면 재귀 삭제
+        List<Question> children = questionRepository.findByParent(q);
+        for (Question child : children) {
+            deleteQuestionRecursively(child);
+        }
+
+        // 2) 이 질문에 딸린 답변 시도 → 피드백 삭제
+        List<AnswerAttempt> atts = answerAttemptRepository.findByQuestion(q);
+        for (AnswerAttempt at : atts) {
+            feedbackResultRepository.deleteByAnswerAttempt(at);
+            answerAttemptRepository.delete(at);
+        }
+
+        // 3) 질문 자체 삭제 (이제 자식도 모두 지워졌으므로 FK 제약 위반 없음)
+        questionRepository.delete(q);
+    }
+
+    /** 인터뷰(iv)에 딸린 PTInterview→PTAnswerAttempt→Feedback 전부 삭제 */
+    private void deletePT(Interview iv) {
+        ptInterviewRepository.findByInterview(iv).ifPresent(pt -> {
+            // PTAnswerAttempt → Feedback 삭제
+            ptAnswerAttemptRepository.findByPtInterview(pt).forEach(pta -> {
+                feedbackResultRepository.deleteByPtAnswerAttempt(pta);
+                ptAnswerAttemptRepository.delete(pta);
+            });
+            // PTInterview 자체 삭제
+            ptInterviewRepository.delete(pt);
+        });
     }
 
     private void invalidateTokenAndCookie(String accessToken, HttpServletResponse response) {
