@@ -132,5 +132,9 @@ public class JwtTokenProvider {
         long expiration = claims.getExpiration().getTime();
         return expiration - now;
     }
+
+    public String getUserId(String token) {
+        return parseClaims(token).getSubject();
+    }
 }
 
