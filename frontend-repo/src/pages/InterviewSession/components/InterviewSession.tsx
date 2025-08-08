@@ -11,6 +11,8 @@ import { Video, Loader, AlertTriangle, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams } from 'react-router-dom';
+import { connectWebSocket } from '@/hooks/useWebSocket';
+
 
 // 질문/꼬리질문 전개 유틸
 type BaseQ = { id?: string | number; question: string };
@@ -145,7 +147,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
 
   const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
-
+  const wsClientRef = useRef<any>(null);
   // ✅ 세션 초기화 상태 관리
   // const recordingStartedRef = useRef(false);
 
@@ -179,6 +181,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   //     isInitializingRef.current = false;
   //   };
   // }, []); // 빈 의존성 배열로 한 번만 실행
+  
 
   // 2) 질문 상태
   const [state, dispatch] = useReducer(interviewReducer, initialState);
@@ -271,6 +274,31 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
   }, [session, publisher, questions, currentQuestionIndex]); // 세션, 퍼블리셔, 질문 목록, 현재 질문 인덱스가 변경될 때 실행
 
+  // WebSocket 연결: 질문이 로드되면 한 번만 연결하고 면접 전체 동안 유지
+  useEffect(() => {
+    // 질문이 있고 면접이 시작 상태이며 아직 WebSocket이 연결되지 않았을 때만 연결
+    if (questions.length > 0 && step === 'answering' && !wsClientRef.current) {
+      console.log('🔌 면접 시작 - WebSocket 연결 중...');
+      wsClientRef.current = connectWebSocket();
+    }
+
+    // 면접 완료 시 WebSocket 연결 해제
+    if (step === 'complete' && wsClientRef.current) {
+      console.log('🔌 면접 완료 - WebSocket 연결 해제');
+      wsClientRef.current.deactivate?.();
+      wsClientRef.current = null;
+    }
+
+    // 컴포넌트 언마운트 시 WebSocket 연결 해제
+    return () => {
+      if (wsClientRef.current) {
+        console.log('🔌 컴포넌트 언마운트 - WebSocket 연결 해제');
+        wsClientRef.current.deactivate?.();
+        wsClientRef.current = null;
+      }
+    };
+  }, [questions.length, step]); // OpenVidu 관련 의존성 제거, 질문과 단계에만 의존
+  
   // 6) 타이머
   useEffect(() => {
     if (step !== 'answering') return;
@@ -353,7 +381,9 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
             <button
-              onClick={() => dispatch({ type: 'NEXT_QUESTION' })}
+              onClick={() => {
+                dispatch({ type: 'NEXT_QUESTION' });
+            }}
               className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center"
             >
               <Video className="mr-2" /> 다음 질문으로

@@ -8,6 +8,9 @@ export default defineConfig(({ mode }) => {
   
   return {
   plugins: [react()],
+  define: {
+    global: 'window', // global을 window로 매핑
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
