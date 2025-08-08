@@ -150,6 +150,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
   // 질문별 중복 녹화 시작 방지
   const lastStartedQuestionRef = useRef<string | null>(null);
+  const isRecordingStartingRef = useRef<boolean>(false); // 즉시 실행 가드
 
   const { session, publisher, subscribers, joinSession, leaveSession, isSessionReady } = useOpenVidu(mySessionId, myUserName);
 
@@ -159,6 +160,44 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
   const interviewUuidParam = searchParams.get('interviewUuid');
+  
+  // 질문별 녹화 시도 영구 마킹용 스토리지 키
+  const attemptsKeyRef = useRef<string>(`REC_ATTEMPT_${storeKey || 'DEFAULT'}`);
+  // 세션 전체에서 이미 시도한 질문ID 집합(StrictMode/리마운트에도 1회 보장)
+  const startedQuestionIdsRef = useRef<Set<string>>(new Set());
+  
+  useEffect(() => {
+    attemptsKeyRef.current = `REC_ATTEMPT_${storeKey || 'DEFAULT'}`;
+  }, [storeKey]);
+
+  // 녹화 시도 여부 조회/마킹 유틸 (StrictMode/리마운트에도 1회 보장)
+  const hasAttempted = (id: string): boolean => {
+    if (startedQuestionIdsRef.current.has(id)) return true;
+    try {
+      const raw = sessionStorage.getItem(attemptsKeyRef.current);
+      if (!raw) return false;
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.includes(id)) {
+        startedQuestionIdsRef.current.add(id);
+        return true;
+      }
+    } catch {}
+    return false;
+  };
+  
+  const markAttempted = (id: string) => {
+    startedQuestionIdsRef.current.add(id);
+    try {
+      const raw = sessionStorage.getItem(attemptsKeyRef.current);
+      const arr = raw ? (JSON.parse(raw) as string[]) : [];
+      if (Array.isArray(arr) && !arr.includes(id)) {
+        arr.push(id);
+        sessionStorage.setItem(attemptsKeyRef.current, JSON.stringify(arr));
+      } else if (!Array.isArray(arr)) {
+        sessionStorage.setItem(attemptsKeyRef.current, JSON.stringify([id]));
+      }
+    } catch {}
+  };
 
   // ✅ 녹화 시작 뮤테이션 수정
   const startRecordingMutation = useMutation({
@@ -241,6 +280,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
         await joinSession(newSessionId);
         // 새 질문 진입 시 중복 방지 키 초기화
         lastStartedQuestionRef.current = null;
+        isRecordingStartingRef.current = false; // 새 질문 시작 시 즉시 실행 플래그 해제
       } catch (error) {
         console.error(`[Session] 세션 처리 중 오류가 발생했습니다:`, error);
       }
@@ -257,23 +297,41 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     if (!questionId) return;
 
     const key = String(questionId);
-    if (lastStartedQuestionRef.current === key) return;
-    if (startRecordingMutation.isPending) return;
+    
+    // 가장 먼저 hasAttempted로 차단 (sessionStorage 기반)
+    if (hasAttempted(key)) {
+      console.log(`[Recording] 이미 시도된 질문이므로 스킵: ${key}`);
+      return;
+    }
 
-    // 중복 방지 마킹 후 호출
+    // 즉시 마킹하여 동시 실행 완전 차단
+    console.log(`[Recording] 녹화 시작 시도: ${key}`);
+    markAttempted(key); // 가장 먼저 마킹
     lastStartedQuestionRef.current = key;
+    
+    // 추가 가드들
+    if (currentRecordingId) {
+      console.log(`[Recording] 이미 녹화가 진행 중이므로 중단: ${key}`);
+      return;
+    }
+    if (startRecordingMutation.isPending) {
+      console.log(`[Recording] 녹화 시작 요청이 진행 중이므로 중단: ${key}`);
+      return;
+    }
+    
     startRecordingMutation.mutate(
       { interviewId: key },
       {
-        onError: () => {
-          // 실패 시 재시도를 위해 초기화
-          if (lastStartedQuestionRef.current === key) {
-            lastStartedQuestionRef.current = null;
-          }
+        onError: (error) => {
+          console.error(`[Recording] 녹화 시작 실패 (${key}):`, error);
+          // 실패해도 재시도하지 않음 (markAttempted는 유지)
         },
+        onSuccess: (data) => {
+          console.log(`[Recording] 녹화 시작 성공 (${key}):`, data);
+        }
       }
     );
-  }, [isSessionReady, session, publisher, questions, currentQuestionIndex]);
+  }, [isSessionReady, session, publisher, questions, currentQuestionIndex, currentRecordingId]);
 
   // 타이머
   useEffect(() => {
