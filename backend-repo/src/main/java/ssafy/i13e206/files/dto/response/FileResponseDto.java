@@ -11,5 +11,4 @@ public class FileResponseDto {
     private final String fileUuid;
     private final String fileUrl;
     private final String uploadedAt;
-    private final String fileType;
 }

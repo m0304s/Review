@@ -11,6 +11,5 @@ public class FileDto {
     private String company;
     private String job;
     private String fileUrl;
-    private String fileName;
     private String uploadedAt;
 }

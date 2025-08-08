@@ -39,5 +39,5 @@ public class Question {
     private Question parent;
 
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<AnswerAttempt> answerAttempts;
+    private List<AnswerAttempt> answerAttempts = new ArrayList<>();
 }

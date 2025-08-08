@@ -1,8 +1,12 @@
 package ssafy.i13e206.openvidu.dto;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 
-@Data
+@Getter
+@Setter
+@ToString
 public class StartRecordingRequest {
-    private String interviewId;
+    private String sessionId;
 }

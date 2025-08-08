@@ -16,21 +16,22 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import ssafy.i13e206.auth.dto.request.LoginRequestDto;
-import ssafy.i13e206.auth.dto.response.*;
+import ssafy.i13e206.auth.dto.*;
 import ssafy.i13e206.security.jwt.JwtToken;
 import ssafy.i13e206.security.jwt.JwtTokenProvider;
 import ssafy.i13e206.security.jwt.RefreshToken;
 import ssafy.i13e206.security.jwt.RefreshTokenRepository;
-import ssafy.i13e206.user.constant.LoginType;
+import ssafy.i13e206.user.dto.response.EmailSendResponse;
 import ssafy.i13e206.user.entity.LocalLogin;
 import ssafy.i13e206.user.entity.User;
 import ssafy.i13e206.user.repository.LocalLoginRepository;
 import ssafy.i13e206.user.repository.UserRepository;
 
 import java.io.UnsupportedEncodingException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -52,7 +53,7 @@ public class AuthService {
     private final CustomUserDetailsService userDetailsService;
 
 
-    private static final long CODE_EXPIRATION_SECONDS = 180;
+    private static final long CODE_EXPIRATION_SECONDS = 600;
 
     public LoginResponseDto login(LoginRequestDto loginDto) {
         // Authentication 객체 생성
@@ -78,17 +79,17 @@ public class AuthService {
             LocalLogin local = localRepository.findById(loginDto.getId())
                     .orElseThrow(() -> new UsernameNotFoundException("해당 아이디를 찾을 수 없습니다: " + authentication));
 
-            UserInfoResponseDto userInfo = UserInfoResponseDto.builder()
+            LoginResponseDto.UserInfo userInfo = LoginResponseDto.UserInfo.builder()
                     .id(loginDto.getId())
                     .username(local.getUser().getUsername())
-                    .loginType(LoginType.LOCAL)
                     .build();
 
             return new LoginResponseDto(
                     jwtToken.getAccessToken(),
                     jwtToken.getRefreshToken(),
                     jwtToken.getGrantType(),
-                    userInfo
+                    userInfo,
+                    "local"
             );
 
         } catch (Exception e) {
@@ -123,17 +124,16 @@ public class AuthService {
 
     public TokenRefreshResponseDto refreshAccessToken(String refreshToken) {
         if (!jwtTokenProvider.validateToken(refreshToken)) {
-            throw new IllegalArgumentException("유효하지 않은 refreshToken 토큰입니다.");
+            throw new RuntimeException("유효하지 않은 refreshToken 토큰입니다.");
         }
         String userUuid = jwtTokenProvider.getSubjectFromToken(refreshToken);
         RefreshToken storedRefreshToken = refreshTokenRepository.findById(userUuid)
-                .orElseThrow(() -> new IllegalArgumentException("로그아웃된 사용자입니다."));
+                .orElseThrow(() -> new RuntimeException("로그아웃된 사용자입니다."));
         if (!storedRefreshToken.getToken().equals(refreshToken)) {
-            throw new IllegalArgumentException("Refresh Token이 일치하지 않습니다.");
+            throw new RuntimeException("Refresh Token이 일치하지 않습니다.");
         }
         User user = userRepository.findById(userUuid)
-                .orElseThrow(() -> new IllegalArgumentException("해당 사용자를 찾을 수 없습니다: " + userUuid));
-
+                .orElseThrow(() -> new RuntimeException("해당 사용자를 찾을 수 없습니다: " + userUuid));
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 user.getUserUuid(),
                 "",
@@ -223,10 +223,11 @@ public class AuthService {
                     .email(email)
                     .isVerified(true)
                     .build();
-            redisTemplate.delete(redisKey);
         }
 
 
+        // 검증 성공 시, 재사용을 막기 위해 Redis에서 코드 삭제
+        redisTemplate.delete(redisKey);
         return passwordVerifyCodeResponseDto;
     }
 

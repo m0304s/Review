@@ -25,18 +25,11 @@ public class Portfolio {
     @Column(length = 100, nullable = false)
     private String enterpriseName;
 
-    @Column(length = 100, nullable = false)
+    @Column(length = 50, nullable = false)
     private String position;
 
-    @Column(length = 255, nullable = false)
-    private String fileName;
-
-    @Column(name= "portfolio_url", length = 500, nullable = false)
+    @Column(name= "portfolio_url", length = 255, nullable = false)
     private String portfolioUrl;
-
-    @Lob
-    @Column(name = "ocr", columnDefinition = "LONGTEXT", nullable = false)
-    private String ocrText;
 
     @CreatedDate
     @Column(name = "portfolio_uploaded_at", nullable = false)
