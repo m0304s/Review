@@ -69,9 +69,9 @@ interface InterviewState {
 
 type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
-  | { type: 'NEXT_QUESTION' }
-  | { type: 'COMPLETE_INTERVIEW' }
-  | { type: 'TICK' }
+  | { type: 'NEXT_QUESTION'; interviewUuid?: string }
+  | { type: 'COMPLETE_INTERVIEW'; interviewUuid?: string }
+  | { type: 'TICK'; interviewUuid?: string }
   | { type: 'LOAD_QUESTIONS'; payload: ExpandedQ[] };
 
 const TOTAL_ANSWER_TIME = 60;
@@ -88,10 +88,10 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
         newState = { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
         return newState;
       }
-      newState = { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      newState = { ...state, step: 'complete', resultId: action.interviewUuid || `result-${Date.now()}` };
       return newState;
     case 'COMPLETE_INTERVIEW':
-      newState = { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      newState = { ...state, step: 'complete', resultId: action.interviewUuid || `result-${Date.now()}` };
       return newState;
     case 'TICK':
       if (state.remainingTime > 0) {
@@ -102,7 +102,7 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
         newState = { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME };
         return newState;
       }
-      newState = { ...state, step: 'complete', resultId: `result-${Date.now()}` };
+      newState = { ...state, step: 'complete', resultId: action.interviewUuid || `result-${Date.now()}` };
       return newState;
     case 'LOAD_QUESTIONS':
       newState = { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME };
@@ -186,7 +186,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
-  // const interviewUuid = searchParams.get('interviewUuid') || '';
+  const interviewUuid = searchParams.get('interviewUuid') || '';
 
   // 녹화 시작 뮤테이션
   const startRecordingMutation = useMutation({
@@ -274,9 +274,9 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   // 6) 타이머
   useEffect(() => {
     if (step !== 'answering') return;
-    const timerId = setInterval(() => dispatch({ type: 'TICK' }), 1000);
+    const timerId = setInterval(() => dispatch({ type: 'TICK', interviewUuid }), 1000);
     return () => clearInterval(timerId);
-  }, [step]);
+  }, [step, interviewUuid]);
 
   // 6) PT
   if (interviewType === 'presentation') return <PTInterviewLayout />;
@@ -353,7 +353,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
             <button
-              onClick={() => dispatch({ type: 'NEXT_QUESTION' })}
+              onClick={() => dispatch({ type: 'NEXT_QUESTION', interviewUuid })}
               className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center"
             >
               <Video className="mr-2" /> 다음 질문으로
