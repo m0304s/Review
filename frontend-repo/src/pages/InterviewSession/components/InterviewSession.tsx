@@ -77,7 +77,8 @@ type InterviewAction =
   | { type: 'COMPLETE_INTERVIEW' }
   | { type: 'TICK' }
   | { type: 'LOAD_QUESTIONS'; payload: ExpandedQ[] }
-  | { type: 'SET_RECORDING_ID'; payload: string | null }; // ✅ 액션 타입 추가
+  | { type: 'SET_RECORDING_ID'; payload: string | null } // ✅ 액션 타입 추가
+  | { type: 'SET_RESULT_ID'; payload: string | null };
 
 const TOTAL_ANSWER_TIME = 60;
 
@@ -89,9 +90,9 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
       }
-      return { ...state, step: 'complete', resultId: `result-${Date.now()}`, currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null };
     case 'COMPLETE_INTERVIEW':
-      return { ...state, step: 'complete', resultId: `result-${Date.now()}`, currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null };
     case 'TICK':
       if (state.remainingTime > 0) {
         return { ...state, remainingTime: state.remainingTime - 1 };
@@ -100,11 +101,13 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
       }
-      return { ...state, step: 'complete', resultId: `result-${Date.now()}`, currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null };
     case 'LOAD_QUESTIONS':
       return { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
     case 'SET_RECORDING_ID': // ✅ 리듀서 로직 추가
       return { ...state, currentRecordingId: action.payload };
+    case 'SET_RESULT_ID':
+      return { ...state, resultId: action.payload };
     default:
       return state;
   }
@@ -144,6 +147,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
   const navigate = useNavigate();
   const [isConfirming, setIsConfirming] = useState(false);
+  const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
 
   const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
 
@@ -152,6 +156,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
+  const interviewUuidParam = searchParams.get('interviewUuid');
 
   // ✅ 녹화 시작 뮤테이션 수정
   const startRecordingMutation = useMutation({
@@ -172,7 +177,14 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   // ✅ 녹화 중지 뮤테이션 추가
   const stopRecordingMutation = useMutation({
     mutationFn: (recordingId: string) => stopRecording(recordingId),
-    onSuccess: () => console.log('✅ 녹화 중지 성공'),
+    onSuccess: (data: any) => {
+      console.log('✅ 녹화 중지 성공');
+      const interviewUuid =
+        data?.interviewUuid || data?.result?.interviewUuid || data?.data?.interviewUuid;
+      if (interviewUuid) {
+        dispatch({ type: 'SET_RESULT_ID', payload: interviewUuid });
+      }
+    },
     onError: (error: any) => console.error('🔥 녹화 중지 실패', error),
   });
 
@@ -183,6 +195,11 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     if (raw) {
       try {
         const saved = JSON.parse(raw);
+        if (saved?.interviewUuid) {
+          setInterviewUuid(saved.interviewUuid);
+          // 결과 화면 버튼 활성화를 위해 미리 resultId에 주입
+          dispatch({ type: 'SET_RESULT_ID', payload: saved.interviewUuid });
+        }
         if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
           const expanded = expandQuestions(toFullQs(saved.questions));
           dispatch({ type: 'LOAD_QUESTIONS', payload: expanded });
@@ -192,6 +209,14 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
       }
     }
   }, [storeKey, dispatch]);
+
+  // URL 파라미터로 전달된 interviewUuid도 보조적으로 반영
+  useEffect(() => {
+    if (interviewUuidParam && !interviewUuid) {
+      setInterviewUuid(interviewUuidParam);
+      dispatch({ type: 'SET_RESULT_ID', payload: interviewUuidParam });
+    }
+  }, [interviewUuidParam, interviewUuid]);
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
@@ -255,10 +280,28 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const confirmEndInterview = async () => {
     console.log('면접을 종료합니다...');
     if (currentRecordingId) {
-      await stopRecordingMutation.mutateAsync(currentRecordingId);
+      const stopResult: any = await stopRecordingMutation.mutateAsync(currentRecordingId);
+      await leaveSession();
+      // 우선순위: 시작 시 받은 interviewUuid → 정지 응답에서 추출 → state.resultId → 목록
+      const uuidFromStart = interviewUuid || interviewUuidParam;
+      const uuidFromStop =
+        stopResult?.interviewUuid || stopResult?.result?.interviewUuid || stopResult?.data?.interviewUuid;
+      if (uuidFromStart) {
+        navigate(`/results/${uuidFromStart}`);
+        return;
+      }
+      if (uuidFromStop) {
+        navigate(`/results/${uuidFromStop}`);
+        return;
+      }
     }
     await leaveSession();
-    navigate('/results');
+    // resultId가 이미 설정되어 있다면 상세로 이동, 없으면 목록으로 이동
+    if (state.resultId) {
+      navigate(`/results/${state.resultId}`);
+    } else {
+      navigate('/results');
+    }
   };
 
   // ✅ 다음 질문으로 넘어가는 핸들러 추가
