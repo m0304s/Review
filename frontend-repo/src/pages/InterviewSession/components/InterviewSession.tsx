@@ -123,17 +123,17 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
   const minutes = Math.floor(time / 60);
   const seconds = time % 60;
   return (
-    <div className="w-full h-full bg-gray-800 rounded-2xl p-8 flex flex-col justify-center items-center text-center">
+    <div className="w-full h-full bg-white rounded-2xl p-8 flex flex-col justify-center items-center text-center shadow-lg border border-gray-200">
       <div className="mb-8">
-        <p className="text-lg text-gray-400 mb-2">현재 질문</p>
-        <p className="text-3xl font-semibold">{question}</p>
+        <p className="text-lg text-gray-600 mb-2">현재 질문</p>
+        <p className="text-3xl font-semibold text-gray-800">{question}</p>
       </div>
       <div>
-        <Timer className="w-16 h-16 mx-auto text-yellow-400 mb-4" />
-        <p className="text-5xl font-bold tracking-tighter">
+        <Timer className="w-16 h-16 mx-auto text-blue-500 mb-4" />
+        <p className="text-5xl font-bold tracking-tighter text-gray-800">
           {`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
         </p>
-        <p className="text-sm text-gray-400">남은 답변 시간</p>
+        <p className="text-sm text-gray-500">남은 답변 시간</p>
       </div>
     </div>
   );
@@ -354,7 +354,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
 
   return (
     <>
-      <div className="w-full h-screen bg-gray-900 text-white p-8 flex flex-col">
+      <div className="w-full h-screen bg-gray-100 text-gray-800 p-8 flex flex-col">
         <header className="w-full max-w-7xl mx-auto">
           <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={questions.length || 1} />
         </header>
