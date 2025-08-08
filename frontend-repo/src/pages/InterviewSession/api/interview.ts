@@ -127,30 +127,34 @@ export const startRecording = async (interviewId: string): Promise<any> => {
   console.log('=== startRecording 함수 호출 ===');
   console.log('전달된 interviewId:', interviewId);
   
+  const authState = useAuthStore.getState();
+  console.log('=== JWT 토큰 상태 (시작) ===');
+  console.log('isLoggedIn:', authState.isLoggedIn);
+  console.log('accessToken 존재:', !!authState.accessToken);
+
   try {
     console.log('=== API 요청 정보 ===');
-    const url = '/api/recordings/start'; // apiClient는 baseURL을 포함하므로 경로만 명시
+    // apiClient의 baseURL을 사용하여 전체 URL 구성
+    const url = `${apiClient.defaults.baseURL}/api/recordings/start`;
     console.log('URL:', url);
     console.log('데이터:', { interviewId });
     
-    // axios 대신 apiClient 사용
-    const response = await apiClient.post(
+    // axios를 직접 사용하되, apiClient의 헤더 설정 방식을 따름
+    const response = await axios.post(
       url,
-      { interviewId }, // interviewId만 전송
+      { interviewId },
       {
-        withCredentials: true,
         headers: {
-          // apiClient 인터셉터가 자동으로 헤더를 추가하므로 여기서 설정할 필요 없음
+          'Authorization': 'Bearer ' + authState.accessToken,
           'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }
+        },
+        withCredentials: true,
       }
     );
     
     console.log('=== startRecording 성공 ===');
-    // apiClient는 응답 데이터만 반환하므로 .data를 붙일 필요 없음
-    console.log('응답:', response); 
-    return response;
+    console.log('응답:', response.data); 
+    return response.data; // axios 응답이므로 .data를 반환
   } catch (error) {
     console.error('=== startRecording 실패 ===');
     console.error('에러:', error);
