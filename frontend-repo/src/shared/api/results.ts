@@ -67,7 +67,7 @@ export const getResultDetailAPI = async (interviewUuid: string) => {
 export const deleteInterviewAPI = async (interviewUuid: string) => {
   console.log(`🚀 Calling API: DELETE /interview/history/${interviewUuid}`);
   
-  const response = await apiClient.delete(`/interview/history/${interviewUuid}`);
+  const response = await apiClient.delete(`/api/interview/history/${interviewUuid}`);
   console.log('📥 Delete API Response:', response);
   
   return response;
