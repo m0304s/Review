@@ -2,139 +2,124 @@
 
 export const featuresData = [
   {
-    imgSrc: "https://images.unsplash.com/photo-1556742502-ec7c0e9f34b1?auto=format&fit=crop&w=800&q=80",
-    alt: "두 사람이 마주앉아 진지하게 대화하는 인성 면접 모습",
-    title: "인성 면접",
-    description: "가치관과 직무 적합성을 파악하는 체계적인 질문에 답변하며, AI가 표정과 목소리를 분석하여 신뢰감 있는 태도를 코칭합니다.",
+    imgSrc: '/interview1.png',
+    alt: '두 사람이 마주앉아 진지하게 대화하는 인성 면접 모습',
+    title: '인성 면접',
+    description:
+      '가치관·커뮤니케이션을 파악하는 질문을 개인화하여 제시하고, AI가 표정·시선·목소리를 분석해 신뢰감 있는 태도로 다듬어 드립니다.',
     modalContent: {
-      title: "AI와 함께 당신의 잠재력을 증명하세요",
+      title: '반복 연습 + AI 피드백으로 “내 이야기”를 설득력 있게',
       details: [
-        "Re:View의 AI 인성 면접은 당신의 경험과 가치관이 지원하는 직무와 어떻게 연결되는지 효과적으로 보여줄 수 있도록 돕습니다.",
-        "단순히 답변 내용뿐만 아니라, 비언어적 요소까지 종합적으로 분석하여 면접관에게 신뢰를 줄 수 있는 태도를 완성시켜 드립니다.",
-        "STAR 기법(Situation, Task, Action, Result)에 기반한 구조적인 답변을 연습하고, AI의 피드백을 통해 논리적인 스토리텔링 능력을 강화해 보세요."
+        '모의 면접 → 즉시 피드백 → 재연습의 사이클로, 답변 내용과 비언어 신호(표정·시선·말속도)를 함께 교정합니다.',
+        '필요한 주제만 뽑아 연습할 수 있도록 질문을 개인화하고, 약점 태그(장점 질문 약함, 갈등 사례 빈약 등)로 보완 루틴을 추천합니다.',
+        'STAR 구조 템플릿과 핵심 문장 힌트를 제공해, 장황함은 줄이고 “핵심 메시지 + 근거” 중심으로 다시 말하게 훈련합니다.'
       ]
     }
   },
   {
-    imgSrc: "https://images.unsplash.com/photo-1587620962725-abab7fe55159?auto=format&fit=crop&w=800&q=80",
-    alt: "개발자가 노트북으로 코딩 테스트를 진행하는 모습",
-    title: "직무 면접",
-    description: "실제와 유사한 기술 질문과 코딩 환경을 통해 문제 해결 능력을 증명하고, AI가 답변의 논리성과 효율성을 분석합니다.",
+    imgSrc: '/interview3.png',
+    alt: '개발자가 노트북을 앞에 두고 기술 면접을 준비하는 모습',
+    title: '직무 면접',
+    description:
+      '실전과 유사한 문제와 과제를 반복 훈련하고, AI가 논리 전개와 답변 구조·음성 전달력을 함께 평가해 직무 적합성을 선명하게 보여줍니다.',
     modalContent: {
-        title: "실전과 같은 환경에서 기술 역량을 뽐내세요",
-        details: [
-            "자료구조, 알고리즘, 시스템 디자인 등 실제 기업에서 출제되는 다양한 유형의 기술 질문에 대비할 수 있습니다.",
-            "내장된 코딩 테스트 환경에서 직접 코드를 작성하며 문제 해결 과정을 보여주고, AI는 코드의 효율성, 가독성, 그리고 문제 해결 접근 방식까지 심층적으로 분석합니다.",
-            "단순히 정답을 맞추는 것을 넘어, 자신의 풀이 과정을 논리적으로 설명하는 연습을 통해 면접관을 설득할 수 있는 기술 커뮤니케이션 능력을 향상시키세요."
-        ]
+      title: '실전형 모의 면접으로 문제 해결력과 설명력을 동시 강화',
+      details: [
+        '자료구조/알고리즘/시스템 설계 등 역할별 예상 질문을 단계별 난이도로 제공하고, 재도전 시 문항을 변형해 과적응을 방지합니다.',
+        '풀이 설명 리플레이(음성·자막)를 제공하여 “왜 그렇게 설계했는가”를 매끄럽게 말하는 연습을 반복합니다.',
+        'AI가 논리 흐름(가정→선택→근거)과 용어 정확성, 말의 속도/강세를 점수화해 개선 우선순위를 제시합니다.'
+      ]
     }
   },
   {
-    imgSrc: "https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=800&q=80",
-    alt: "한 사람이 차트가 띄워진 화면 앞에서 발표하는 모습",
-    title: "PT 면접",
-    description: "자료를 화면에 공유하며 발표하는 상황을 연습합니다. AI가 시선 처리, 제스처, 발음의 정확성을 분석하여 설득력을 높여줍니다.",
+    imgSrc: '/interview2.png',
+    alt: '한 사람이 차트가 띄워진 화면 앞에서 발표하는 모습',
+    title: 'PT 면접',
+    description:
+      '자료 공유로 실전처럼 발표를 진행하고, AI가 시선 처리·제스처·발음·억양을 분석해 설득력과 전달력을 체계적으로 끌어올립니다.',
     modalContent: {
-        title: "AI 코칭으로 청중을 사로잡는 발표 전문가로 거듭나세요",
-        details: [
-            "준비한 발표 자료(PDF, 이미지)를 직접 화면에 공유하며 실전처럼 발표 연습을 진행할 수 있습니다.",
-            "AI가 실시간으로 시선 처리, 목소리 톤의 변화, 제스처의 적절성, 그리고 발음의 명확성까지 정밀하게 분석하여 개선점을 찾아줍니다.",
-            "논리적인 내용 전개뿐만 아니라, 자신감 있는 태도와 안정적인 발표 스킬을 통해 당신의 아이디어를 명확하고 설득력 있게 전달하는 능력을 완성하세요."
-        ]
+      title: '슬라이드가 아닌 “메시지”가 보이도록 코칭합니다',
+      details: [
+        '후킹 오프닝–문제 정의–해결–임팩트의 4단 구조 템플릿과 타이밍 가이드를 제공해 흐름을 단단히 잡아드립니다.',
+        '발화 속도/쉼/강조 구간을 시각화하고, 시선 분배와 손 제스처 타이밍을 프레임별로 체크해 즉시 수정합니다.',
+        '예상 질의응답을 개인화해 생성하고, 꼬리 질문 대응 스크립트를 반복 연습해 흔들림 없는 마무리를 준비합니다.'
+      ]
     }
   }
 ];
+
 
 
 export const howToSectionsData = [
   {
     title: "준비 단계",
     subtitle: "해당 페이지 사용 방법?",
-    description: "면접 유형 선택부터 문서 업로드까지, 체계적인 준비 과정을 통해 완벽한 면접 준비를 도와드립니다.",
-    imageUrl: "https://images.unsplash.com/photo-1516542076529-1ea3854896f2?q=80&w=2071&auto=format&fit=crop",
+    description:
+      "면접 유형 선택부터 장비 점검·자료 업로드까지 단계별로 준비해, 맞춤 질문과 안정적인 시작을 지원합니다.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1516542076529-1ea3854896f2?q=80&w=2071&auto=format&fit=crop",
     imageAlt: "면접 준비를 위해 노트북과 서류가 놓인 책상 이미지",
     imagePosition: 'right' as const
   },
   {
     title: "면접 진행",
-    subtitle: "면접 준비의 모든 것",
-    description: "실시간 화상 면접을 통해 실제 면접과 동일한 환경에서 연습하고, AI가 실시간으로 분석하여 즉시 피드백을 제공합니다.",
-    imageUrl: "https://images.unsplash.com/photo-1505330622279-bf7d7fc918f4?q=80&w=2070&auto=format&fit=crop",
-    imageAlt: "노트북으로 화상 면접을 진행하는 모습의 이미지",
+    subtitle: "실전과 동일한 흐름으로 연습",
+    description:
+      "실시간 화상 면접에서 답변을 녹화하며, AI가 표정·목소리를 분석해 즉시 피드백을 제공합니다.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?q=80&w=2400&auto=format&fit=crop",
+    imageAlt: "정장을 입은 지원자가 웹캠을 응시하며 화상 면접을 진행하는 장면",
     imagePosition: 'left' as const
   },
   {
     title: "결과 분석",
-    subtitle: "면접 준비의 모든 것",
-    description: "약점과 강점을 파악해 다양한 정보를 제공합니다. AI 분석을 통해 개인 맞춤형 피드백과 개선 방안을 제시하여 면접 실력 향상을 도와드립니다.",
-    imageUrl: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=2070&auto=format&fit=crop",
+    subtitle: "개선 방향을 바로 도출",
+    description:
+      "AI 분석으로 강·약점을 시각화하고, 개인 맞춤형 개선 포인트와 재연습 방향을 제안합니다.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=2070&auto=format&fit=crop",
     imageAlt: "다양한 데이터 분석 그래프가 보이는 화면 이미지",
     imagePosition: 'right' as const
   }
 ];
 
+
+
 export const testimonialsData = [
   {
-    quote: "리.뷰.좋.아.",
+    quote: "실전처럼 연습할 수 있어서 자신감이 생겼습니다.",
     author: "박희재",
-    title: "깃 충돌 중독",
+    title: "취업 준비생",
     avatar: "https://randomuser.me/api/portraits/men/32.jpg"
   },
   {
-    quote: "암온더넥스트레벨.",
+    quote: "AI 피드백이 구체적이라 개선 방향이 명확했어요.",
     author: "권인",
-    title: "이직 준비중인 디자이너?",
+    title: "이직 준비 디자이너",
     avatar: "https://randomuser.me/api/portraits/women/44.jpg"
   },
   {
-    quote: "뉴진스포에버.",
+    quote: "면접 전 긴장감을 줄이는 데 큰 도움이 됐습니다.",
     author: "김민석",
     title: "팀장",
     avatar: "https://randomuser.me/api/portraits/men/75.jpg"
   },
   {
-    quote: "ai가나인가내가ai인가",
+    quote: "표정과 말투까지 분석해줘서 좋았습니다.",
     author: "최민석",
-    title: "서버 폭파범",
+    title: "개발자",
     avatar: "https://randomuser.me/api/portraits/men/32.jpg"
   },
   {
-    quote: "리뷰가 편했어요.",
+    quote: "편리한 인터페이스 덕분에 연습이 즐거웠습니다.",
     author: "이아현",
-    title: "이직 준비중인 디자이너",
+    title: "이직 준비 디자이너",
     avatar: "https://randomuser.me/api/portraits/women/44.jpg"
   },
   {
-    quote: "낋여오너라",
+    quote: "면접 준비 과정을 체계적으로 관리할 수 있었어요.",
     author: "이희산",
-    title: "레슨 선생",
+    title: "강사",
     avatar: "https://randomuser.me/api/portraits/men/75.jpg"
   }
 ];
-
-
-export const footerLinks = {
-  solutions: [
-    { name: '마케팅', href: '#' },
-    { name: '분석', href: '#' },
-    { name: '커머스', href: '#' },
-    { name: '인사이트', href: '#' },
-  ],
-  support: [
-    { name: '가격', href: '#' },
-    { name: '문서', href: '#' },
-    { name: '가이드', href: '#' },
-    { name: 'API 상태', href: '#' },
-  ],
-  company: [
-    { name: 'About', href: '#' },
-    { name: '블로그', href: '#' },
-    { name: '채용', href: '#' },
-    { name: '언론', href: '#' },
-  ],
-  legal: [
-    { name: 'Claim', href: '#' },
-    { name: '개인정보보호', href: '#' },
-    { name: '이용약관', href: '#' },
-  ],
-};

@@ -197,53 +197,78 @@ const FeaturesSection = memo(forwardRef<HTMLElement>((_, ref) => {
 
   return (
     <>
-      <motion.section ref={ref} id="features" className="h-screen bg-gray-50 snap-start flex items-center" initial="initial" whileInView="animate" viewport={{ once: true, amount: 0.5 }} variants={stagger}>
-        <div className="max-w-6xl mx-auto px-6 text-center">
-          <motion.p variants={fadeInUp} className="text-indigo-600 font-bold mb-2">맞춤형 면접 유형</motion.p>
-          <motion.h2 variants={fadeInUp} className="text-4xl font-bold text-gray-900 mb-12">어떤 면접이든 Re:View와 함께</motion.h2>
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 md:grid-cols-3 gap-10">
+      <motion.section
+        ref={ref}
+        id="features"
+        className="h-screen bg-gray-50 snap-start flex items-center"
+        initial="initial"
+        whileInView="animate"
+        viewport={{ once: true, amount: 0.5 }}
+        variants={stagger}
+      >
+        <div className="max-w-7xl mx-auto px-8 text-center">
+          <motion.p variants={fadeInUp} className="text-indigo-600 font-bold mb-2">
+            맞춤형 면접 유형
+          </motion.p>
+          <motion.h2 variants={fadeInUp} className="text-5xl font-bold text-gray-900 mb-12">
+            어떤 면접이든 Re:View와 함께
+          </motion.h2>
+
+          <motion.div
+            variants={fadeInUp}
+            className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch"
+          >
             {featuresData.map((feature) => (
               <motion.button
                 variants={fadeInUp}
                 key={feature.title}
                 onClick={() => setSelectedFeature(feature)}
-                className="group bg-white p-6 rounded-lg shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-2 border-2 border-transparent hover:border-blue-500 text-left"
+                className="group bg-white p-8 rounded-xl shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-2 border-2 border-transparent hover:border-blue-500 text-left h-full flex flex-col"
               >
-                <div className="overflow-hidden rounded-lg mb-6">
+                <div className="overflow-hidden rounded-xl mb-6">
                   <img
                     src={feature.imgSrc}
                     alt={feature.alt}
-                    className="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="w-full h-72 md:h-80 object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
-                <h3 className="text-2xl font-semibold mb-2">{feature.title}</h3>
-                <p className="text-gray-600">{feature.description}</p>
+                <h3 className="text-3xl font-semibold mb-3">{feature.title}</h3>
+                <p className="text-gray-600 text-lg leading-relaxed flex-1">
+                  {feature.description}
+                </p>
               </motion.button>
             ))}
           </motion.div>
         </div>
       </motion.section>
 
-      <Modal isOpen={!!selectedFeature} onClose={() => setSelectedFeature(null)} size="3xl">
+      <Modal isOpen={!!selectedFeature} onClose={() => setSelectedFeature(null)} size="5xl">
         {selectedFeature && (
-          <div className="grid md:grid-cols-2 gap-8">
-            <div className="md:col-span-1">
-              <img src={selectedFeature.imgSrc} alt={selectedFeature.alt} className="w-full h-96 object-cover rounded-lg shadow-md" />
+        <div className="grid md:grid-cols-2 gap-10 p-4">
+          <div className="md:col-span-1">
+            <img
+              src={selectedFeature.imgSrc}
+              alt={selectedFeature.alt}
+              className="w-full h-[450px] object-cover rounded-xl shadow-lg"
+            />
+          </div>
+          <div className="md:col-span-1 flex flex-col">
+            <h2 className="text-4xl font-bold mb-5 text-gray-900">{selectedFeature.modalContent.title}</h2>
+            <div className="space-y-4 text-lg text-gray-700 leading-relaxed">
+              {selectedFeature.modalContent.details.map((detail, index) => (
+                <p key={index}>{detail}</p>
+              ))}
             </div>
-            <div className="md:col-span-1 flex flex-col">
-              <h2 className="text-3xl font-bold mb-3 text-gray-900">{selectedFeature.modalContent.title}</h2>
-              <div className="space-y-3 text-gray-600 leading-relaxed">
-                {selectedFeature.modalContent.details.map((detail, index) => (
-                  <p key={index}>{detail}</p>
-                ))}
-              </div>
-              <div className="mt-auto pt-6">
-                <button onClick={() => setSelectedFeature(null)} className="bg-blue-600 text-white px-6 py-3 rounded-md hover:bg-blue-700 transition-colors w-full font-semibold">
-                  닫기
-                </button>
-              </div>
+            <div className="mt-auto pt-6 border-t border-gray-200">
+              <button
+                onClick={() => setSelectedFeature(null)}
+                className="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition-colors w-full font-semibold text-lg"
+              >
+                닫기
+              </button>
             </div>
           </div>
+        </div>
         )}
       </Modal>
     </>
@@ -334,7 +359,7 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.776 48.776 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
             </svg>
-            <span className="text-sm text-white/80">자세/표정 분석</span>
+            <span className="text-sm text-white/80">표정/ 감정 분석</span>
         </div>
     );
 
@@ -343,7 +368,7 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-white/80">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 016 0v8.25a3 3 0 01-3 3z" />
             </svg>
-            <span className="text-sm text-white/80">목소리/발음 분석</span>
+            <span className="text-sm text-white/80">음성/ 답변 분석</span>
         </div>
     );
 
@@ -352,7 +377,7 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-white/80">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
             </svg>
-            <span className="text-sm text-white/80">답변 내용 분석</span>
+            <span className="text-sm text-white/80">내용/ AI 분석</span>
         </div>
     );
 
@@ -375,10 +400,10 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
             <span>현재 {userCount}명이 면접을 준비하고 있어요</span>
           </motion.div>
           <motion.h2 variants={fadeInUp} className="text-4xl md:text-5xl font-bold text-white mb-4">
-            AI 면접 서비스를 지금 바로 만나보세요
+            AI 면접 서비스를 지금 바로 만나<br />보세요
           </motion.h2>
           <motion.p variants={fadeInUp} className="text-lg text-blue-100 mb-8 max-w-2xl mx-auto">
-            성공적인 면접을 위한 완벽한 솔루션을 제공합니다. 자신감을 갖고 면접에 임하세요.
+            성공적인 면접을 위한 완벽한 솔루션을 제공합니다.<br /> 자신감을 갖고 면접에 임하세요.
           </motion.p>
           <motion.div variants={fadeInUp} className="flex justify-center gap-8 md:gap-16 my-10">
             <CameraIcon />
