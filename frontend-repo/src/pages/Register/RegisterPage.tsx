@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRegisterStore, useAuthStore } from '@/shared/store/authStore';
 import { checkIdAPI, sendEmailVerificationAPI, verifyEmailCodeAPI, registerAPI, loginAPI } from '@/shared/api/auth';
