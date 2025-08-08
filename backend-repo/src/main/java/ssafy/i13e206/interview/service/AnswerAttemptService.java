@@ -25,7 +25,7 @@ public class AnswerAttemptService {
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
 
     @Transactional
-    public AttemptResponseDto createAttempt(String userUuid, String id) {
+    public AttemptResponseDto createAttempt(String id) {
         Optional<Question> questionOptional = questionRepository.findById(id);
 
         if (questionOptional.isPresent()) {

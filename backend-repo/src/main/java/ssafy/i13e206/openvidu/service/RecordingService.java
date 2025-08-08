@@ -35,9 +35,8 @@ public class RecordingService {
         this.OPENVIDU_SECRET = openviduSecret;
     }
 
-    public StartRecordingResponseDto createAttemptAndStartRecording(StartRecordingRequest request, User user) {
-        String userUuid = (user != null) ? user.getUserUuid() : null;
-        AttemptResponseDto attemptResponse = answerAttemptService.createAttempt(userUuid, request.getInterviewId());
+    public StartRecordingResponseDto createAttemptAndStartRecording(StartRecordingRequest request) {
+        AttemptResponseDto attemptResponse = answerAttemptService.createAttempt(request.getInterviewId());
         String sessionId = attemptResponse.getSessionId();
 
         RecordingResponse recordingResponse = startOpenViduRecording(sessionId);
