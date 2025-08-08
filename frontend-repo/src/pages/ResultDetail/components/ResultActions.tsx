@@ -13,7 +13,7 @@ export default function ResultActions() {
         <Button variant="outline" onClick={() => {}}>
           재시도하기
         </Button>
-        <Button onClick={() => {}}>
+        <Button asLink href="/results">
           다음으로 넘어가기
         </Button>
       </div>
