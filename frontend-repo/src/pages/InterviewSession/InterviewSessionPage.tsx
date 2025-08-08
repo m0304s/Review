@@ -12,7 +12,7 @@ export default function InterviewSessionPage() {
   const sessionId = useMemo(() => (interviewUuid ? `OV_${interviewUuid}` : ''), [interviewUuid]);
   
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
+    <div className="min-h-screen bg-gray-100 text-gray-800">
       <Header />
     {/* ③ sessionId prop으로 전달 */}
     <InterviewSession interviewType={interviewType} sessionId={sessionId} />

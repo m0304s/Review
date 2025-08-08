@@ -260,10 +260,10 @@ export default function InterviewGuideContent() {
   }, [countdown, navigate, typeParam, job, company, count, lastStorageKey, lastInterviewUuid]);
 
   return (
-    <main className="px-4 py-10 bg-gray-50">
+    <main className="px-4 py-10">
       <div className="max-w-4xl mx-auto space-y-8">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-extrabold text-gray-900 tracking-tight mb-2">면접 준비</h1>
+          <h1 className="text-4xl font-extrabold text-gray-800 tracking-tight mb-2">면접 준비</h1>
           <p className="text-lg text-gray-600">최상의 결과를 위해, 시작 전 안내사항을 꼼꼼히 확인해주세요.</p>
         </div>
 
@@ -272,8 +272,8 @@ export default function InterviewGuideContent() {
           <div className="space-y-4">
             {guideSections.map((section) => (
               <div key={section.title}>
-                <h3 className="font-semibold text-gray-800 mb-2 flex items-center">
-                  <section.icon className="mr-2 text-blue-600" />
+                <h3 className="font-semibold text-gray-700 mb-2 flex items-center">
+                  <section.icon className="mr-2 text-blue-500" />
                   {section.title}
                 </h3>
                 <ul className="space-y-2 pl-7">
@@ -294,9 +294,9 @@ export default function InterviewGuideContent() {
         {/* Step 3: Start */}
         <Section title="3. 면접 시작">
           <div className="text-center">
-            <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg inline-block">
-              <h3 className="text-lg font-semibold text-blue-800">선택한 면접 정보</h3>
-              <p className="text-blue-700 mt-2">
+            <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg inline-block">
+              <h3 className="text-lg font-semibold text-gray-700">선택한 면접 정보</h3>
+              <p className="text-gray-600 mt-2">
                 {company} / {job} ({displayInterviewType} 면접, {count}개 질문)
               </p>
             </div>
@@ -309,7 +309,7 @@ export default function InterviewGuideContent() {
             </div>
 
             {!isReady && (
-              <div className="mt-4 flex items-center justify-center text-sm text-red-600">
+              <div className="mt-4 flex items-center justify-center text-sm text-red-500">
                 <AlertTriangle className="w-4 h-4 mr-2" />
                 <p>카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</p>
               </div>
@@ -320,7 +320,7 @@ export default function InterviewGuideContent() {
 
       {/* Countdown Modal */}
       {countdown !== null && (
-        <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50">
           <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center text-white">
             <p className="text-3xl font-semibold mb-4">잠시 후 면접이 시작됩니다.</p>
             <motion.p

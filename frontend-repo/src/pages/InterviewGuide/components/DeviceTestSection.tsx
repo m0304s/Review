@@ -109,23 +109,23 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
   }, [onReadyChange]);
 
   return (
-    <div className="w-full bg-white p-8 rounded-2xl">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="flex flex-col items-center p-6 bg-gray-50 rounded-xl border">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">카메라 확인</h3>
-          <div className="w-full aspect-video bg-gray-900 rounded-lg overflow-hidden shadow-inner">
+    <div className="w-full bg-gray-50 p-6 rounded-xl border border-gray-200">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="flex flex-col items-center">
+          <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
+          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner">
             {camError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{camError}</div>
+              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{camError}</div>
               : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
             }
           </div>
         </div>
         
-        <div className="flex flex-col items-center p-6 bg-gray-50 rounded-xl border">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">마이크 확인</h3>
-          <div className="w-full aspect-video bg-gray-900 rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
+        <div className="flex flex-col items-center">
+          <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
+          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
             {micError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center">{micError}</div>
+              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{micError}</div>
               : <canvas ref={canvasRef} className="w-full h-24"></canvas>
             }
           </div>
