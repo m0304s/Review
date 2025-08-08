@@ -12,13 +12,17 @@ import { createSession, createToken } from '@/pages/InterviewSession/api/intervi
 //   }
 // }
 
-export function useOpenVidu(mySessionId: string, myUserName: string) {
+export function useOpenVidu(
+  mySessionId: string, 
+  myUserName: string
+) {
   /** 1) 단 한 번만 만들도록 ref를 null로 시작 */
   const ovRef = useRef<OpenVidu | null>(null);
   const joiningRef = useRef<boolean>(false); // 중복 호출 방지
   const mountedRef = useRef<boolean>(true); // 컴포넌트가 마운트되었는지 확인
   const cleanupRef = useRef<boolean>(false); // 정리 중인지 확인
   const currentSessionIdRef = useRef<string | undefined>(undefined); // 현재 세션 ID 저장
+  const onSessionConnectedRef = useRef<((sessionId: string) => void) | null>(null); // 콜백 ref
 
   const [session,     setSession]     = useState<Session   | null>(null);
   const [publisher,   setPublisher]   = useState<Publisher | null>(null);
@@ -173,6 +177,12 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
         console.log('세션 연결 시작...');
         await newSession.connect(token, { clientData: myUserName });
         console.log('세션 연결 완료');
+        
+        // 세션 연결 완료 시점에 콜백 호출
+        if (onSessionConnectedRef.current) {
+          console.log('세션 연결 완료 콜백 호출:', targetSessionId);
+          onSessionConnectedRef.current(targetSessionId);
+        }
 
         if (!mountedRef.current || cleanupRef.current) {
           console.log('연결 후 컴포넌트가 언마운트되었습니다.');
@@ -243,5 +253,10 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
     return joinSession(questionUuid);
   }, [joinSession]);
 
-  return { session, publisher, subscribers, joinSession, joinSessionWithQuestion, leaveSession, isSessionReady };
+  // 콜백 설정 함수
+  const setOnSessionConnected = useCallback((callback: ((sessionId: string) => void) | null) => {
+    onSessionConnectedRef.current = callback;
+  }, []);
+
+  return { session, publisher, subscribers, joinSession, joinSessionWithQuestion, leaveSession, isSessionReady, setOnSessionConnected };
 }
