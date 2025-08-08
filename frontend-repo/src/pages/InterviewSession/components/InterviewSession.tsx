@@ -148,8 +148,10 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const navigate = useNavigate();
   const [isConfirming, setIsConfirming] = useState(false);
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
+  // 질문별 중복 녹화 시작 방지
+  const lastStartedQuestionRef = useRef<string | null>(null);
 
-  const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
+  const { session, publisher, subscribers, joinSession, leaveSession, isSessionReady } = useOpenVidu(mySessionId, myUserName);
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -237,6 +239,8 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
           await leaveSession();
         }
         await joinSession(newSessionId);
+        // 새 질문 진입 시 중복 방지 키 초기화
+        lastStartedQuestionRef.current = null;
       } catch (error) {
         console.error(`[Session] 세션 처리 중 오류가 발생했습니다:`, error);
       }
@@ -244,19 +248,32 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     sessionManager();
   }, [currentQuestionIndex, questions, step]);
 
-  // 세션이 성공적으로 연결되면 녹화를 시작
+  // 세션 준비 완료(연결+퍼블리셔 발행) 후에만 녹화 시작
   useEffect(() => {
-    if (session && publisher && questions.length > 0) {
-      const currentQuestion = questions[currentQuestionIndex];
-      const questionId = currentQuestion?.id;
+    if (!isSessionReady || !session || !publisher || questions.length === 0) return;
 
-      if (questionId) {
-        startRecordingMutation.mutate({
-          interviewId: session.sessionId,
-        });
+    const currentQuestion = questions[currentQuestionIndex];
+    const questionId = currentQuestion?.id;
+    if (!questionId) return;
+
+    const key = String(questionId);
+    if (lastStartedQuestionRef.current === key) return;
+    if (startRecordingMutation.isPending) return;
+
+    // 중복 방지 마킹 후 호출
+    lastStartedQuestionRef.current = key;
+    startRecordingMutation.mutate(
+      { interviewId: key },
+      {
+        onError: () => {
+          // 실패 시 재시도를 위해 초기화
+          if (lastStartedQuestionRef.current === key) {
+            lastStartedQuestionRef.current = null;
+          }
+        },
       }
-    }
-  }, [session, publisher, questions, currentQuestionIndex]);
+    );
+  }, [isSessionReady, session, publisher, questions, currentQuestionIndex]);
 
   // 타이머
   useEffect(() => {

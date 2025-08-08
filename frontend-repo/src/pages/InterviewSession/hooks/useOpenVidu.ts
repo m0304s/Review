@@ -23,6 +23,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
   const [session,     setSession]     = useState<Session   | null>(null);
   const [publisher,   setPublisher]   = useState<Publisher | null>(null);
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
+  const [isSessionReady, setIsSessionReady] = useState<boolean>(false);
 
   /** 2) 컴포넌트 마운트/언마운트 추적 */
   useEffect(() => {
@@ -76,6 +77,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
         setSession(null);
         setPublisher(null);
         setSubscribers([]);
+        setIsSessionReady(false);
         currentSessionIdRef.current = undefined; // 세션 ID 초기화
         joiningRef.current = false;
       }
@@ -219,6 +221,7 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
         setSession(newSession);
         setPublisher(newPublisher);
         currentSessionIdRef.current = targetSessionId; // 현재 세션 ID 저장
+        setIsSessionReady(true);
         console.log('=== 세션 참여 완료 ===');
 
       } catch (err) {
@@ -240,5 +243,5 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
     return joinSession(questionUuid);
   }, [joinSession]);
 
-  return { session, publisher, subscribers, joinSession, joinSessionWithQuestion, leaveSession };
+  return { session, publisher, subscribers, joinSession, joinSessionWithQuestion, leaveSession, isSessionReady };
 }
