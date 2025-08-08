@@ -2,7 +2,6 @@
 import axios, { AxiosError } from 'axios';
 import { interviewDataMap } from '@/pages/InterviewSession/interviewData';
 import apiClient from '@/shared/api/client';
-import { useAuthStore } from '@/shared/store/authStore';
 import type { InterviewData } from '@/shared/types/interview';
 
 const OPENVIDU_URL = "https://i13e206.p.ssafy.io:8442/";
@@ -164,36 +163,28 @@ export const startRecording = async (interviewId: string): Promise<any> => {
 export const stopRecording = async (recordingId: string): Promise<any> => {
   console.log('=== stopRecording 함수 호출 ===');
   console.log('recordingId:', recordingId);
-  
-  // JWT 토큰 상태 확인
-  const authState = useAuthStore.getState();
-  console.log('=== JWT 토큰 상태 (중지) ===');
-  console.log('isLoggedIn:', authState.isLoggedIn);
-  console.log('accessToken 존재:', !!authState.accessToken);
-  
+
   try {
     console.log('=== API 요청 정보 (중지) ===');
-    const APPLICATION_SERVER_URL = 'https://i13e206.p.ssafy.io:8445/';
-    const url = APPLICATION_SERVER_URL + 'api/recordings/stop';
+    const url = '/api/recordings/stop';
     console.log('URL:', url);
     console.log('데이터:', { recordingId });
-    
-    const response = await axios.post(
+
+    const response = await apiClient.post(
       url,
       { recordingId },
       {
+        withCredentials: true,
         headers: {
-          'Authorization': 'Bearer ' + authState.accessToken,
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest'
         }
       }
     );
-    
+
     console.log('=== stopRecording 성공 ===');
-    console.log('응답:', response.data);
-    return response.data;
+    console.log('응답:', response);
+    return response;
   } catch (error) {
     console.error('=== stopRecording 실패 ===');
     console.error('에러:', error);
