@@ -14,6 +14,7 @@ import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
+import { connectWebSocket } from '@/pages/InterviewSession/hooks/useWebSocket';
 
 // 질문/꼬리질문 전개 유틸
 type BaseQ = { id?: string | number; question: string };
@@ -148,11 +149,9 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const navigate = useNavigate();
   const [isConfirming, setIsConfirming] = useState(false);
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
-  // 질문별 중복 녹화 시작 방지
-  const lastStartedQuestionRef = useRef<string | null>(null);
-  const isRecordingStartingRef = useRef<boolean>(false); // 즉시 실행 가드
 
-  const { session, publisher, subscribers, joinSession, leaveSession, isSessionReady } = useOpenVidu(mySessionId, myUserName);
+  const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
+  const wsClientRef = useRef<any>(null);
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -160,44 +159,6 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
   const interviewUuidParam = searchParams.get('interviewUuid');
-  
-  // 질문별 녹화 시도 영구 마킹용 스토리지 키
-  const attemptsKeyRef = useRef<string>(`REC_ATTEMPT_${storeKey || 'DEFAULT'}`);
-  // 세션 전체에서 이미 시도한 질문ID 집합(StrictMode/리마운트에도 1회 보장)
-  const startedQuestionIdsRef = useRef<Set<string>>(new Set());
-  
-  useEffect(() => {
-    attemptsKeyRef.current = `REC_ATTEMPT_${storeKey || 'DEFAULT'}`;
-  }, [storeKey]);
-
-  // 녹화 시도 여부 조회/마킹 유틸 (StrictMode/리마운트에도 1회 보장)
-  const hasAttempted = (id: string): boolean => {
-    if (startedQuestionIdsRef.current.has(id)) return true;
-    try {
-      const raw = sessionStorage.getItem(attemptsKeyRef.current);
-      if (!raw) return false;
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr) && arr.includes(id)) {
-        startedQuestionIdsRef.current.add(id);
-        return true;
-      }
-    } catch {}
-    return false;
-  };
-  
-  const markAttempted = (id: string) => {
-    startedQuestionIdsRef.current.add(id);
-    try {
-      const raw = sessionStorage.getItem(attemptsKeyRef.current);
-      const arr = raw ? (JSON.parse(raw) as string[]) : [];
-      if (Array.isArray(arr) && !arr.includes(id)) {
-        arr.push(id);
-        sessionStorage.setItem(attemptsKeyRef.current, JSON.stringify(arr));
-      } else if (!Array.isArray(arr)) {
-        sessionStorage.setItem(attemptsKeyRef.current, JSON.stringify([id]));
-      }
-    } catch {}
-  };
 
   // ✅ 녹화 시작 뮤테이션 수정
   const startRecordingMutation = useMutation({
@@ -259,6 +220,31 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
   }, [interviewUuidParam, interviewUuid]);
 
+  // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 면접 전체 동안 유지
+  useEffect(() => {
+    // 질문이 있고 면접이 시작 상태이며 아직 WebSocket이 연결되지 않았을 때만 연결
+    if (questions.length > 0 && step === 'answering' && !wsClientRef.current) {
+      console.log('🔌 면접 시작 전 - WebSocket 연결 중...');
+      wsClientRef.current = connectWebSocket();
+    }
+
+    // 면접 완료 시 WebSocket 연결 해제
+    if (step === 'complete' && wsClientRef.current) {
+      console.log('🔌 면접 완료 - WebSocket 연결 해제');
+      wsClientRef.current.deactivate?.();
+      wsClientRef.current = null;
+    }
+
+    // 컴포넌트 언마운트 시 WebSocket 연결 해제
+    return () => {
+      if (wsClientRef.current) {
+        console.log('🔌 컴포넌트 언마운트 - WebSocket 연결 해제');
+        wsClientRef.current.deactivate?.();
+        wsClientRef.current = null;
+      }
+    };
+  }, [questions.length, step]); // 질문 로드와 면접 단계에만 의존
+
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
     if (questions.length === 0 || step !== 'answering') return;
@@ -278,9 +264,6 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
           await leaveSession();
         }
         await joinSession(newSessionId);
-        // 새 질문 진입 시 중복 방지 키 초기화
-        lastStartedQuestionRef.current = null;
-        isRecordingStartingRef.current = false; // 새 질문 시작 시 즉시 실행 플래그 해제
       } catch (error) {
         console.error(`[Session] 세션 처리 중 오류가 발생했습니다:`, error);
       }
@@ -288,50 +271,19 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     sessionManager();
   }, [currentQuestionIndex, questions, step]);
 
-  // 세션 준비 완료(연결+퍼블리셔 발행) 후에만 녹화 시작
+  // 세션이 성공적으로 연결되면 녹화를 시작
   useEffect(() => {
-    if (!isSessionReady || !session || !publisher || questions.length === 0) return;
+    if (session && publisher && questions.length > 0) {
+      const currentQuestion = questions[currentQuestionIndex];
+      const questionId = currentQuestion?.id;
 
-    const currentQuestion = questions[currentQuestionIndex];
-    const questionId = currentQuestion?.id;
-    if (!questionId) return;
-
-    const key = String(questionId);
-    
-    // 가장 먼저 hasAttempted로 차단 (sessionStorage 기반)
-    if (hasAttempted(key)) {
-      console.log(`[Recording] 이미 시도된 질문이므로 스킵: ${key}`);
-      return;
-    }
-
-    // 즉시 마킹하여 동시 실행 완전 차단
-    console.log(`[Recording] 녹화 시작 시도: ${key}`);
-    markAttempted(key); // 가장 먼저 마킹
-    lastStartedQuestionRef.current = key;
-    
-    // 추가 가드들
-    if (currentRecordingId) {
-      console.log(`[Recording] 이미 녹화가 진행 중이므로 중단: ${key}`);
-      return;
-    }
-    if (startRecordingMutation.isPending) {
-      console.log(`[Recording] 녹화 시작 요청이 진행 중이므로 중단: ${key}`);
-      return;
-    }
-    
-    startRecordingMutation.mutate(
-      { interviewId: key },
-      {
-        onError: (error) => {
-          console.error(`[Recording] 녹화 시작 실패 (${key}):`, error);
-          // 실패해도 재시도하지 않음 (markAttempted는 유지)
-        },
-        onSuccess: (data) => {
-          console.log(`[Recording] 녹화 시작 성공 (${key}):`, data);
-        }
+      if (questionId) {
+        startRecordingMutation.mutate({
+          interviewId: session.sessionId,
+        });
       }
-    );
-  }, [isSessionReady, session, publisher, questions, currentQuestionIndex, currentRecordingId]);
+    }
+  }, [session, publisher, questions, currentQuestionIndex]);
 
   // 타이머
   useEffect(() => {
