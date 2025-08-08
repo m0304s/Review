@@ -24,4 +24,5 @@ public interface AnswerAttemptRepository extends JpaRepository<AnswerAttempt, St
     @EntityGraph(attributePaths = {"question", "question.interview", "question.interview.user"})
     Optional<AnswerAttempt> findTopById_AnswerAttemptUuidOrderById_AttemptNumberDesc(String answerAttemptUuid);
 
+    List<AnswerAttempt> findByQuestion(Question question);
 }
