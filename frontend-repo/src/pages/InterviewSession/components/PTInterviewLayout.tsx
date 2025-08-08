@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ProblemStatement from './ProblemStatement';
 import Whiteboard from './Whiteboard';
 import Button from '@/shared/components/Button';
-import UserVideo from './UserVideo'; // ✅ 기존 UserVideo(면접과 동일)
+import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { Video } from 'lucide-react';
 
@@ -17,20 +17,20 @@ const MOCK_PT_RESULT_ID = 'pt-1';
 
 export default function PTInterviewLayout() {
   const navigate = useNavigate();
-
-  // 1. PT 세션용 고유 ID/유저 이름 생성 (일반 면접과 일관성)
-  const sessionId = useMemo(() => `pt-session-${crypto.randomUUID()}`, []);
-  const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
-
-  // 2. OpenVidu 세션/퍼블리셔 연결
-  const { publisher, joinSession, leaveSession } = useOpenVidu(sessionId, userName);
+  const myUserName = useRef('PT_User-' + crypto.randomUUID()).current;
+  const { publisher, joinSession, leaveSession } = useOpenVidu(myUserName);
 
   useEffect(() => {
-    joinSession(sessionId);
-    return () => leaveSession();
-  }, []);
+    const init = async () => {
+      await joinSession('PT_SESSION');
+    };
+    init();
 
-  // 3. 발표 종료 → 세션 퇴장 및 결과 이동
+    return () => {
+      leaveSession();
+    };
+  }, [joinSession, leaveSession]);
+
   const handlePresentationFinish = () => {
     leaveSession();
     navigate(`/results/${MOCK_PT_RESULT_ID}`);
@@ -49,7 +49,6 @@ export default function PTInterviewLayout() {
       </div>
       <div className="w-80 flex flex-col space-y-4">
         <div className="aspect-video w-full">
-          {/* ✅ publisher가 준비된 경우에만 영상 렌더 */}
           {publisher && (
             <UserVideo streamManager={publisher} className="object-cover" />
           )}
