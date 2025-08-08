@@ -6,6 +6,7 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import type { Swiper as SwiperInstance } from 'swiper';
 import { Autoplay, EffectFade } from 'swiper/modules';
 import { useInView } from 'react-intersection-observer';
+import { useAuthStore } from '@/shared/store/authStore';
 
 import { featuresData, howToSectionsData, testimonialsData } from '../landingPageData';
 import Modal from '@/shared/components/Modal'; // Modal 컴포넌트 임포트
@@ -413,11 +414,16 @@ const CtaSection = memo(forwardRef<HTMLElement, CtaSectionProps>(({ onStartClick
 
 const LandingPageContent = ({ setActiveSection }: { setActiveSection: (section: string) => void }) => {
   const navigate = useNavigate();
+  const { isLoggedIn } = useAuthStore();
   const [activeInternal, setActiveInternal] = useState('hero');
 
   const handleStartInterview = useCallback(() => {
-    navigate('/interview');
-  }, [navigate]);
+    if (!isLoggedIn) {
+      navigate('/auth/login');
+    } else {
+      navigate('/interview');
+    }
+  }, [navigate, isLoggedIn]);
 
   const options = { threshold: 0.5 };
   const { ref: heroRef, inView: heroInView } = useInView(options);

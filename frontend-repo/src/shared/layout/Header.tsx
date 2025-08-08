@@ -40,6 +40,14 @@ const Header = ({ onLogoClick, activeSection }: HeaderProps) => {
     }
   };
 
+  const handleProtectedNavigation = (path: string) => {
+    if (!isLoggedIn) {
+      navigate('/auth/login');
+    } else {
+      navigate(path);
+    }
+  };
+
   return (
     <header className={headerClasses}>
       <div className="flex items-center">
@@ -49,19 +57,28 @@ const Header = ({ onLogoClick, activeSection }: HeaderProps) => {
       </div>
       <div className="flex items-center space-x-10">
         <nav className="hidden md:flex items-center space-x-10">
-          <Link to="/interview" className={`${linkColorClasses} ${hoverColorClasses}`}>
+          <button 
+            onClick={() => handleProtectedNavigation('/interview')}
+            className={`${linkColorClasses} ${hoverColorClasses} cursor-pointer`}
+          >
             실전 모의면접
-          </Link>
-          <Link to="/results" className={`${linkColorClasses} ${hoverColorClasses}`}>
+          </button>
+          <button 
+            onClick={() => handleProtectedNavigation('/results')}
+            className={`${linkColorClasses} ${hoverColorClasses} cursor-pointer`}
+          >
             AI 피드백
-          </Link>
+          </button>
         </nav>
         <div className="flex items-center space-x-6">
           {isLoggedIn ? (
             <>
-              <Link to="/profile" className={`${linkColorClasses} ${hoverColorClasses}`}>
+              <button 
+                onClick={() => handleProtectedNavigation('/profile')}
+                className={`${linkColorClasses} ${hoverColorClasses} cursor-pointer`}
+              >
                 내 기록
-              </Link>
+              </button>
               <button
                 onClick={handleLogout}
                 className={`px-4 py-2 rounded-md transition-colors duration-300 ${isTransparentTheme 
