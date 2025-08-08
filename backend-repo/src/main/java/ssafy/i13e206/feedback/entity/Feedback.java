@@ -45,7 +45,7 @@ public class Feedback {
     @Column(name = "segment", columnDefinition = "TEXT")
     private String segment;
 
-    @Column(name = "expression", columnDefinition = "TEXT")
+    @Column(name = "expression", columnDefinition = "LONGTEXT")
     private String expression;
 
 }
