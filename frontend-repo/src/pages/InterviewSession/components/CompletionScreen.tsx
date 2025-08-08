@@ -13,9 +13,17 @@ interface CompletionScreenProps {
 export default function CompletionScreen({ resultId, interviewType }: CompletionScreenProps) {
   const navigate = useNavigate();
 
+  // interviewType을 한글로 매핑
+  const interviewTypeMap: { [key: string]: string } = {
+    'behavioral': '인성',
+    'tech': '직무',
+    'presentation': 'PT',
+  };
+  const koreanInterviewType = interviewTypeMap[interviewType] || interviewType;
+
   const handleNavigateToResult = () => {
     if (resultId) {
-      navigate(`/results/${resultId}?type=${interviewType}`);
+      navigate(`/results/${resultId}?type=${koreanInterviewType}&fromInterview=true`);
     } else {
       // resultId가 없는 경우에 대한 예외 처리
       navigate('/results');
