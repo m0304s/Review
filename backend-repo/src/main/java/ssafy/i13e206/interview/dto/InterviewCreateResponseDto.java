@@ -8,14 +8,4 @@ import java.util.List;
 @Builder
 public class InterviewCreateResponseDto {
     private String interviewUuid;
-    private List<QuestionDto> questions;
-
-    @Getter
-    @Builder
-    public static class QuestionDto {
-        private String questionUuid;
-        private String question;
-        private String purpose;
-        private String suggestedAnswer;
-    }
 }

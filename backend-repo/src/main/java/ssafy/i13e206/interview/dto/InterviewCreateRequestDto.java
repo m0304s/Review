@@ -11,6 +11,4 @@ public class InterviewCreateRequestDto {
     private String portfolioUuid;
     private String scriptFileUuid;
     private String interviewType;
-    private String enterpriseName;
-    private String position;
 }
