@@ -4,22 +4,49 @@ import { Client } from '@stomp/stompjs';
 import type { IMessage } from '@stomp/stompjs';
 import { useAuthStore } from '../shared/store/authStore';
 
+// JWT 디코딩 유틸리티 함수
+function parseJwt(token: string) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch (error) {
+    console.error('JWT 파싱 실패:', error);
+    return null;
+  }
+}
+
 export function connectWebSocket(): Client {
   // 1) 토큰 꺼내오기
   
   const { accessToken, userId } = useAuthStore.getState();
   
+  // JWT에서 userUuid 추출
+  let userUuid: string | null = null;
+  if (accessToken) {
+    const jwtPayload = parseJwt(accessToken);
+    userUuid = jwtPayload?.userUuid || jwtPayload?.sub || userId; // userUuid 필드명에 따라 조정
+    console.log('🔍 JWT 페이로드:', jwtPayload);
+  }
+  
   console.log('🚀 WebSocket 연결 시작...');
   console.log('🔑 Access Token 존재:', !!accessToken);
   console.log('👤 User ID:', userId);
+  console.log('🆔 User UUID:', userUuid);
   console.log('🌐 연결 URL:', 'https://i13e206.p.ssafy.io:8445/ws-stomp');
   
-  // 토큰이나 userId가 없으면 경고 로그 출력
+  // 토큰이나 userUuid가 없으면 경고 로그 출력
   if (!accessToken) {
     console.warn('⚠️ Access Token이 없습니다. 인증에 실패할 수 있습니다.');
   }
-  if (!userId) {
-    console.warn('⚠️ User ID가 없습니다. 사용자별 메시지 수신에 실패할 수 있습니다.');
+  if (!userUuid) {
+    console.warn('⚠️ User UUID가 없습니다. 사용자별 메시지 수신에 실패할 수 있습니다.');
   }
 
   // 2) STOMP 클라이언트 생성
@@ -46,25 +73,53 @@ export function connectWebSocket(): Client {
     onConnect: (frame: any) => {
       console.log('✅ STOMP 연결 성공:', frame);
 
-      // 3) 분석 결과(user-queue) 구독
-      stompClient.subscribe(
-        '/user/queue/analysis-results',
-        (message: IMessage) => {
-          const result = JSON.parse(message.body);
-          console.log('📊 분석 결과 수신:', result);
-          // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
-        }
-      );
+      // userUuid 기반 사용자별 토픽 구독 (백엔드 방식에 맞춤)
+      if (userUuid) {
+        console.log('👤 사용자별 토픽 구독 시작. UserUUID:', userUuid);
+        
+        // 3) 분석 결과 구독 - 백엔드 토픽 형식에 맞춤
+        const analysisSubscription = stompClient.subscribe(
+          `/topic/users/${userUuid}/analysis-results`,
+          (message: IMessage) => {
+            const result = JSON.parse(message.body);
+            console.log('📊 분석 결과 수신:', result);
+            // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
+          }
+        );
+        console.log('✅ 분석 결과 구독 성공:', analysisSubscription.id);
 
-      // 4) 전사 결과(user-queue) 구독
-      stompClient.subscribe(
-        '/user/queue/transcript-results',
-        (message: IMessage) => {
-          const transcript = JSON.parse(message.body);
-          console.log('📝 전사 결과 수신:', transcript);
-          // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
-        }
-      );
+        // 4) 전사 결과 구독 - 백엔드 토픽 형식에 맞춤
+        const transcriptSubscription = stompClient.subscribe(
+          `/topic/users/${userUuid}/transcript-results`,
+          (message: IMessage) => {
+            const transcript = JSON.parse(message.body);
+            console.log('📝 전사 결과 수신:', transcript);
+            // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
+          }
+        );
+        console.log('✅ 전사 결과 구독 성공:', transcriptSubscription.id);
+      } else {
+        console.warn('⚠️ UserUUID가 없어서 사용자별 토픽 구독을 할 수 없습니다.');
+        
+        // fallback: 브로드캐스트 토픽 구독
+        const analysisSubscription = stompClient.subscribe(
+          '/topic/analysis-results',
+          (message: IMessage) => {
+            const result = JSON.parse(message.body);
+            console.log('📊 분석 결과 수신 (브로드캐스트):', result);
+          }
+        );
+        
+        const transcriptSubscription = stompClient.subscribe(
+          '/topic/transcript-results',
+          (message: IMessage) => {
+            const transcript = JSON.parse(message.body);
+            console.log('📝 전사 결과 수신 (브로드캐스트):', transcript);
+          }
+        );
+        
+        console.log('✅ 브로드캐스트 토픽 구독 완료');
+      }
     },
     // 연결이 끊어졌을 때 호출
     onDisconnect: (frame: any) => {
