@@ -25,18 +25,13 @@ public class AnswerAttemptService {
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
 
     @Transactional
-    public AttemptResponseDto createAttempt(String userUuid, String id) {
+    public AttemptResponseDto createAttempt(String id) {
         Optional<Question> questionOptional = questionRepository.findById(id);
 
         if (questionOptional.isPresent()) {
             // --- 일반/직무 면접 답변 시도 생성 ---
             Question question = questionOptional.get();
 
-            if (question.getParent() != null) { // 꼬리 질문인 경우
-                if (answerAttemptRepository.existsByQuestion(question)) {
-                    throw new IllegalStateException("꼬리 질문은 재시도할 수 없습니다.");
-                }
-            }
             long attemptCount = answerAttemptRepository.countByQuestion(question);
             int nextAttemptNumber = (int) attemptCount + 1;
             AnswerAttemptId attemptId = AnswerAttemptId.builder()

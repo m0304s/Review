@@ -28,10 +28,9 @@ public class RecordingController {
      */
     @PostMapping("/start")
     public ResponseEntity<StartRecordingResponseDto> startRecording(
-            @RequestBody StartRecordingRequest request,
-            @AuthenticationPrincipal User user
+            @RequestBody StartRecordingRequest request
     ) {
-        StartRecordingResponseDto response = recordingService.createAttemptAndStartRecording(request, user);
+        StartRecordingResponseDto response = recordingService.createAttemptAndStartRecording(request);
         return ResponseEntity.ok(response);
     }
 
@@ -39,8 +38,7 @@ public class RecordingController {
      * 특정 녹화를 중지
      */
     @PostMapping("/stop")
-    public ResponseEntity<Void> stopRecording(@RequestBody StopRecordingRequest request,
-                                              @AuthenticationPrincipal User user
+    public ResponseEntity<Void> stopRecording(@RequestBody StopRecordingRequest request
     ) {
         recordingService.stopRecording(request.getRecordingId());
         return ResponseEntity.ok().build();
