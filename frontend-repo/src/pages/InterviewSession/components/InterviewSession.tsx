@@ -58,7 +58,7 @@ function expandQuestions(qs: FullQ[]): ExpandedQ[] {
 // ① props 타입
 interface InterviewSessionProps {
   interviewType: string;
-  sessionId: string;
+  interviewUuid: string;
 }
 
 // ② 상태/리듀서
@@ -139,13 +139,12 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
   );
 };
 
-export default function InterviewSession({ interviewType, sessionId }: InterviewSessionProps) {
-  const mySessionId = sessionId;
+export default function InterviewSession({ interviewType, interviewUuid }: InterviewSessionProps) {
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
   const navigate = useNavigate();
   const [isConfirming, setIsConfirming] = useState(false);
 
-  const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
+  const { publisher, subscribers, joinSession, leaveSession } = useOpenVidu(myUserName);
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -193,65 +192,64 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
   }, [storeKey, dispatch]);
 
-  // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
+  // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성하고 녹화를 시작
   useEffect(() => {
-    if (questions.length === 0 || step !== 'answering') return;
+    const manageSessionAndRecording = async () => {
+      if (questions.length === 0 || step !== 'answering' || !interviewUuid) return;
 
-    const currentQuestion = questions[currentQuestionIndex];
-    const questionId = currentQuestion?.id;
-
-    if (!questionId) {
-      console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 ID가 없어 세션을 시작할 수 없습니다.`);
-      return;
-    }
-
-    const newSessionId = questionId.toString();
-    const sessionManager = async () => {
       try {
-        if (session) {
-          await leaveSession();
+        // 이전 세션이 있다면 완전히 종료될 때까지 기다림
+        await leaveSession();
+
+        const currentQuestion = questions[currentQuestionIndex];
+        const questionId = currentQuestion?.id;
+        if (!questionId) {
+          console.error(`[Error] Question ID is missing for index: ${currentQuestionIndex}`);
+          return;
         }
+        
+        const newSessionId = questionId.toString();
         await joinSession(newSessionId);
+        
+        // joinSession이 성공적으로 완료된 후에 녹화 시작
+        const data = await startRecordingMutation.mutateAsync({ interviewId: interviewUuid });
+        const recordingId = data?.recordingId || data?.id;
+        if (recordingId) {
+          dispatch({ type: 'SET_RECORDING_ID', payload: recordingId });
+        } else {
+          console.error('응답에서 recordingId를 찾을 수 없습니다.');
+        }
+
       } catch (error) {
-        console.error(`[Session] 세션 처리 중 오류가 발생했습니다:`, error);
+        console.error('[Session & Recording] Error during session management and recording start:', error);
       }
     };
-    sessionManager();
-  }, [currentQuestionIndex, questions, step]);
 
-  // 세션이 성공적으로 연결되면 녹화를 시작
-  useEffect(() => {
-    if (session && publisher && questions.length > 0) {
-      const currentQuestion = questions[currentQuestionIndex];
-      const questionId = currentQuestion?.id;
-
-      if (questionId) {
-        startRecordingMutation.mutate({
-          interviewId: session.sessionId,
-        });
-      }
-    }
-  }, [session, publisher, questions, currentQuestionIndex]);
+    manageSessionAndRecording();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentQuestionIndex, questions, step, interviewUuid]);
 
   // 타이머
   useEffect(() => {
     if (step !== 'answering') return;
     const timerId = setInterval(() => {
-        // ✅ 시간이 다 되면 자동으로 다음 질문으로 넘어가는 로직 수정
-        if (remainingTime <= 1) {
-            handleNextQuestion();
-        } else {
-            dispatch({ type: 'TICK' });
-        }
+      dispatch({ type: 'TICK' });
     }, 1000);
     return () => clearInterval(timerId);
-  }, [step, remainingTime]);
+  }, [step]);
+
+  // 시간 초과 시 다음 질문으로
+  useEffect(() => {
+    if (remainingTime <= 0 && step === 'answering') {
+      handleNextQuestion();
+    }
+  }, [remainingTime, step]);
+
 
   const handleEndInterviewClick = () => {
     setIsConfirming(true);
   };
 
-  // ✅ 면접 종료 핸들러 수정
   const confirmEndInterview = async () => {
     console.log('면접을 종료합니다...');
     if (currentRecordingId) {
@@ -261,24 +259,24 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     navigate('/results');
   };
 
-  // ✅ 다음 질문으로 넘어가는 핸들러 추가
-  const handleNextQuestion = () => {
-    if (stopRecordingMutation.isPending) return; // 중복 클릭 방지
+  const handleNextQuestion = async () => {
+    if (stopRecordingMutation.isPending) return;
 
     if (currentRecordingId) {
-      stopRecordingMutation.mutate(currentRecordingId, {
-        onSuccess: () => {
-          dispatch({ type: 'NEXT_QUESTION' });
-        },
-        onError: () => {
-          // 녹화 중지 실패해도 다음 질문으로 넘어가도록 처리 (선택적)
-          console.warn('녹화 중지에 실패했지만 다음 질문으로 진행합니다.');
-          dispatch({ type: 'NEXT_QUESTION' });
-        }
-      });
-    } else {
-      // 녹화 ID가 없으면 바로 다음 질문으로
+      await stopRecordingMutation.mutateAsync(currentRecordingId);
+      // 녹화 중지 후 상태를 null로 명시적 초기화
+      dispatch({ type: 'SET_RECORDING_ID', payload: null });
+      
+      // 서버 처리를 위한 5초 대기
+      console.log('[Delay] Waiting for 5 seconds for server processing...');
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+    
+    if (currentQuestionIndex < questions.length - 1) {
       dispatch({ type: 'NEXT_QUESTION' });
+    } else {
+      // 마지막 질문이었으므로 면접 종료
+      confirmEndInterview();
     }
   };
 
