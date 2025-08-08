@@ -101,22 +101,22 @@ export function connectWebSocket(): Client {
       } else {
         console.warn('⚠️ UserUUID가 없어서 사용자별 토픽 구독을 할 수 없습니다.');
         
-        // fallback: 브로드캐스트 토픽 구독
-        const analysisSubscription = stompClient.subscribe(
-          '/topic/analysis-results',
-          (message: IMessage) => {
-            const result = JSON.parse(message.body);
-            console.log('📊 분석 결과 수신 (브로드캐스트):', result);
-          }
-        );
+        // // fallback: 브로드캐스트 토픽 구독
+        // const analysisSubscription = stompClient.subscribe(
+        //   '/topic/analysis-results',
+        //   (message: IMessage) => {
+        //     const result = JSON.parse(message.body);
+        //     console.log('📊 분석 결과 수신 (브로드캐스트):', result);
+        //   }
+        // );
         
-        const transcriptSubscription = stompClient.subscribe(
-          '/topic/transcript-results',
-          (message: IMessage) => {
-            const transcript = JSON.parse(message.body);
-            console.log('📝 전사 결과 수신 (브로드캐스트):', transcript);
-          }
-        );
+        // const transcriptSubscription = stompClient.subscribe(
+        //   '/topic/transcript-results',
+        //   (message: IMessage) => {
+        //     const transcript = JSON.parse(message.body);
+        //     console.log('📝 전사 결과 수신 (브로드캐스트):', transcript);
+        //   }
+        // );
         
         console.log('✅ 브로드캐스트 토픽 구독 완료');
       }
