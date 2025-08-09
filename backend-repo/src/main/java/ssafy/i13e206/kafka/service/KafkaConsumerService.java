@@ -24,11 +24,13 @@ public class KafkaConsumerService {
         try {
             log.info("KAFKA >> 분석 결과 수신: {}", message);
             AnalysisResultRequest result = objectMapper.readValue(message, AnalysisResultRequest.class);
-            analysisResultService.saveAnalysisResult(result);
+            String modelAnswer = analysisResultService.saveAnalysisResult(result);
 //            AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
 //            interviewContinuationService.processAnalysisAndContinue(result);
 
-            webSocketService.sendAnalysisResult(result);
+            AnalysisResultRequest enrichedResult = new AnalysisResultRequest(result.recordingId(), result.transcript(), result.analysisResult(), modelAnswer);
+
+            webSocketService.sendAnalysisResult(enrichedResult);
         } catch (Exception e) {
             log.error("Failed to process message from Kafka", e);
         }
