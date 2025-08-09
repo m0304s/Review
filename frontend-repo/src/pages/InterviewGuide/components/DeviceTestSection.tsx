@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { CheckCircle, AlertTriangle } from 'lucide-react';
 
 interface DeviceTestSectionProps {
   onReadyChange: (isReady: boolean) => void;
 }
 
 export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionProps) {
-  const [camError, setCamError] = useState<string | null>(null);
-  const [micError, setMicError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isReady, setIsReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -25,7 +26,6 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
-        setCamError(null);
 
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
         const audioContext = new AudioCtx();
@@ -51,44 +51,34 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
 
           if (canvasCtx) {
             canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+            const average = dataArray.reduce((acc, val) => acc + val, 0) / bufferLength;
+            const barWidth = (average / 255) * canvas.width;
+
+            const gradient = canvasCtx.createLinearGradient(0, 0, canvas.width, 0);
+            gradient.addColorStop(0, '#6EE7B7');
+            gradient.addColorStop(1, '#3B82F6');
             
-            const barWidth = (canvas.width / bufferLength) * 2;
-            let x = 0;
-
-            for (let i = 0; i < bufferLength; i++) {
-              const barHeight = dataArray[i];
-              
-              const r = barHeight + 25 * (i/bufferLength);
-              const g = 250 * (i/bufferLength);
-              const b = 50;
-
-              canvasCtx.fillStyle = `rgb(${r},${g},${b})`;
-              canvasCtx.fillRect(x, canvas.height - barHeight / 2, barWidth, barHeight / 2);
-
-              x += barWidth + 1;
-            }
+            canvasCtx.fillStyle = gradient;
+            canvasCtx.fillRect(0, 0, barWidth, canvas.height);
           }
         };
         
         draw();
-        setMicError(null);
+        setError(null);
+        setIsReady(true);
         onReadyChange(true);
 
       } catch (err) {
-        let camMessage = "카메라 접근이 차단되었거나 장치를 찾을 수 없습니다.";
-        let micMessage = "마이크 접근이 차단되었거나 장치를 찾을 수 없습니다.";
-
+        let message = "카메라와 마이크 접근이 차단되었거나 장치를 찾을 수 없습니다.";
         if (err instanceof Error) {
             if (err.name === 'NotFoundError') {
-                camMessage = "카메라를 찾을 수 없습니다. 연결을 확인해주세요.";
-                micMessage = "마이크를 찾을 수 없습니다. 연결을 확인해주세요.";
+                message = "연결된 카메라 또는 마이크를 찾을 수 없습니다. 장치 연결을 확인해주세요.";
             } else if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-                camMessage = "카메라 권한이 거부되었습니다. 브라우저 설정을 확인해주세요.";
-                micMessage = "마이크 권한이 거부되었습니다. 브라우저 설정을 확인해주세요.";
+                message = "카메라와 마이크 사용 권한이 거부되었습니다. 브라우저 설정을 확인해주세요.";
             }
         }
-        setCamError(camMessage);
-        setMicError(micMessage);
+        setError(message);
+        setIsReady(false);
         onReadyChange(false);
       }
     };
@@ -109,28 +99,29 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
   }, [onReadyChange]);
 
   return (
-    <div className="w-full bg-gray-50 p-6 rounded-xl border border-gray-200">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
-          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner">
-            {camError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{camError}</div>
-              : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
-            }
-          </div>
+    <div className="w-full bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+      <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner relative">
+        {error 
+          ? <div className="w-full h-full flex items-center justify-center text-white p-4 text-center text-sm">{error}</div>
+          : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
+        }
+        <div className="absolute bottom-2 left-2 right-2 bg-black/30 backdrop-blur-sm p-2 rounded-md">
+          <canvas ref={canvasRef} className="w-full h-3 rounded-full"></canvas>
         </div>
-        
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
-          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
-            {micError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{micError}</div>
-              : <canvas ref={canvasRef} className="w-full h-24"></canvas>
-            }
+      </div>
+      <div className="mt-3 text-center">
+        {isReady ? (
+          <div className="flex items-center justify-center text-green-600">
+            <CheckCircle className="w-4 h-4 mr-2" />
+            <p className="text-sm font-medium">카메라와 마이크가 준비되었습니다.</p>
           </div>
-          <p className="text-sm text-gray-500 mt-3">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
-        </div>
+        ) : (
+          <div className="flex items-center justify-center text-red-600">
+            <AlertTriangle className="w-4 h-4 mr-2" />
+            <p className="text-sm font-medium">장비 확인이 필요합니다.</p>
+          </div>
+        )}
+        <p className="text-xs text-gray-500 mt-1">마이크에 말하면 하단 막대가 움직입니다.</p>
       </div>
     </div>
   );
