@@ -10,7 +10,7 @@ import { useAuthStore } from '@/shared/store/authStore';
 export default function InterviewGuidePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { userId } = useAuthStore();
 
   const [interviewData, setInterviewData] = useState({
     company: '',
@@ -20,7 +20,6 @@ export default function InterviewGuidePage() {
   });
   const [isReady, setIsReady] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
-  const [lastInterviewUuid, setLastInterviewUuid] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchInterviewData = async () => {
@@ -53,16 +52,15 @@ export default function InterviewGuidePage() {
     if (!isReady) return;
 
     const recruitmentId = searchParams.get('recruitmentId');
-    if (!recruitmentId || !user) return;
+    if (!recruitmentId || !userId) return;
 
     try {
       const response = await apiClient.post('/api/interviews', {
-        userId: user.userId,
+        userId: userId,
         recruitmentId: parseInt(recruitmentId),
       });
       const interviewUuid = response.data.data.interviewUuid;
-      setLastInterviewUuid(interviewUuid);
-
+      
       // Start countdown
       let count = 3;
       setCountdown(count);
