@@ -96,8 +96,12 @@ apiClient.interceptors.response.use(
 
       try {
         // 토큰 갱신 요청 (쿠키의 refreshToken 자동 사용)
+        const refreshBaseURL = import.meta.env.DEV 
+          ? '' 
+          : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080');
+          
         const response = await axios.post(
-          '/api/auth/refresh',
+          `${refreshBaseURL}/api/auth/refresh`,
           {},
           { withCredentials: true }
         );
