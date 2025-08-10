@@ -54,9 +54,9 @@ export default function Step1_Type() {
         <h2 className="text-xl font-bold text-gray-800 mb-2">면접 유형</h2>
         <p className="text-gray-600 mb-6">어떤 종류의 면접을 준비하고 싶으신가요?</p>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-[6fr_4fr] gap-8">
           {/* Left: Selection */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 pl-0">
             {interviewTypes.map((type) => (
               <button
                 key={type.id}
@@ -81,9 +81,9 @@ export default function Step1_Type() {
                 </AnimatePresence>
                 <div className="flex items-center mb-2">
                   <type.icon className={`w-6 h-6 mr-3 transition-colors ${selectedType === type.id ? 'text-blue-600' : 'text-gray-500'}`} />
-                  <h3 className="font-bold text-lg text-gray-800">{type.name}</h3>
+                  <h3 className="font-bold text-xl text-gray-800">{type.name}</h3>
                 </div>
-                <p className="text-sm text-gray-500 pl-9">{type.description}</p>
+                <p className="text-base text-gray-500 pl-9">{type.description}</p>
               </button>
             ))}
           </div>
@@ -104,11 +104,13 @@ export default function Step1_Type() {
                     <currentTypeDetails.icon className="w-6 h-6 mr-3 text-blue-600" />
                     <h3 className="text-lg font-bold text-gray-800">{currentTypeDetails.name} 주요 특징</h3>
                   </div>
-                  <ul className="space-y-3">
+                  <ul className="space-y-5"> {/* 항목 간 간격 3 → 5로 확대 */}
                     {currentTypeDetails.details.map((detail, index) => (
                       <li key={index} className="flex items-start">
                         <CheckCircle className="w-4 h-4 mr-3 mt-1 text-green-500 flex-shrink-0" />
-                        <span className="text-sm text-gray-700">{detail}</span>
+                        <span className="text-base text-gray-700 leading-relaxed">
+                          {detail}
+                        </span>
                       </li>
                     ))}
                   </ul>
