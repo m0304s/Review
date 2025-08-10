@@ -136,6 +136,28 @@ public class GmsDirectService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public Mono<String> generateModelAnswer(
+            String question,            // 면접 질문(주질문)
+            String transcript,          // 전사본
+            String enterpriseName,      // 회사명
+            String position            // 직무명
+    ) {
+        return Mono.fromSupplier(() -> {
+            try {
+                String jobContext = buildJobContext(enterpriseName, position);
+                String prompt = createModelAnswerPrompt(question, transcript, jobContext);
+                String aiResponse = callGmsChat(prompt);
+                log.info("GMS API 모범답안 생성 성공");
+
+                return parseModelAnswer(aiResponse);
+            } catch (Exception e) {
+                log.error("모범답안 생성 실패: company={}, position={}", enterpriseName, position, e);
+                throw new RuntimeException("모범답안 생성에 실패했습니다.", e);
+            }
+        });
+    }
+
     private String createInterviewPromptWithExclusions(InterviewSet interviewSet, String enterpriseName, String position, String task, String ocrContext, String previousQuestionsContext) {
         InterviewType interviewType = interviewSet.getInterviewType();
         String typeSpecificInstructions = "";
@@ -235,6 +257,36 @@ public class GmsDirectService {
                   ]
                 }
                 """, enterpriseName, position, title, situation);
+    }
+
+    private String createModelAnswerPrompt(String question, String transcript,String jobContext) {
+        return String.format("""
+        당신은 면접관입니다.
+        아래 면접 질문과 지원자의 실제 답변 전사본을 참고하여,
+        해당 질문에 대한 모범답안을 작성하세요. 반드시 아래 JSON 형식만 반환하세요.
+
+        === 면접 질문 ===
+        %s
+
+        === 지원자 답변 전사본 ===
+        %s
+
+        === 직무/채용 맥락 ===
+        %s
+        
+        === 작성 지침 ===
+        - 분량은 300~500자 내외로 작성
+        - 상황-과제-행동-성과(STAR) 구조를 활용
+        - 자연스럽고 설득력 있는 문장으로 작성
+        - STAR(Situation-Task-Action-Result) 흐름 반영
+        - 모호한 표현 지양, 명확하고 자연스러운 한국어로 작성
+        - 지원자의 전사본에서 **강점은 살리고, 누락된 핵심은 보완**하여 제시
+        
+        [출력 형식 예시]
+        {
+           "modelAnswer": "본문 텍스트만"
+        }
+        """, question, transcript,jobContext);
     }
 
     private PTProblemDto parsePtProblemResponse(String aiResponse) {
@@ -388,5 +440,27 @@ public class GmsDirectService {
 
     private String normalizeBaseUrl() {
         return baseUrl != null && baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    }
+
+    private String buildJobContext(String enterpriseName, String position) {
+        StringBuilder sb = new StringBuilder();
+        if (enterpriseName != null && !enterpriseName.isBlank()) {
+            sb.append("회사: ").append(enterpriseName).append("\n");
+        }
+        if (position != null && !position.isBlank()) {
+            sb.append("직무: ").append(position).append("\n");
+        }
+        return sb.toString().trim();
+    }
+
+    private String parseModelAnswer(String aiResponse) {
+        try {
+            String cleanedJson = extractJsonBlock(aiResponse);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            return root.path("modelAnswer").asText("").trim();
+        } catch (Exception e) {
+            log.warn("모범답안 JSON 파싱 실패: {}", e.getMessage());
+            return "";
+        }
     }
 }

@@ -63,6 +63,8 @@ public class SecurityConfig {
 
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/ws-stomp/**").permitAll()
+                        .requestMatchers("/api/recordings/**").permitAll()
                         // CORS preflight (OPTIONS)
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         // 회원가입 엔드포인트 허용
