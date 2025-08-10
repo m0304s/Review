@@ -17,5 +17,10 @@ public interface FeedbackResultRepository extends JpaRepository<Feedback, String
     Optional<Feedback> findByAnswerAttempt_Id_AnswerAttemptUuidAndAnswerAttempt_Id_AttemptNumber(
             String answerAttemptUuid, int attemptNumber
     );
+    // 일반 답변 시도에 딸린 피드백
+    void deleteByAnswerAttempt(AnswerAttempt answerAttempt);
+    // PT 답변 시도에 딸린 피드백
+    void deleteByPtAnswerAttempt(PTAnswerAttempt ptAnswerAttempt);
+
 
 }

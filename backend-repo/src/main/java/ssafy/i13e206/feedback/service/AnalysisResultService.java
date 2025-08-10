@@ -7,9 +7,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ssafy.i13e206.feedback.dto.AnalysisResultRequest;
-import ssafy.i13e206.feedback.dto.FeedbackResponseDto;
 import ssafy.i13e206.feedback.entity.Feedback;
 import ssafy.i13e206.feedback.repository.FeedbackResultRepository;
+import ssafy.i13e206.gpt.service.GmsDirectService;
 import ssafy.i13e206.interview.entity.*; // ID 클래스 임포트
 import ssafy.i13e206.interview.entity.enums.AttemptStatus;
 import ssafy.i13e206.interview.repository.AnswerAttemptRepository;
@@ -27,9 +27,10 @@ public class AnalysisResultService {
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
     private final ObjectMapper objectMapper;
+    private final GmsDirectService gmsDirectService;
 
     @Transactional
-    public void saveAnalysisResult(AnalysisResultRequest request) {
+    public String saveAnalysisResult(AnalysisResultRequest request) {
         String recordingId = request.recordingId();
         String[] parts = recordingId.split("~");
         String sessionId = parts[0];
@@ -38,6 +39,10 @@ public class AnalysisResultService {
         log.info("분석 결과 처리 시작: sessionId={}, attemptNumber={}", sessionId, attemptNumber);
 
         Feedback.FeedbackBuilder feedbackBuilder = Feedback.builder();
+        String questionText = null;
+        String enterpriseName = null;
+        String position = null;
+        String modelAnswer = null;
 
         AnswerAttemptId attemptId = new AnswerAttemptId(sessionId, attemptNumber);
         Optional<AnswerAttempt> answerAttemptOptional = answerAttemptRepository.findById(attemptId);
@@ -46,6 +51,12 @@ public class AnalysisResultService {
             AnswerAttempt answerAttempt = answerAttemptOptional.get();
             answerAttempt.setStatus(AttemptStatus.COMPLETED);
             feedbackBuilder.answerAttempt(answerAttempt);
+
+            questionText = (answerAttempt.getQuestion() != null) ? answerAttempt.getQuestion().getQuestion() : null;
+            enterpriseName = answerAttempt.getQuestion().getInterview().getEnterpriseName();
+            position = answerAttempt.getQuestion().getInterview().getPosition();
+
+            modelAnswer = gmsDirectService.generateModelAnswer(questionText, request.transcript(), enterpriseName, position).block();
         } else {
             PTAnswerAttemptId ptAttemptId = new PTAnswerAttemptId(sessionId, attemptNumber);
             Optional<PTAnswerAttempt> ptAnswerAttemptOptional = ptAnswerAttemptRepository.findById(ptAttemptId);
@@ -54,6 +65,11 @@ public class AnalysisResultService {
                 PTAnswerAttempt ptAnswerAttempt = ptAnswerAttemptOptional.get();
                 ptAnswerAttempt.setStatus(AttemptStatus.COMPLETED);
                 feedbackBuilder.ptAnswerAttempt(ptAnswerAttempt);
+
+                questionText = ptAnswerAttempt.getPtInterview().getTitle();
+                enterpriseName = ptAnswerAttempt.getPtInterview().getInterview().getEnterpriseName();
+                position = ptAnswerAttempt.getPtInterview().getInterview().getPosition();
+                modelAnswer = gmsDirectService.generateModelAnswer(questionText, request.transcript(), enterpriseName, position).block();
             } else {
                 throw new IllegalArgumentException("Invalid recordingId: " + recordingId);
             }
@@ -78,13 +94,10 @@ public class AnalysisResultService {
                 .transcript(request.transcript())
                 .segment(segmentJson)
                 .expression(expressionJson)
+                .modelAnswer(modelAnswer)
                 .build();
 
         feedbackResultRepository.save(feedback);
-    }
-
-    public Optional<FeedbackResponseDto> getAnalysisResult(String feedbackUuid) {
-        return feedbackResultRepository.findById(feedbackUuid)
-                .map(FeedbackResponseDto::fromEntity);
+        return modelAnswer;
     }
 }

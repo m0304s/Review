@@ -17,4 +17,6 @@ public interface PTAnswerAttemptRepository extends JpaRepository<PTAnswerAttempt
     Optional<PTAnswerAttempt> findById(PTAnswerAttempt id);
     @EntityGraph(attributePaths = {"ptInterview", "ptInterview.interview", "ptInterview.interview.user"})
     Optional<PTAnswerAttempt> findTopById_PtAnswerAttemptUuidOrderById_AttemptNumberDesc(String ptAnswerAttemptUuid);
+
+    List<PTAnswerAttempt> findByPtInterview(PTInterview ptInterview);
 }

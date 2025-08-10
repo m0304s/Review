@@ -35,4 +35,8 @@ public interface InterviewRepository extends JpaRepository<Interview, String> {
     long findTotalPracticeSecondsByUser(@Param("user") User user);
 
     void deleteByUser(User user);
+
+    List<Interview> findByUser(User user);
+
+    List<Interview> findByInterviewSet(InterviewSet interviewSet);
 }
