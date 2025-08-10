@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import reactor.core.publisher.Mono;
+import ssafy.i13e206.feedback.dto.ModelAnswerResult;
+import ssafy.i13e206.feedback.dto.FeedbackSource;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
@@ -137,16 +139,17 @@ public class GmsDirectService {
     }
 
     @Transactional(readOnly = true)
-    public Mono<String> generateModelAnswer(
+    public Mono<ModelAnswerResult> generateModelAnswer(
             String question,            // 면접 질문(주질문)
             String transcript,          // 전사본
             String enterpriseName,      // 회사명
-            String position            // 직무명
+            String position,            // 직무명
+            InterviewSet interviewSet
     ) {
         return Mono.fromSupplier(() -> {
             try {
                 String jobContext = buildJobContext(enterpriseName, position);
-                String prompt = createModelAnswerPrompt(question, transcript, jobContext);
+                String prompt = createModelAnswerPrompt(question, transcript, jobContext, buildOcrContext(interviewSet));
                 String aiResponse = callGmsChat(prompt);
                 log.info("GMS API 모범답안 생성 성공");
 
@@ -259,7 +262,7 @@ public class GmsDirectService {
                 """, enterpriseName, position, title, situation);
     }
 
-    private String createModelAnswerPrompt(String question, String transcript,String jobContext) {
+    private String createModelAnswerPrompt(String question, String transcript,String jobContext, String ocrContext) {
         return String.format("""
         당신은 면접관입니다.
         아래 면접 질문과 지원자의 실제 답변 전사본을 참고하여,
@@ -269,6 +272,9 @@ public class GmsDirectService {
         %s
 
         === 지원자 답변 전사본 ===
+        %s
+        
+        === 지원자 제출 자료 (이력서/포트폴리오 등) ===
         %s
 
         === 직무/채용 맥락 ===
@@ -281,12 +287,22 @@ public class GmsDirectService {
         - STAR(Situation-Task-Action-Result) 흐름 반영
         - 모호한 표현 지양, 명확하고 자연스러운 한국어로 작성
         - 지원자의 전사본에서 **강점은 살리고, 누락된 핵심은 보완**하여 제시
+        - 핵심 근거(feedbackSources): 모범 답안을 만드는 데 결정적으로 참고한 '자료의 종류'와 '자료의 특정 구문(인용문)'을 정확히 찾아 제시하세요.
+        - **[중요!] `=== 지원자 제출 자료 ===` 섹션에 내용이 없는 자료(예: 포트폴리오 내용이 비어있는 경우)는 절대 `feedbackSources`에 포함시키지 마세요.**
+        - **[중요!] 오직 제공된 내용만을 기반으로 응답해야 합니다. 절대 정보를 지어내지 마세요.**
+        - 반드시 아래 JSON 형식으로만 응답해야 하며, 다른 설명은 포함하지 마세요.
         
         [출력 형식 예시]
         {
-           "modelAnswer": "본문 텍스트만"
+           "modelAnswer": "본문 텍스트만",
+           "feedbackSources": [
+                {
+                    "sourceType": "resume",
+                    "citedContent": "실제 이력서에 적혀 있던 문장"
+                }
+           ] 
         }
-        """, question, transcript,jobContext);
+        """, question, transcript, ocrContext, jobContext);
     }
 
     private PTProblemDto parsePtProblemResponse(String aiResponse) {
@@ -453,14 +469,35 @@ public class GmsDirectService {
         return sb.toString().trim();
     }
 
-    private String parseModelAnswer(String aiResponse) {
+    private ModelAnswerResult parseModelAnswer(String aiResponse) {
         try {
             String cleanedJson = extractJsonBlock(aiResponse);
             JsonNode root = objectMapper.readTree(cleanedJson);
-            return root.path("modelAnswer").asText("").trim();
+
+            String answer = root.path("modelAnswer").asText("").trim();
+            List<FeedbackSource> sources = new ArrayList<>();
+            JsonNode sourcesNode = root.path("feedbackSources");
+
+            if (sourcesNode.isArray()) {
+                for (JsonNode sourceNode : sourcesNode) {
+                    sources.add(
+                            FeedbackSource.builder()
+                                    .sourceType(sourceNode.path("sourceType").asText())
+                                    .citedContent(sourceNode.path("citedContent").asText())
+                                    .build()
+                    );
+                }
+            }
+            return ModelAnswerResult.builder()
+                    .modelAnswer(answer)
+                    .feedbackSources(sources)
+                    .build();
         } catch (Exception e) {
             log.warn("모범답안 JSON 파싱 실패: {}", e.getMessage());
-            return "";
+            return ModelAnswerResult.builder()
+                    .modelAnswer("모범 답안 생성에 실패했습니다.")
+                    .feedbackSources(Collections.emptyList())
+                    .build();
         }
     }
 }
