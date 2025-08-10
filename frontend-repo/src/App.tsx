@@ -18,6 +18,8 @@ import ResultDetailPage from "@/pages/ResultDetail/ResultDetailPage"; // 결과 
 //  404 NotFound 페이지 import
 import NotFoundPage from "@/pages/NotFound/NotFoundPage";
 
+import CompletionScreen from "@/pages/InterviewSession/components/CompletionScreen"; // 개발용 컴포넌트
+
 function App() {
   const { initializeAuth } = useAuthStore();
   
@@ -47,6 +49,11 @@ function App() {
         {/* 결과(Results) 관련 라우트 */}
         <Route path="/results" element={<ResultsListPage />} />
         <Route path="/results/:id" element={<ResultDetailPage />} />
+
+        <Route
+        path="/dev/completion"
+        element={<CompletionScreen resultId={'demo-result-id'} interviewType={'behavioral'} />}
+      />
 
         {/* 필요시 404 NotFound 등 추가 */}
         <Route path="*" element={<NotFoundPage />} />

@@ -2,6 +2,7 @@
 
 import { useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
+import Header from '@/shared/layout/Header';
 import { motion } from 'framer-motion';
 import { PartyPopper, BarChart3 } from 'lucide-react';
 
@@ -13,11 +14,10 @@ interface CompletionScreenProps {
 export default function CompletionScreen({ resultId, interviewType }: CompletionScreenProps) {
   const navigate = useNavigate();
 
-  // interviewType을 한글로 매핑
-  const interviewTypeMap: { [key: string]: string } = {
-    'behavioral': '인성',
-    'tech': '직무',
-    'presentation': 'PT',
+  const interviewTypeMap: Record<string, string> = {
+    behavioral: '인성',
+    tech: '직무',
+    presentation: 'PT',
   };
   const koreanInterviewType = interviewTypeMap[interviewType] || interviewType;
 
@@ -25,29 +25,53 @@ export default function CompletionScreen({ resultId, interviewType }: Completion
     if (resultId) {
       navigate(`/results/${resultId}?type=${koreanInterviewType}&fromInterview=true`);
     } else {
-      // resultId가 없는 경우에 대한 예외 처리
       navigate('/results');
     }
   };
 
   return (
-    <div className="w-full h-screen bg-gray-900 text-white flex items-center justify-center p-8">
-      <motion.div 
-        className="text-center"
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5, type: 'spring' }}
-      >
-        <PartyPopper className="w-24 h-24 mx-auto text-yellow-400 mb-6" />
-        <h1 className="text-5xl font-extrabold mb-4">면접 완료!</h1>
-        <p className="text-lg text-gray-400 mb-10 max-w-md mx-auto">
-          수고하셨습니다. AI가 답변을 분석하고 있습니다. 잠시 후 결과 페이지에서 상세 리포트를 확인해보세요.
-        </p>
-        <Button onClick={handleNavigateToResult} size="lg" disabled={!resultId}>
-          <BarChart3 className="mr-2" />
-          {resultId ? '상세 결과 보기' : '결과 분석 중...'}
-        </Button>
-      </motion.div>
+    <div className="min-h-screen w-full animated-gradient-bg">
+      <Header />
+      {/* ✅ 세로/가로 모두 중앙 + 넉넉한 공간 */}
+      <main className="px-4 py-16 md:py-24 min-h-[75vh] flex items-center justify-center">
+        <div className="w-full max-w-5xl md:max-w-6xl mx-auto">
+          <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.4, ease: 'easeOut' }}
+              /* ✅ 카드 상하 패딩 크게 */
+              className="bg-white/60 backdrop-blur-xl rounded-xl py-16 px-8 md:py-20 md:px-14 text-center"
+            >
+              {/* 유형 배지 */}
+              <div className="inline-flex items-center px-4 py-2 rounded-full text-base font-medium bg-blue-50 text-blue-700 border border-blue-200 mb-10">
+                {koreanInterviewType} 질문 답변 완료
+              </div>
+
+              {/* 아이콘 */}
+              <PartyPopper className="w-20 h-20 md:w-24 md:h-24 mx-auto text-yellow-500 mb-10" />
+
+              {/* 타이틀 */}
+              <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 mb-6">
+                수고하셨습니다!
+              </h1>
+
+              {/* 설명 */}
+              <p className="text-lg md:text-xl text-gray-600 mb-14 max-w-3xl mx-auto leading-relaxed">
+                AI가 답변을 분석 중입니다. 잠시 후{' '}
+                <span className="font-semibold">결과 리포트</span>에서 핵심 강점과 개선 포인트,
+                답변 별 피드백을 확인하실 수 있어요.
+              </p>
+
+              {/* 버튼 */}
+              <Button onClick={handleNavigateToResult} size="lg" disabled={!resultId}>
+                <BarChart3 className="mr-2 h-5 w-5" />
+                {resultId ? '상세 결과 보기' : '결과 분석 중...'}
+              </Button>
+            </motion.div>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
