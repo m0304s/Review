@@ -59,16 +59,23 @@ export default function InterviewSetup() {
       <div className="bg-white/60 backdrop-blur-xl rounded-xl">
         <div className="grid grid-cols-1 md:grid-cols-12">
           {/* Left: Stepper */}
-          <div className="md:col-span-4 p-6 md:p-8 border-r border-white/30">
-            <Stepper 
-              steps={stepDefs} 
-              currentStep={currentStep} 
-              onStepClick={setCurrentStep} 
+          <div
+          className="md:col-span-4 border-r border-white/30
+                    p-6 md:p-8
+                    md:flex md:justify-center   /* 가로 가운데 */
+                    md:pt-10"                   /* 위쪽과 거리 확보(내려오기) */
+        >
+          <div className="w-full max-w-[340px]">
+            <Stepper
+              steps={stepDefs}
+              currentStep={currentStep}
+              onStepClick={setCurrentStep}
             />
           </div>
+        </div>
 
           {/* Right: Content */}
-          <div className="md:col-span-8 p-6 md:p-8 relative">
+          <div className="md:col-span-8 p-4 md:p-6 relative">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentStep}
@@ -76,7 +83,7 @@ export default function InterviewSetup() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
                 transition={{ duration: 0.3, ease: 'easeInOut' }}
-                className="min-h-[400px] flex flex-col"
+                className="min-h-[500px] flex flex-col"
               >
                 {CurrentStepComponent ? <CurrentStepComponent /> : <div>잘못된 단계입니다.</div>}
               </motion.div>
