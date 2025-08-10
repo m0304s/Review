@@ -30,7 +30,7 @@ DB_CONFIG = {
     'user': os.getenv("DB_USER", "your_user"),
     'password': os.getenv("DB_PASSWORD", "your_password"),
     'database': os.getenv("DB_NAME", "your_database"),
-    'port': os.getenv("DB_PORT", 3306)
+    'port': int(os.getenv("DB_PORT", 3306)),
 }
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
@@ -39,18 +39,25 @@ ANALYSIS_RESULT_TOPIC = "analysis-result-topic"
 TRANSCRIPT_TOPIC = "transcript-topic"
 ERROR_TOPIC = "analysis-error-topic"
 
-# AI 모델 로드
-logger.info("AI 모델 로딩 시작...")
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-logger.info(f"사용 디바이스: {DEVICE}")
+# 디바이스 설정
+TORCH_DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+WHISPER_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-whisper_model = whisper.load_model("base")
+logger.info(f"사용 디바이스 (Torch): {TORCH_DEVICE}")
+logger.info(f"사용 디바이스 (Whisper): {WHISPER_DEVICE}")
 
-# KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "../models/kobert")
-KOBERT_MODEL_DIR = "/app/models/kobert"
+# === Whisper 모델 로딩 (한국어 인식 향상) ===
+logger.info("Whisper 모델 로딩 시작...")
+WHISPER_MODEL_NAME = os.getenv("WHISPER_MODEL_NAME", "small")  # base보다 small/medium이 ko 인식률이 보통 더 좋음
+whisper_model = whisper.load_model(WHISPER_MODEL_NAME, device=WHISPER_DEVICE)
+logger.info("Whisper 모델 로딩 완료.")
+
+# === KoBERT 모델 로딩 ===
+KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "/app/models/kobert")
 logger.info(f"KoBERT 모델 로딩 경로: {KOBERT_MODEL_DIR}")
+
 tokenizer = AutoTokenizer.from_pretrained(
-    KOBERT_MODEL_DIR, 
+    KOBERT_MODEL_DIR,
     local_files_only=True,
     trust_remote_code=True
 )
@@ -58,8 +65,9 @@ kobert_model = AutoModelForSequenceClassification.from_pretrained(
     KOBERT_MODEL_DIR,
     local_files_only=True,
     trust_remote_code=True
-).to(DEVICE).eval()
-logger.info("AI 모델 로딩 완료.")
+).to(TORCH_DEVICE).eval()
+
+logger.info("KoBERT 모델 로딩 완료.")
 
 label_map = {
     0: '태도(창의성)', 1: '태도(표현력)', 2: '태도(감각/센스)', 3: '태도(성실성/꼼꼼함)',
@@ -79,8 +87,109 @@ label_map = {
     50: '기술/지식(브랜드 전략)', 51: '기술/지식(영업 경험)'
 }
 
+# ===============================
+# Whisper 한국어 전사 + 문장 분할
+# ===============================
+def transcribe_audio_ko(path: str) -> dict:
+    """
+    Whisper 한국어 전사.
+    - language='ko'로 고정
+    - initial_prompt로 문장부호 사용 유도
+    - temperature fallback으로 안정성 확보
+    """
+    options = dict(
+        language="ko",
+        task="transcribe",
+        fp16=torch.cuda.is_available(),
+        temperature=[0.0, 0.2, 0.4],
+        condition_on_previous_text=True,
+        initial_prompt="이 녹음은 한국어입니다. 표준 맞춤법과 띄어쓰기를 사용하고, "
+                       "문장 끝에는 반드시 마침표(.) 또는 물음표(?) 또는 느낌표(!)를 붙이세요."
+    )
+    return whisper_model.transcribe(path, **options)
+
+
+def split_sentences_with_timestamps(segments: list) -> list:
+    """
+    Whisper segments를 입력받아 문장부호(. ? ! 및 동아시아 부호) 기준으로 문장을 분할하고
+    각 문장의 시작/종료 시각을 세그먼트 내 문자 위치 비율로 선형 보간해 근사 추정합니다.
+
+    return 예시:
+    [
+        {"start": 0.12, "end": 1.83, "text": "첫 문장입니다."},
+        {"start": 1.83, "end": 3.02, "text": "둘째 문장입니다!"}
+    ]
+    """
+    sentence_list = []
+    current_text = ""
+    sent_start_time = None
+    last_seg_end = 0.0
+
+    for seg in segments or []:
+        text = (seg.get("text") or "").strip()
+        if not text:
+            continue
+
+        start = float(seg.get("start", 0.0))
+        end = float(seg.get("end", 0.0))
+        last_seg_end = end
+
+        if sent_start_time is None:
+            sent_start_time = start
+
+        L = len(text)
+        if L == 0:
+            continue
+
+        idx_start_in_seg = 0
+        for i, ch in enumerate(text):
+            if ch in ".?!。？！":
+                # idx_start_in_seg ~ i 까지 조각을 현재 문장에 추가
+                piece = text[idx_start_in_seg:i + 1]
+                current_text += piece
+
+                # 문자 위치 비율 * (seg duration)로 종료시각 근사
+                ratio = (i + 1) / L
+                sent_end_time = start + (end - start) * ratio
+
+                clean_text = current_text.strip()
+                if clean_text:
+                    sentence_list.append({
+                        "start": round(sent_start_time, 3),
+                        "end": round(sent_end_time, 3),
+                        "text": clean_text
+                    })
+
+                # 다음 문장을 위해 초기화
+                current_text = ""
+                next_ratio = (i + 1) / L
+                sent_start_time = start + (end - start) * next_ratio
+                idx_start_in_seg = i + 1
+
+        # 세그먼트 끝까지 갔는데 문장부호가 없거나, 문장부호 이후 잔여 텍스트가 있으면 이어붙임
+        leftover = text[idx_start_in_seg:]
+        if leftover:
+            current_text += leftover
+
+    # 모든 세그먼트 처리 후 남은 잔여 텍스트를 마지막 문장으로 확정
+    if current_text.strip():
+        sentence_list.append({
+            "start": round(sent_start_time if sent_start_time is not None else 0.0, 3),
+            "end": round(last_seg_end, 3),
+            "text": current_text.strip()
+        })
+
+    return sentence_list
+
+
+# ===============================
+# KoBERT 의도 예측
+# ===============================
 def predict_intent(text: str) -> str:
     """KoBERT 모델을 사용하여 텍스트의 의도를 예측합니다."""
+    if not text or not text.strip():
+        return "Unknown(-1)"
+
     inputs = tokenizer(
         text,
         add_special_tokens=True,
@@ -89,16 +198,16 @@ def predict_intent(text: str) -> str:
         truncation=True,
         return_tensors="pt"
     )
-    inputs = {k: v.to(DEVICE) for k, v in inputs.items()}
+    inputs = {k: v.to(TORCH_DEVICE) for k, v in inputs.items()}
     with torch.no_grad():
         logits = kobert_model(**inputs).logits
     idx = torch.argmax(logits, dim=1).item()
     return label_map.get(idx, f"Unknown({idx})")
 
+
 # --- 핵심 분석 로직 ---
 async def process_analysis_request(request: dict):
     """수신된 요청을 바탕으로 실제 영상/음성 분석을 수행하고 결과를 카프카로 발행합니다."""
-
     producer = AIOKafkaProducer(bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS)
     await producer.start()
 
@@ -107,45 +216,46 @@ async def process_analysis_request(request: dict):
     logger.info(f"분석 요청 수신: id={vid}, path={path}")
 
     try:
-        if not os.path.exists(path):
+        if not path or not os.path.exists(path):
             err_msg = f"파일을 찾을 수 없습니다: {path}"
             logger.error(err_msg)
-            await producer.send_and_wait(ERROR_TOPIC, json.dumps({"answerAttemptUuid": vid, "error": err_msg}).encode('utf-8'))
+            await producer.send_and_wait(
+                ERROR_TOPIC,
+                json.dumps({"answerAttemptUuid": vid, "error": err_msg}, ensure_ascii=False).encode('utf-8')
+            )
             return
 
         # --- Whisper 전사 ---
         logger.info(f"음성 추출 시작... ({vid})")
-        whisper_result = whisper_model.transcribe(path)
-        transcript = whisper_result.get("text", "")
-        await producer.send_and_wait(TRANSCRIPT_TOPIC, json.dumps({"answerAttemptUuid": vid, "transcript": transcript}).encode('utf-8'))
+        whisper_result = transcribe_audio_ko(path)
+        transcript = (whisper_result.get("text") or "").strip()
+
+        await producer.send_and_wait(
+            TRANSCRIPT_TOPIC,
+            json.dumps({"answerAttemptUuid": vid, "transcript": transcript}, ensure_ascii=False).encode('utf-8')
+        )
         logger.info(f"음성 추출 결과 발행 완료 ({vid})")
 
-        # --- 의도 분석 ---
+        # --- 의도 분석: 문장 분할(. ? !) 기준 적용 ---
         logger.info(f"의도 분석 시작... ({vid})")
-        sentences, curr, st = [], "", None
-        for seg in whisper_result.get("segments", []):
-            text = seg.get("text", "").strip()
-            if st is None:
-                st = seg.get("start", 0.0)
-            curr += text
-            if re.search(r"[\.\?\!\。\？\！]$", text):
-                sentences.append((st, seg.get("end", 0.0), curr))
-                curr, st = "", None
-        if curr:
-            last_end = whisper_result.get("segments", [])[-1].get("end", 0.0)
-            sentences.append((st or 0.0, last_end, curr))
+        sentences = split_sentences_with_timestamps(whisper_result.get("segments", []))
 
         segment_intents = []
-        for s, e, sent in sentences:
-            intent = predict_intent(sent)
-            segment_intents.append({"start": s, "end": e, "text": sent, "intent": intent})
-        logger.info(f"의도 분석 완료: {len(segment_intents)}개 세그먼트 ({vid})")
+        for sent in sentences:
+            intent = predict_intent(sent["text"])
+            segment_intents.append({
+                "start": sent["start"],
+                "end": sent["end"],
+                "text": sent["text"],
+                "intent": intent
+            })
+        logger.info(f"의도 분석 완료: {len(segment_intents)}개 문장 ({vid})")
 
         # --- 얼굴 표정 분석 (DeepFace 사용) ---
         logger.info(f"표정 분석 시작... ({vid})")
-
         frames = await extract_frames_per_second(path)
         expressions = []
+
         for idx, frame in enumerate(frames):
             try:
                 demographies = DeepFace.analyze(
@@ -154,7 +264,14 @@ async def process_analysis_request(request: dict):
                     enforce_detection=False
                 )
 
-                if not demographies:
+                # DeepFace 버전 호환 처리 (dict 또는 list)
+                sample = None
+                if isinstance(demographies, list) and demographies:
+                    sample = demographies[0]
+                elif isinstance(demographies, dict):
+                    sample = demographies
+
+                if not sample or 'dominant_emotion' not in sample:
                     expressions.append({
                         "second": idx + 1,
                         "expression": "NO_FACE_DETECTED",
@@ -162,8 +279,8 @@ async def process_analysis_request(request: dict):
                     })
                     continue
 
-                main_emotion = demographies[0]['dominant_emotion']
-                scores = demographies[0]['emotion']
+                main_emotion = sample.get('dominant_emotion', 'UNKNOWN')
+                scores = sample.get('emotion', {}) or {}
                 dominant_score = float(scores.get(main_emotion, 0.0))
 
                 expressions.append({
@@ -172,12 +289,13 @@ async def process_analysis_request(request: dict):
                     "score": dominant_score
                 })
             except Exception as e:
-                logger.warning(f"프레임 {idx+1} 표정 분석 중 오류 발생: {e}")
+                logger.warning(f"프레임 {idx + 1} 표정 분석 중 오류 발생: {e}")
                 expressions.append({
                     "second": idx + 1,
                     "expression": "ERROR",
                     "score": 0.0
                 })
+
         logger.info(f"표정 분석 완료: {len(expressions)}개 프레임 ({vid})")
 
         # --- 최종 결과 발행 ---
@@ -189,15 +307,22 @@ async def process_analysis_request(request: dict):
                 "expressions": expressions
             }
         }
-        await producer.send_and_wait(ANALYSIS_RESULT_TOPIC, json.dumps(analysis_result, ensure_ascii=False).encode('utf-8'))
+        await producer.send_and_wait(
+            ANALYSIS_RESULT_TOPIC,
+            json.dumps(analysis_result, ensure_ascii=False).encode('utf-8')
+        )
         logger.info(f"최종 분석 결과 발행 완료 ({vid})")
 
     except Exception as e:
         logger.error(f"분석 중 오류 발생 ({vid}): {e}", exc_info=True)
         err_msg = f"분석 중 서버 오류 발생: {str(e)}"
-        await producer.send_and_wait(ERROR_TOPIC, json.dumps({"answerAttemptUuid": vid, "error": err_msg}).encode('utf-8'))
+        await producer.send_and_wait(
+            ERROR_TOPIC,
+            json.dumps({"answerAttemptUuid": vid, "error": err_msg}, ensure_ascii=False).encode('utf-8')
+        )
     finally:
         await producer.stop()
+
 
 def save_scraped_data_to_db(all_results: list):
     """
@@ -221,10 +346,12 @@ def save_scraped_data_to_db(all_results: list):
                 logger.warning(f"기업명 또는 채용정보가 없는 데이터는 건너뜁니다: {result}")
                 continue
 
-            cursor.execute("SELECT enterprise_uuid FROM enterprise WHERE enterprise_name = %s", (enterprise_name,))
+            cursor.execute(
+                "SELECT enterprise_uuid FROM enterprise WHERE enterprise_name = %s",
+                (enterprise_name,)
+            )
             enterprise_record = cursor.fetchone()
 
-            enterprise_uuid = None
             if enterprise_record:
                 enterprise_uuid = enterprise_record['enterprise_uuid']
             else:
@@ -242,15 +369,20 @@ def save_scraped_data_to_db(all_results: list):
                     SELECT recruit_uuid FROM recruit
                     WHERE enterprise_uuid = %s AND position = %s AND category_sub = %s
                 """
-                cursor.execute(check_recruit_query, (
-                    enterprise_uuid,
-                    recruit_info.get("position"),
-                    recruit_info.get("category_sub")
-                ))
+                cursor.execute(
+                    check_recruit_query,
+                    (
+                        enterprise_uuid,
+                        recruit_info.get("position"),
+                        recruit_info.get("category_sub")
+                    )
+                )
                 recruit_record = cursor.fetchone()
 
                 if recruit_record:
-                    logger.info(f"이미 존재하는 채용 공고입니다. 건너뜁니다: {enterprise_name} - {recruit_info.get('position')}")
+                    logger.info(
+                        f"이미 존재하는 채용 공고입니다. 건너뜁니다: {enterprise_name} - {recruit_info.get('position')}"
+                    )
                     continue
 
                 recruit_uuid = str(uuid.uuid4())
@@ -308,6 +440,7 @@ async def consume_messages():
         await consumer.stop()
         logger.info("카프카 컨슈머가 종료되었습니다.")
 
+
 # --- FastAPI 앱 라이프사이클 관리 ---
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -319,6 +452,7 @@ async def lifespan(app: FastAPI):
     except asyncio.CancelledError:
         logger.info("컨슈머 태스크가 성공적으로 취소되었습니다.")
 
+
 app = FastAPI(
     title="Kafka-연동 비디오 분석 API",
     version="1.0",
@@ -328,6 +462,7 @@ app = FastAPI(
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
 
 @app.post("/api/v1/scrape-jobs", summary="모든 채용 공고 크롤링 및 DB 저장 실행")
 def run_full_scraping_process():
