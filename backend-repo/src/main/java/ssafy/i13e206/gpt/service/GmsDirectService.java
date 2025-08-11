@@ -288,6 +288,7 @@ public class GmsDirectService {
         - 모호한 표현 지양, 명확하고 자연스러운 한국어로 작성
         - 지원자의 전사본에서 **강점은 살리고, 누락된 핵심은 보완**하여 제시
         - 핵심 근거(feedbackSources): 모범 답안을 만드는 데 결정적으로 참고한 '자료의 종류'와 '자료의 특정 구문(인용문)'을 정확히 찾아 제시하세요.
+        - **sourceType 값은 반드시 "resume", "portfolio", "scriptFile" 중 하나여야 합니다.**
         - **[중요!] `=== 지원자 제출 자료 ===` 섹션에 내용이 없는 자료(예: 포트폴리오 내용이 비어있는 경우)는 절대 `feedbackSources`에 포함시키지 마세요.**
         - **[중요!] 오직 제공된 내용만을 기반으로 응답해야 합니다. 절대 정보를 지어내지 마세요.**
         - 반드시 아래 JSON 형식으로만 응답해야 하며, 다른 설명은 포함하지 마세요.
@@ -300,7 +301,7 @@ public class GmsDirectService {
                     "sourceType": "resume",
                     "citedContent": "실제 이력서에 적혀 있던 문장"
                 }
-           ] 
+           ]
         }
         """, question, transcript, ocrContext, jobContext);
     }

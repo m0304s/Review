@@ -115,13 +115,14 @@ public class AnalysisResultService {
                 .map(sourceDto -> FeedbackSource.builder()
                         .sourceType(sourceDto.getSourceType())
                         .citedContent(sourceDto.getCitedContent())
-                        .feedback(feedback) // 부모-자식 관계 설정
+                        .feedback(feedback)
                         .build())
                 .toList();
 
         feedback.setFeedbackSources(feedbackSourceEntities);
 
         feedbackResultRepository.save(feedback);
+        feedbackSourceRepository.saveAll(feedbackSourceEntities);
         return finalModelAnswerResult.getModelAnswer();
     }
 }
