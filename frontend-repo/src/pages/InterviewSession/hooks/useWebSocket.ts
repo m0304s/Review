@@ -22,7 +22,7 @@ function parseJwt(token: string) {
   }
 }
 
-export function connectWebSocket(): Client {
+export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) => void): Client {
   // 1) 토큰 꺼내오기
   
   const { accessToken, userId } = useAuthStore.getState();
@@ -71,19 +71,42 @@ export function connectWebSocket(): Client {
     heartbeatOutgoing: 4000,
     // 연결이 성공했을 때 호출
     onConnect: (frame: any) => {
-      console.log('✅ STOMP 연결 성공:', frame);
+      console.log('✅ [useWebSocket] STOMP 연결 성공:', frame);
+      console.log('✅ [useWebSocket] 콜백 함수 전달 상태:', !!onAnalysisResult);
 
       // userUuid 기반 사용자별 토픽 구독 (백엔드 방식에 맞춤)
       if (userUuid) {
-        console.log('👤 사용자별 토픽 구독 시작. UserUUID:', userUuid);
+        console.log('👤 [useWebSocket] 사용자별 토픽 구독 시작. UserUUID:', userUuid);
+        console.log('👤 [useWebSocket] 구독할 토픽:', `/topic/users/${userUuid}/analysis-results`);
         
         // 3) 분석 결과 구독 - 백엔드 토픽 형식에 맞춤
         const analysisSubscription = stompClient.subscribe(
           `/topic/users/${userUuid}/analysis-results`,
           (message: IMessage) => {
+            console.log('📊 [useWebSocket] Raw 메시지 수신:', message.body);
             const result = JSON.parse(message.body);
-            console.log('📊 분석 결과 수신:', result);
-            // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
+            console.log('📊 [useWebSocket] 파싱된 결과:', result);
+            console.log('📊 [useWebSocket] 콜백 함수 존재:', !!onAnalysisResult);
+            
+            // ✅ recordingId를 answerAttemptId로 사용하여 콜백 호출
+            const recordingId = result?.recordingId || result?.id || result?.answerAttemptId;
+            console.log('📊 [useWebSocket] 추출된 recordingId:', recordingId);
+            console.log('📊 [useWebSocket] onAnalysisResult 존재 여부:', !!onAnalysisResult);
+            console.log('📊 [useWebSocket] onAnalysisResult 타입:', typeof onAnalysisResult);
+            
+            if (recordingId && onAnalysisResult) {
+              console.log('📊 [useWebSocket] 콜백 호출 시작 - recordingId:', recordingId);
+              try {
+                onAnalysisResult(recordingId);
+                console.log('📊 [useWebSocket] 콜백 호출 성공');
+              } catch (error) {
+                console.error('📊 [useWebSocket] 콜백 호출 중 에러:', error);
+              }
+            } else {
+              console.warn('⚠️ [useWebSocket] 콜백 호출 조건 불만족:');
+              console.warn('  - recordingId:', recordingId);
+              console.warn('  - onAnalysisResult 존재:', !!onAnalysisResult);
+            }
           }
         );
         console.log('✅ 분석 결과 구독 성공:', analysisSubscription.id);
