@@ -18,6 +18,7 @@ import ssafy.i13e206.auth.dto.response.PasswordVerifyCodeResponseDto;
 import ssafy.i13e206.auth.service.AuthService;
 import ssafy.i13e206.feedback.entity.Feedback;
 import ssafy.i13e206.feedback.repository.FeedbackResultRepository;
+import ssafy.i13e206.feedback.repository.FeedbackSourceRepository;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
@@ -68,6 +69,7 @@ public class UserService {
     private final AnswerAttemptRepository answerAttemptRepository;
     private final PTAnswerAttemptRepository ptAnswerAttemptRepository;
     private final PTInterviewRepository ptInterviewRepository;
+    private final FeedbackSourceRepository feedbackSourceRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final QuestionRepository questionRepository;
     private final S3Uploader s3Uploader;
@@ -245,25 +247,25 @@ public class UserService {
 
     /** 인터뷰(iv)에 딸린 Question→AnswerAttempt→Feedback 전부 삭제 */
     private void deleteQnA(Interview iv) {
-        // 1) 루트 질문부터 가져와서
         List<Question> roots = questionRepository.findByInterviewAndParentIsNull(iv);
 
-        // 2) 각 루트 질문을 재귀 삭제
         for (Question q : roots) {
             deleteQuestionRecursively(q);
         }
     }
 
     private void deleteQuestionRecursively(Question q) {
-        // 1) 자식 질문이 있으면 재귀 삭제
         List<Question> children = questionRepository.findByParent(q);
         for (Question child : children) {
             deleteQuestionRecursively(child);
         }
 
-        // 2) 이 질문에 딸린 답변 시도 → 피드백 삭제
         List<AnswerAttempt> atts = answerAttemptRepository.findByQuestion(q);
         for (AnswerAttempt at : atts) {
+            Feedback feedback = at.getFeedback();
+            if (feedback != null) {
+                feedbackSourceRepository.deleteByFeedback(feedback);
+            }
             feedbackResultRepository.deleteByAnswerAttempt(at);
             answerAttemptRepository.delete(at);
         }
@@ -275,12 +277,14 @@ public class UserService {
     /** 인터뷰(iv)에 딸린 PTInterview→PTAnswerAttempt→Feedback 전부 삭제 */
     private void deletePT(Interview iv) {
         ptInterviewRepository.findByInterview(iv).ifPresent(pt -> {
-            // PTAnswerAttempt → Feedback 삭제
             ptAnswerAttemptRepository.findByPtInterview(pt).forEach(pta -> {
+                Feedback feedback = pta.getFeedback();
+                if (feedback != null) {
+                    feedbackSourceRepository.deleteByFeedback(feedback);
+                }
                 feedbackResultRepository.deleteByPtAnswerAttempt(pta);
                 ptAnswerAttemptRepository.delete(pta);
             });
-            // PTInterview 자체 삭제
             ptInterviewRepository.delete(pt);
         });
     }
