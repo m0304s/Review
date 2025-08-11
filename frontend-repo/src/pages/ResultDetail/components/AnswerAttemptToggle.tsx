@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import SimplifiedEmotionGraph from './SimplifiedEmotionGraph';
+import EmotionTimelineGraph from './EmotionTimelineGraph';
 
 interface Expression {
   second: number;
@@ -168,14 +168,21 @@ export default function AnswerAttemptToggle({
                     </div>
                   )}
                 
-                {/* 오른쪽: 간단한 표정 분석 */}
+                {/* 오른쪽: 감정 타임라인 그래프 */}
                 {feedback.expressions && feedback.expressions.length > 0 && (
                   <div>
-                    <SimplifiedEmotionGraph
+                    <EmotionTimelineGraph
                       expressions={feedback.expressions}
                       currentTime={videoState.time}
                       isPlaying={videoState.playing}
                       animateEmotions={animateEmotions}
+                      onTimeClick={(time) => {
+                        // 비디오를 특정 시간으로 이동
+                        const video = document.querySelector(`video[src="${feedback.videoUrl}"]`) as HTMLVideoElement;
+                        if (video) {
+                          video.currentTime = time;
+                        }
+                      }}
                     />
                   </div>
                 )}

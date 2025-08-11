@@ -4,6 +4,7 @@ import { getFeedbackAPI } from '@/shared/api/results';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import EmotionTimelineGraph from '@/pages/ResultDetail/components/EmotionTimelineGraph';
 
 // API 응답 타입 정의
 interface FeedbackResponse {
@@ -286,18 +287,15 @@ export default function QuestionFeedbackModal({
                 </div>
               )}
               
-              {/* 표정 분석 */}
+              {/* 표정 분석 - 타임라인 그래프 */}
               {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
                 <div className="bg-white rounded-lg p-4 border">
-                  <h4 className="text-lg font-semibold text-gray-800 mb-4">표정 분석</h4>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {feedbackData.result.expressions.map((expression, index) => (
-                      <div key={index} className="flex items-center justify-between bg-purple-50 p-3 rounded-lg">
-                        <span className="text-sm text-gray-600">{expression.second}초</span>
-                        <span className="text-purple-800 font-medium">{expression.expression}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <EmotionTimelineGraph
+                    expressions={feedbackData.result.expressions}
+                    currentTime={0} // 모달에서는 정적 표시
+                    isPlaying={false}
+                    animateEmotions={true}
+                  />
                 </div>
               )}
               
