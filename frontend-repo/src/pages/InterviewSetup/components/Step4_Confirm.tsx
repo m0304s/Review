@@ -33,9 +33,10 @@ export default function Step4_Confirm() {
   const isPT = interviewType === 'presentation';
   const timePerQuestion = isPT ? 15 : 4;
   const maxQuestionCount = isPT ? 3 : 5;
+  const minQuestionCount = 1
 
   // 질문 개수 slider가 최대값을 넘지 않게 보정
-  const safeQuestionCount = Math.min(questionCount, maxQuestionCount);
+  const safeQuestionCount = Math.max(minQuestionCount, Math.min(questionCount, maxQuestionCount));
 
   // 예상 소요 시간 계산
   const estimatedTime = useMemo(() => {
