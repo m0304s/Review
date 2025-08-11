@@ -10,5 +10,6 @@ public record RetryDto(
         String intent, // 출제 의도
         List<ExpressionDto> expressions, // 표정 분석 결과
         String transcript, // 전체 전사 내용
-        List<SegmentDto> segments // 문장별 분석 결과
+        List<SegmentDto> segments, // 문장별 분석 결과
+        String modelAnswer//모범답안
 ) {}

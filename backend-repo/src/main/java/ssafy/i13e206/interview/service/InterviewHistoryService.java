@@ -146,7 +146,7 @@ public class InterviewHistoryService {
         Feedback feedback = attempt.getFeedback();
         if (feedback == null) {
             return new RetryDto(attempt.getVideoPath(), question.getPurpose(),
-                    Collections.emptyList(), "", Collections.emptyList());
+                    Collections.emptyList(), "", Collections.emptyList(),"");
         }
 
         return new RetryDto(
@@ -154,7 +154,8 @@ public class InterviewHistoryService {
                 question.getPurpose(),
                 parseJsonList(feedback.getExpression(), new TypeReference<List<ExpressionDto>>() {}),
                 feedback.getTranscript(),
-                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {})
+                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}
+                ), feedback.getModelAnswer()
         );
     }
 
@@ -165,7 +166,7 @@ public class InterviewHistoryService {
 
         if (feedback == null) {
             return new RetryDto(attempt.getVideoPath(), ptInterview.getTitle(),
-                    Collections.emptyList(), "", Collections.emptyList());
+                    Collections.emptyList(), "", Collections.emptyList(),"");
         }
 
         return new RetryDto(
@@ -173,7 +174,8 @@ public class InterviewHistoryService {
                 ptInterview.getTitle(),
                 parseJsonList(feedback.getExpression(), new TypeReference<List<ExpressionDto>>() {}),
                 feedback.getTranscript(),
-                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {})
+                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}
+                ), feedback.getModelAnswer()
         );
     }
 
