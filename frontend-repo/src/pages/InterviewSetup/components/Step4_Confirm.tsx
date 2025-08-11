@@ -1,15 +1,16 @@
 // src/pages/InterviewSetup/components/Step4_Confirm.tsx
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Button from '@/shared/components/Button';
-import { Clock } from 'lucide-react';
-import InfoItem from './InfoItem'; // InfoItem 컴포넌트를 import
+import { Clock, Loader } from 'lucide-react';
+import InfoItem from './InfoItem';
 
 export default function Step4_Confirm() {
   const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(false);
   const {
     interviewType,
     company,
@@ -19,7 +20,7 @@ export default function Step4_Confirm() {
     script,
     questionCount,
     setQuestionCount,
-    uploadInterviewFiles,
+    startInterviewProcess, // 새로 만든 함수를 가져옴
   } = useInterviewSetupStore();
 
   const interviewTypeMap: { [key: string]: string } = {
@@ -29,48 +30,41 @@ export default function Step4_Confirm() {
   };
   const displayInterviewType = interviewTypeMap[interviewType] || interviewType;
 
-  // PT면접: 질문당 15분, 최대 3개 / 나머지: 4분, 최대 5개
   const isPT = interviewType === 'presentation';
   const timePerQuestion = isPT ? 15 : 4;
   const maxQuestionCount = isPT ? 3 : 5;
-  const minQuestionCount = 1
+  const minQuestionCount = 1;
 
-  // 질문 개수 slider가 최대값을 넘지 않게 보정
   const safeQuestionCount = Math.max(minQuestionCount, Math.min(questionCount, maxQuestionCount));
 
-  // 예상 소요 시간 계산
   const estimatedTime = useMemo(() => {
     return safeQuestionCount * timePerQuestion;
   }, [safeQuestionCount, timePerQuestion]);
 
   const handleStartInterview = async () => {
+    setIsLoading(true);
     try {
-      // 1. 새로운 파일이 있다면 업로드하고 UUID를 스토어에 업데이트
-      await uploadInterviewFiles();
+      // 1. 스토어의 통합된 함수 호출
+      const sessionResult = await startInterviewProcess();
       
-      // 2. 업로드 후의 최신 상태를 스토어에서 다시 가져옴
-      const latestState = useInterviewSetupStore.getState();
-      
+      // 2. API 응답을 세션 스토리지에 저장 (다음 페이지에서 사용)
+      const storeKey = `interview_${sessionResult.interviewUuid}`;
+      sessionStorage.setItem(storeKey, JSON.stringify(sessionResult));
+
       // 3. URL 쿼리 파라미터 구성
       const params = new URLSearchParams();
-      params.set('type', latestState.interviewType);
-      // 객체가 아닌, 이름과 uuid를 각각 전달
-      params.set('jobName', latestState.job.name);
-      params.set('companyName', latestState.company.name);
-      params.set('recruitUuid', latestState.job.uuid);
-      params.set('count', String(Math.min(latestState.questionCount, maxQuestionCount)));
-      
-      console.log('Resume state:', latestState.resume);
-      if (latestState.resume.uuid) params.set('resumeUuid', latestState.resume.uuid);
-      if (latestState.portfolio.uuid) params.set('portfolioUuid', latestState.portfolio.uuid);
-      if (latestState.script.uuid) params.set('scriptFileUuid', latestState.script.uuid);
+      params.set('type', interviewType);
+      params.set('interviewUuid', sessionResult.interviewUuid);
+      params.set('storeKey', storeKey); // 세션 스토리지 키 전달
 
       // 4. 다음 페이지로 이동
       navigate(`/interview/guide?${params.toString()}`);
 
     } catch (error) {
       console.error('면접 시작 프로세스 중 오류 발생:', error);
-      alert('파일 처리 중 오류가 발생했습니다. 다시 시도해주세요.');
+      alert((error as Error).message || '면접을 시작하는 중 오류가 발생했습니다.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -123,8 +117,9 @@ export default function Step4_Confirm() {
         </div>
       </div>
       <div className="flex flex-col items-end mt-10">
-        <Button onClick={handleStartInterview} size="lg" className="mb-2">
-          면접 시작하기
+        <Button onClick={handleStartInterview} size="lg" className="mb-2" disabled={isLoading}>
+          {isLoading && <Loader className="animate-spin mr-2" />}
+          {isLoading ? '처리 중...' : '면접 시작하기'}
         </Button>
         <div className="flex items-center text-sm text-gray-600 font-semibold">
           <Clock className="w-4 h-4 mr-2" />

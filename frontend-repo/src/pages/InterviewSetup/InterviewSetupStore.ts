@@ -33,7 +33,7 @@ interface InterviewSetupActions {
   goToNextStep: () => void;
   goToPrevStep: () => void;
   reset: () => void;
-  uploadInterviewFiles: () => Promise<void>;
+  startInterviewProcess: () => Promise<any>; // 외부에서 호출할 함수
 }
 
 // 초기 상태
@@ -56,7 +56,7 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
 
   // --- 액션 구현 ---
   setInterviewType: (type) => set({ interviewType: type }),
-  setCompany: (company) => set({ company, job: { uuid: '', name: '' } }), // 회사가 바뀌면 직무는 초기화
+  setCompany: (company) => set({ company, job: { uuid: '', name: '' } }),
   setJob: (job) => set({ job }),
   
   setResume: (data) => set(state => ({ resume: { ...state.resume, ...data } })),
@@ -71,58 +71,81 @@ export const useInterviewSetupStore = create<InterviewSetupState & InterviewSetu
 
   reset: () => set(initialState),
 
-  uploadInterviewFiles: async () => {
-    const { company, job, resume, portfolio, script, setResume, setPortfolio, setScript } = get();
-    
-    // 1. 업로드할 파일 목록 생성
+  // 면접 시작 프로세스 전체를 관리하는 함수
+  startInterviewProcess: async () => {
+    const { interviewType, company, job, resume, portfolio, script, questionCount } = get();
+
+    // 1. 새로 업로드할 파일이 있는지 확인하고 업로드
     const filesToUpload: { file: File; type: 'resume' | 'portfolio' | 'script' }[] = [];
     if (resume.file) filesToUpload.push({ file: resume.file, type: 'resume' });
     if (portfolio.file) filesToUpload.push({ file: portfolio.file, type: 'portfolio' });
     if (script.file) filesToUpload.push({ file: script.file, type: 'script' });
 
-    if (filesToUpload.length === 0) {
-      console.log('새로 업로드할 파일이 없습니다.');
-      return;
+    const uploadedUuids: Partial<Record<'resume' | 'portfolio' | 'script', string>> = {};
+
+    if (filesToUpload.length > 0) {
+      try {
+        const fileObjects = filesToUpload.map(item => item.file);
+        const fileTypes = filesToUpload.map(item => item.type);
+        
+        const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
+          fileObjects,
+          company.name,
+          job.name,
+          fileTypes
+        );
+        
+        uploadedResponses.forEach(res => {
+          if (res.fileType === 'RESUME') uploadedUuids.resume = res.fileUuid;
+          else if (res.fileType === 'PORTFOLIO') uploadedUuids.portfolio = res.fileUuid;
+          else if (res.fileType === 'SCRIPT') uploadedUuids.script = res.fileUuid;
+        });
+
+      } catch (error) {
+        console.error('파일 업로드 중 오류 발생:', error);
+        throw new Error('파일 업로드에 실패했습니다.');
+      }
     }
 
-    // 2. API 호출을 위한 데이터 준비
-    const fileObjects = filesToUpload.map(item => item.file);
-    const fileTypes = filesToUpload.map(item => item.type);
+    // 2. 최종적으로 면접 세션 생성에 필요한 데이터 조합
+    const finalResumeUuid = uploadedUuids.resume || resume.uuid;
+    const finalPortfolioUuid = uploadedUuids.portfolio || portfolio.uuid;
+    const finalScriptUuid = uploadedUuids.script || script.uuid;
+
+    const sessionData = {
+      interviewType,
+      companyUuid: company.uuid,
+      jobUuid: job.uuid,
+      resumeUuid: finalResumeUuid,
+      portfolioUuid: finalPortfolioUuid,
+      scriptUuid: finalScriptUuid,
+      questionCount,
+    };
+
+    console.log('면접 세션 생성 요청 데이터:', sessionData);
 
     try {
-      console.log('파일 업로드 시도:', fileObjects.map(f => f.name));
-      // 3. API 호출
-      const uploadedResponses = await DocumentsAPI.uploadFilesAPI(
-        fileObjects,
-        company.name, // 이제 name을 사용
-        job.name,     // 이제 name을 사용
-        fileTypes
-      );
-      console.log('파일 업로드 성공:', uploadedResponses);
-      console.log('응답 개수:', uploadedResponses.length);
-      console.log('첫 번째 응답의 fileType:', uploadedResponses[0]?.fileType);
+      // 3. 면접 세션 생성 API 호출 (가상의 API 함수)
+      // const sessionResult = await InterviewAPI.createInterviewSessionAPI(sessionData);
+      // console.log('면접 세션 생성 성공:', sessionResult);
+      // return sessionResult;
 
-      // 4. 반환된 UUID를 상태에 저장 (핵심 수정 사항)
-      console.log('UUID 설정 시작:', uploadedResponses);
-      uploadedResponses.forEach(res => {
-        console.log('Processing response:', res);
-        if (res.fileType === 'RESUME') {
-          console.log('Resume UUID 설정:', res.fileUuid);
-          setResume({ uuid: res.fileUuid });
-        } else if (res.fileType === 'PORTFOLIO') {
-          console.log('Portfolio UUID 설정:', res.fileUuid);
-          setPortfolio({ uuid: res.fileUuid });
-        } else if (res.fileType === 'SCRIPT') {
-          console.log('Script UUID 설정:', res.fileUuid);
-          setScript({ uuid: res.fileUuid });
-        }
-      });
-      console.log('UUID 설정 완료, 현재 상태:', get().resume);
+      // --- 현재 createInterviewSessionAPI가 없으므로 임시 모킹 ---
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const mockSessionResult = {
+        interviewUuid: `mock-uuid-${Date.now()}`,
+        questions: [
+          { question: '자기소개를 해보세요.' },
+          { question: '우리 회사에 지원한 동기는 무엇인가요?' },
+        ],
+      };
+      console.log('Mock 면접 세션 생성 성공:', mockSessionResult);
+      return mockSessionResult;
+      // --- 모킹 끝 ---
 
     } catch (error) {
-      console.error('파일 업로드 실패:', error);
-      // 에러를 다시 던져서 UI단에서 처리할 수 있게 함
-      throw error;
+      console.error('면접 세션 생성 실패:', error);
+      throw new Error('면접 세션을 생성하는 데 실패했습니다.');
     }
   },
 }));

@@ -11,11 +11,6 @@ import { useAuthStore } from '@/shared/store/authStore';
 import { featuresData, howToSectionsData, testimonialsData } from '../landingPageData';
 import Modal from '@/shared/components/Modal'; // Modal 컴포넌트 임포트
 
-import 'swiper/css';
-import 'swiper/css/navigation';
-import 'swiper/css/pagination';
-import 'swiper/css/effect-fade';
-
 // --- 타입 정의 ---
 type Feature = typeof featuresData[0];
 

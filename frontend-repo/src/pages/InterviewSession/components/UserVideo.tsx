@@ -23,7 +23,7 @@ export default function UserVideo({ streamManager, className }: Props) {
         autoPlay
         playsInline    // 모바일(iOS, 사파리 대응)
         muted          // 본인 카메라 미리보기는 음소거 처리!
-        className={`w-full h-full rounded ${className ?? ''}`}
+        className={`w-full h-full rounded transform -scale-x-100 ${className ?? ''}`}
       />
     </div>
   );
