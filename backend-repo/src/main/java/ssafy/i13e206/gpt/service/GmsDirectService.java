@@ -275,7 +275,24 @@ public class GmsDirectService {
         %s
         
         === 지원자 제출 자료 (이력서/포트폴리오 등) ===
+        [OCR_START]
         %s
+        [OCR_END]
+        
+        [라벨 → sourceType 매핑 규칙(반드시 준수)]
+        - "이력서 내용:" 으로 시작하는 블록의 인용은 sourceType="resume"
+        - "포트폴리오 내용:" 으로 시작하는 블록의 인용은 sourceType="portfolio"
+        - "답변 스크립트 내용:" 으로 시작하는 블록의 인용은 sourceType="scriptFile"
+        - 위 세 라벨 중 문서에 존재하지 않는 섹션은 절대 인용하지 말 것.
+        - 허용되는 sourceType 화이트리스트: "resume", "portfolio", "scriptFile" (소문자)
+                        
+        [인용(citedContent) 규칙(강제)]
+        1) 반드시 위 OCR 요약의 '원문 일부를 정확히' 발췌한 substring일 것.
+            - 재구성/요약/의역 금지. 단, 앞뒤 공백 또는 줄바꿈 최소 정리는 허용.
+            - 인용 길이 권장: 10~80자.
+        2) feedbackSources 는 최대 3개까지. 가능하면 서로 다른 sourceType을 우선 선택.
+        3) 존재하지 않는 섹션(예: 해당 라벨이 아예 없음)이나 비어 있는 섹션은 인용 금지.
+        
 
         === 직무/채용 맥락 ===
         %s
@@ -287,19 +304,16 @@ public class GmsDirectService {
         - STAR(Situation-Task-Action-Result) 흐름 반영
         - 모호한 표현 지양, 명확하고 자연스러운 한국어로 작성
         - 지원자의 전사본에서 **강점은 살리고, 누락된 핵심은 보완**하여 제시
-        - 핵심 근거(feedbackSources): 모범 답안을 만드는 데 결정적으로 참고한 '자료의 종류'와 '자료의 특정 구문(인용문)'을 정확히 찾아 제시하세요.
-        - **sourceType 값은 반드시 "resume", "portfolio", "scriptFile" 중 하나여야 합니다.**
-        - **[중요!] `=== 지원자 제출 자료 ===` 섹션에 내용이 없는 자료(예: 포트폴리오 내용이 비어있는 경우)는 절대 `feedbackSources`에 포함시키지 마세요.**
-        - **[중요!] 오직 제공된 내용만을 기반으로 응답해야 합니다. 절대 정보를 지어내지 마세요.**
         - 반드시 아래 JSON 형식으로만 응답해야 하며, 다른 설명은 포함하지 마세요.
+        - JSON 외 다른 텍스트를 절대 출력하지 마세요.
         
         [출력 형식 예시]
         {
            "modelAnswer": "본문 텍스트만",
            "feedbackSources": [
                 {
-                    "sourceType": "resume",
-                    "citedContent": "실제 이력서에 적혀 있던 문장"
+                    "sourceType": "resume" | "portfolio" | "scriptFile",
+                    "citedContent": "OCR 원문 일부 그대로"
                 }
            ]
         }
