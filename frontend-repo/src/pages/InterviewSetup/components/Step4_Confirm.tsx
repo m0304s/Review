@@ -20,7 +20,7 @@ export default function Step4_Confirm() {
     script,
     questionCount,
     setQuestionCount,
-    startInterviewProcess, // 새로 만든 함수를 가져옴
+    startInterviewProcess, // 스토어의 통합 함수
   } = useInterviewSetupStore();
 
   const interviewTypeMap: { [key: string]: string } = {
@@ -44,24 +44,24 @@ export default function Step4_Confirm() {
   const handleStartInterview = async () => {
     setIsLoading(true);
     try {
-      // 1. 스토어의 통합된 함수 호출
+      // 1. 스토어의 통합된 함수를 호출하여 전체 프로세스 실행
       const sessionResult = await startInterviewProcess();
       
-      // 2. API 응답을 세션 스토리지에 저장 (다음 페이지에서 사용)
+      // 2. 결과를 세션 스토리지에 저장하여 다음 페이지로 전달
       const storeKey = `interview_${sessionResult.interviewUuid}`;
       sessionStorage.setItem(storeKey, JSON.stringify(sessionResult));
 
-      // 3. URL 쿼리 파라미터 구성
+      // 3. URL 파라미터 구성
       const params = new URLSearchParams();
       params.set('type', interviewType);
       params.set('interviewUuid', sessionResult.interviewUuid);
-      params.set('storeKey', storeKey); // 세션 스토리지 키 전달
+      params.set('storeKey', storeKey);
 
       // 4. 다음 페이지로 이동
       navigate(`/interview/guide?${params.toString()}`);
 
     } catch (error) {
-      console.error('면접 시작 프로세스 중 오류 발생:', error);
+      console.error('면접 시작 프로세스 중 최종 오류:', error);
       alert((error as Error).message || '면접을 시작하는 중 오류가 발생했습니다.');
     } finally {
       setIsLoading(false);
