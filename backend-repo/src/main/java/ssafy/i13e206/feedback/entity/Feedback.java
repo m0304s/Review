@@ -7,6 +7,9 @@ import org.hibernate.annotations.GenericGenerator;
 import ssafy.i13e206.interview.entity.AnswerAttempt;
 import ssafy.i13e206.interview.entity.PTAnswerAttempt;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "feedback")
 @Getter
@@ -50,5 +53,9 @@ public class Feedback {
 
     @Column(name = "model_answer", columnDefinition = "LONGTEXT")
     private String modelAnswer;
+
+    @OneToMany(mappedBy = "feedback", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<FeedbackSource> feedbackSources = new ArrayList<>();
 
 }

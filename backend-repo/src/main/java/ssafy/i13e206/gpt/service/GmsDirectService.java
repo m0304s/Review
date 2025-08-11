@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import reactor.core.publisher.Mono;
+import ssafy.i13e206.feedback.dto.ModelAnswerResult;
+import ssafy.i13e206.feedback.dto.FeedbackSource;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
@@ -137,16 +139,17 @@ public class GmsDirectService {
     }
 
     @Transactional(readOnly = true)
-    public Mono<String> generateModelAnswer(
+    public Mono<ModelAnswerResult> generateModelAnswer(
             String question,            // 면접 질문(주질문)
             String transcript,          // 전사본
             String enterpriseName,      // 회사명
-            String position            // 직무명
+            String position,            // 직무명
+            InterviewSet interviewSet
     ) {
         return Mono.fromSupplier(() -> {
             try {
                 String jobContext = buildJobContext(enterpriseName, position);
-                String prompt = createModelAnswerPrompt(question, transcript, jobContext);
+                String prompt = createModelAnswerPrompt(question, transcript, jobContext, buildOcrContext(interviewSet));
                 String aiResponse = callGmsChat(prompt);
                 log.info("GMS API 모범답안 생성 성공");
 
@@ -259,7 +262,7 @@ public class GmsDirectService {
                 """, enterpriseName, position, title, situation);
     }
 
-    private String createModelAnswerPrompt(String question, String transcript,String jobContext) {
+    private String createModelAnswerPrompt(String question, String transcript,String jobContext, String ocrContext) {
         return String.format("""
         당신은 면접관입니다.
         아래 면접 질문과 지원자의 실제 답변 전사본을 참고하여,
@@ -270,6 +273,26 @@ public class GmsDirectService {
 
         === 지원자 답변 전사본 ===
         %s
+        
+        === 지원자 제출 자료 (이력서/포트폴리오 등) ===
+        [OCR_START]
+        %s
+        [OCR_END]
+        
+        [라벨 → sourceType 매핑 규칙(반드시 준수)]
+        - "이력서 내용:" 으로 시작하는 블록의 인용은 sourceType="resume"
+        - "포트폴리오 내용:" 으로 시작하는 블록의 인용은 sourceType="portfolio"
+        - "답변 스크립트 내용:" 으로 시작하는 블록의 인용은 sourceType="scriptFile"
+        - 위 세 라벨 중 문서에 존재하지 않는 섹션은 절대 인용하지 말 것.
+        - 허용되는 sourceType 화이트리스트: "resume", "portfolio", "scriptFile" (소문자)
+                        
+        [인용(citedContent) 규칙(강제)]
+        1) 반드시 위 OCR 요약의 '원문 일부를 정확히' 발췌한 substring일 것.
+            - 재구성/요약/의역 금지. 단, 앞뒤 공백 또는 줄바꿈 최소 정리는 허용.
+            - 인용 길이 권장: 10~80자.
+        2) feedbackSources 는 최대 3개까지. 가능하면 서로 다른 sourceType을 우선 선택.
+        3) 존재하지 않는 섹션(예: 해당 라벨이 아예 없음)이나 비어 있는 섹션은 인용 금지.
+        
 
         === 직무/채용 맥락 ===
         %s
@@ -281,12 +304,20 @@ public class GmsDirectService {
         - STAR(Situation-Task-Action-Result) 흐름 반영
         - 모호한 표현 지양, 명확하고 자연스러운 한국어로 작성
         - 지원자의 전사본에서 **강점은 살리고, 누락된 핵심은 보완**하여 제시
+        - 반드시 아래 JSON 형식으로만 응답해야 하며, 다른 설명은 포함하지 마세요.
+        - JSON 외 다른 텍스트를 절대 출력하지 마세요.
         
         [출력 형식 예시]
         {
-           "modelAnswer": "본문 텍스트만"
+           "modelAnswer": "본문 텍스트만",
+           "feedbackSources": [
+                {
+                    "sourceType": "resume" | "portfolio" | "scriptFile",
+                    "citedContent": "OCR 원문 일부 그대로"
+                }
+           ]
         }
-        """, question, transcript,jobContext);
+        """, question, transcript, ocrContext, jobContext);
     }
 
     private PTProblemDto parsePtProblemResponse(String aiResponse) {
@@ -453,14 +484,35 @@ public class GmsDirectService {
         return sb.toString().trim();
     }
 
-    private String parseModelAnswer(String aiResponse) {
+    private ModelAnswerResult parseModelAnswer(String aiResponse) {
         try {
             String cleanedJson = extractJsonBlock(aiResponse);
             JsonNode root = objectMapper.readTree(cleanedJson);
-            return root.path("modelAnswer").asText("").trim();
+
+            String answer = root.path("modelAnswer").asText("").trim();
+            List<FeedbackSource> sources = new ArrayList<>();
+            JsonNode sourcesNode = root.path("feedbackSources");
+
+            if (sourcesNode.isArray()) {
+                for (JsonNode sourceNode : sourcesNode) {
+                    sources.add(
+                            FeedbackSource.builder()
+                                    .sourceType(sourceNode.path("sourceType").asText())
+                                    .citedContent(sourceNode.path("citedContent").asText())
+                                    .build()
+                    );
+                }
+            }
+            return ModelAnswerResult.builder()
+                    .modelAnswer(answer)
+                    .feedbackSources(sources)
+                    .build();
         } catch (Exception e) {
             log.warn("모범답안 JSON 파싱 실패: {}", e.getMessage());
-            return "";
+            return ModelAnswerResult.builder()
+                    .modelAnswer("모범 답안 생성에 실패했습니다.")
+                    .feedbackSources(Collections.emptyList())
+                    .build();
         }
     }
 }
