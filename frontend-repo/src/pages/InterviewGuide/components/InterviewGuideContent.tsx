@@ -203,11 +203,11 @@ export default function InterviewGuideContent() {
         setLastStorageKey(storageKey);
         console.log('>>> [PT] 저장 완료: key =', storageKey);
       } else {
-        // 2-B) 직무/인성: 첫 번째 질문 세트만 생성 (리트라이 기능을 위해)
+        // 2-B) 직무/인성: 질문 생성 호출
         setCountdown(15);
-        console.log('>>> [Q] generateQuestions 첫 번째 세트 호출:', { interviewUuid });
+        console.log('>>> [Q] generateQuestions 요청:', { interviewUuid });
         const qRes = await generateQuestionsWithRetry(interviewUuid);
-        console.log('>>> [Q] 첫 번째 세트 응답:', qRes);
+        console.log('>>> [Q] 응답:', qRes);
 
         const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
         const questions: any[] = qRes?.result?.questions ?? [];
@@ -224,12 +224,10 @@ export default function InterviewGuideContent() {
         const f1 = first?.followUps?.[0]?.id ?? first?.followUps?.[0]?.questionUuid;
         const f2 = first?.followUps?.[1]?.id ?? first?.followUps?.[1]?.questionUuid;
 
-        console.log('>>> [Q] 첫 번째 세트 정보:');
         console.log('>>> [Q] interviewSetUuid:', interviewSetUuid);
         console.log('>>> [Q] 질문 수:', baseSession.questions.length);
         console.log('>>> [Q] 첫 질문 ID:', firstId);
         console.log('>>> [Q] 후속1:', f1, ' / 후속2:', f2);
-        console.log(`>>> [Q] count=${count} - 추가 세트는 StepByStep에서 생성됨`);
 
         // sessionStorage 저장
         const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
@@ -262,64 +260,52 @@ export default function InterviewGuideContent() {
   }, [countdown, navigate, typeParam, job, company, count, lastStorageKey, lastInterviewUuid]);
 
   return (
-    <main className="px-4 py-10">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-extrabold text-gray-800 tracking-tight mb-2">면접 준비</h1>
-          <p className="text-lg text-gray-600">최상의 결과를 위해, 시작 전 안내사항을 꼼꼼히 확인해주세요.</p>
+    <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
+      <div className="bg-white/60 backdrop-blur-xl rounded-xl p-8 md:p-12 grid grid-cols-1 md:grid-cols-2 gap-8">
+        {/* Left Column: Guide */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">면접 안내</h2>
+          {guideSections.map((section) => (
+            <div key={section.title}>
+              <h3 className="font-semibold text-gray-700 mb-2 flex items-center">
+                <section.icon className="mr-2 text-blue-500" />
+                {section.title}
+              </h3>
+              <ul className="space-y-2 pl-7">
+                {section.items.map((item, index) => (
+                  <GuideItem key={index}>{item}</GuideItem>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
-        {/* Step 1: Guide */}
-        <Section title="1. 면접 안내사항">
-          <div className="space-y-4">
-            {guideSections.map((section) => (
-              <div key={section.title}>
-                <h3 className="font-semibold text-gray-700 mb-2 flex items-center">
-                  <section.icon className="mr-2 text-blue-500" />
-                  {section.title}
-                </h3>
-                <ul className="space-y-2 pl-7">
-                  {section.items.map((item, index) => (
-                    <GuideItem key={index}>{item}</GuideItem>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        {/* Step 2: Device Test */}
-        <Section title="2. 장비 확인">
+        {/* Right Column: Device Check and Start */}
+        <div className="flex flex-col justify-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">장비 확인 및 면접 시작</h2>
           <DeviceTestSection onReadyChange={handleReadyChange} />
-        </Section>
-
-        {/* Step 3: Start */}
-        <Section title="3. 면접 시작">
-          <div className="text-center">
-            <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg inline-block">
-              <h3 className="text-lg font-semibold text-gray-700">선택한 면접 정보</h3>
-              <p className="text-gray-600 mt-2">
-                {company} / {job} ({displayInterviewType} 면접, {count}개 질문)
+          <div className="w-full mt-8 flex justify-center items-center gap-4">
+            <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+              <h3 className="text-sm font-semibold text-gray-700">선택한 면접 정보</h3>
+              <p className="text-gray-600 mt-1 text-xs">
+                {company}, {job} / ({displayInterviewType} 면접, {count}개 질문)
               </p>
             </div>
-
-            <div className="mt-4">
-              <Button onClick={handleStartInterview} disabled={!isReady} size="lg" className="w-full md:w-auto">
-                <Play className="mr-2" />
+            <div>
+              <Button onClick={handleStartInterview} disabled={!isReady} size="lg">
+                <Play className="mr-2 h-5 w-5" />
                 {isReady ? '면접 시작하기' : '장비 확인 필요'}
               </Button>
             </div>
-
-            {!isReady && (
-              <div className="mt-4 flex items-center justify-center text-sm text-red-500">
-                <AlertTriangle className="w-4 h-4 mr-2" />
-                <p>카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</p>
-              </div>
-            )}
           </div>
-        </Section>
+          {!isReady && (
+            <div className="mt-4 w-full text-center text-sm text-red-500">
+              <AlertTriangle className="w-4 h-4 mr-2 inline-block" />
+              <span>카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</span>
+            </div>
+          )}
+        </div>
       </div>
-
       {/* Countdown Modal */}
       {countdown !== null && (
         <div className="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50">
@@ -337,6 +323,6 @@ export default function InterviewGuideContent() {
           </motion.div>
         </div>
       )}
-    </main>
+    </div>
   );
 }
