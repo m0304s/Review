@@ -15,7 +15,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  loginType: 'LOCAL' | 'GOOGLE' | 'KAKAO';
+  loginType: 'LOCAL' | 'GOOGLE';
 }
 
 export interface Profile {
