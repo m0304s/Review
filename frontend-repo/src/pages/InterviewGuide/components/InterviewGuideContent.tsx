@@ -16,7 +16,6 @@ function unwrap<T = any>(res: any): T {
 }
 
 const SESSION_STORE_PREFIX = 'REVIEW_SESSION_';
-const LOADING_PATH = '/interview/loading';
 
 // 질문 생성(직무/인성) 타임아웃 확장 + 1회 재시도
 async function generateQuestionsWithRetry(interviewUuid: string) {
@@ -43,6 +42,7 @@ async function generateQuestionsWithRetry(interviewUuid: string) {
 
 // ---------- 세션에 저장할 타입 ----------
 interface StoredSessionData {
+  // 공통
   interviewUuid: string;
   interviewType: 'JOB' | 'TENACITY' | 'PT';
   recruitUuid?: string;
@@ -50,23 +50,21 @@ interface StoredSessionData {
   portfolioUuid?: string;
   scriptFileUuid?: string;
 
+  // 직무/인성
   interviewSetUuid?: string;
-  questions?: any[];
+  questions?: any[]; // 서버 응답 원본 보존(세션 페이지에서 가공)
 
+  // PT
   ptInitial: {
     questionUuid?: string;
     title?: string | null;
     situation?: string | null;
   };
 
+  // 부가
   processingTimeMs?: number;
   createdAt: number;
 }
-
-type StoredPayload = StoredSessionData & {
-  ready: boolean;
-  nextQuery?: string;
-};
 
 // ---------- 뷰 ----------
 const GuideItem = ({ children }: { children: React.ReactNode }) => (
@@ -91,10 +89,14 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 export default function InterviewGuideContent() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [lastInterviewUuid, setLastInterviewUuid] = useState<string | null>(null);
+  
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [lastStorageKey, setLastStorageKey] = useState<string | null>(null);
 
   // --- URL 파라미터 수집 ---
-  const typeParam = searchParams.get('type') || 'tech';
+  const typeParam = searchParams.get('type') || 'tech';        // 'tech' | 'behavioral' | 'presentation'
   const job = searchParams.get('jobName') || 'N/A';
   const company = searchParams.get('companyName') || 'N/A';
   const count = searchParams.get('count') || '5';
@@ -113,7 +115,7 @@ export default function InterviewGuideContent() {
   };
   const backendInterviewType = map[typeParam] || 'JOB';
   const isPT = backendInterviewType === 'PT';
-
+  
   // 화면 표시용 매핑
   const displayMap: Record<string, string> = {
     tech: '직무',
@@ -123,6 +125,7 @@ export default function InterviewGuideContent() {
   };
   const displayInterviewType = displayMap[typeParam] || typeParam;
 
+  // 초기 유입 파라미터 콘솔 확인
   useEffect(() => {
     console.log('[Guide] Params:', {
       typeParam,
@@ -161,12 +164,15 @@ export default function InterviewGuideContent() {
 
     try {
       // 1) 시작 호출
+      console.log(resumeUuid)
       const startRaw = await apiClient.post('/api/interview/start', payload, { withCredentials: true });
       const start = unwrap(startRaw);
       console.log('>>> [Start] 응답:', start);
 
       const interviewUuid: string | undefined = start?.result?.interviewUuid;
       if (!interviewUuid) throw new Error('interviewUuid 없음');
+
+      setLastInterviewUuid(interviewUuid);
 
       // 공통 저장 객체
       const baseSession: StoredSessionData = {
@@ -180,70 +186,80 @@ export default function InterviewGuideContent() {
         createdAt: Date.now(),
       };
 
-      const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
-      const nextQuery =
-        `?type=${encodeURIComponent(typeParam)}&job=${encodeURIComponent(job)}&company=${encodeURIComponent(company)}&count=${encodeURIComponent(count)}` +
-        `&storeKey=${encodeURIComponent(storageKey)}&interviewUuid=${encodeURIComponent(interviewUuid)}`;
-
       if (isPT) {
-        // PT: start 응답만으로 준비 완료 → ready:true 저장
+        setCountdown(15);
+        // 2-A) PT: start 응답에 초기 발표 질문 정보 동봉
         baseSession.ptInitial = {
           questionUuid: start?.result?.questionUuid ?? undefined,
           title: start?.result?.title ?? null,
           situation: start?.result?.situation ?? null,
         };
 
-        const sessionToSave: StoredPayload = {
-          ...baseSession,
-          ready: true,
-          nextQuery,
-        };
+        console.log('>>> [PT] 저장 데이터:', baseSession);
 
-        sessionStorage.setItem(storageKey, JSON.stringify(sessionToSave));
-        console.log('>>> [PT] 저장 완료: key =', storageKey, sessionToSave);
-
-        // 질문 요청 후 즉시 Loading 이동
-        navigate(LOADING_PATH, { state: { storeKey: storageKey, countdownSec: 5 }, replace: true });
+        // sessionStorage 저장
+        const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
+        sessionStorage.setItem(storageKey, JSON.stringify(baseSession));
+        setLastStorageKey(storageKey);
+        console.log('>>> [PT] 저장 완료: key =', storageKey);
       } else {
-        // 직무/인성: 질문 생성은 비동기 처리
-        const placeholder: StoredPayload = {
-          ...baseSession,
-          ready: false,
-          nextQuery,
-        };
-        sessionStorage.setItem(storageKey, JSON.stringify(placeholder));
-        console.log('>>> [Q] placeholder 저장: key =', storageKey, placeholder);
+        // 2-B) 직무/인성: 첫 번째 질문 세트만 생성 (리트라이 기능을 위해)
+        setCountdown(15);
+        console.log('>>> [Q] generateQuestions 첫 번째 세트 호출:', { interviewUuid });
+        const qRes = await generateQuestionsWithRetry(interviewUuid);
+        console.log('>>> [Q] 첫 번째 세트 응답:', qRes);
 
-        generateQuestionsWithRetry(interviewUuid)
-          .then((qRes) => {
-            console.log('>>> [Q] 응답:', qRes);
-            const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
-            const questions: any[] = qRes?.result?.questions ?? [];
-            const processingTimeMs: number | undefined = qRes?.result?.processingTimeMs;
+        const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
+        const questions: any[] = qRes?.result?.questions ?? [];
+        const processingTimeMs: number | undefined = qRes?.result?.processingTimeMs;
 
-            const finalized: StoredPayload = {
-              ...baseSession,
-              interviewSetUuid,
-              questions: Array.isArray(questions) ? questions : [questions],
-              processingTimeMs,
-              ready: true,
-              nextQuery,
-            };
-            sessionStorage.setItem(storageKey, JSON.stringify(finalized));
-            console.log('>>> [Q] 최종 저장(ready:true): key =', storageKey, finalized);
-          })
-          .catch((e) => {
-            console.error('XXX [Error] 질문 생성 실패:', e);
-          });
+        // 저장 객체 보강
+        baseSession.interviewSetUuid = interviewSetUuid;
+        baseSession.questions = Array.isArray(questions) ? questions : [questions];
+        baseSession.processingTimeMs = processingTimeMs;
 
-        // 질문 요청 후 즉시 Loading 이동
-        navigate(LOADING_PATH, { state: { storeKey: storageKey, countdownSec: 5 }, replace: true });
+        // 첫 질문/후속 질문 콘솔 출력
+        const first = baseSession.questions[0];
+        const firstId = first?.id ?? first?.questionUuid;
+        const f1 = first?.followUps?.[0]?.id ?? first?.followUps?.[0]?.questionUuid;
+        const f2 = first?.followUps?.[1]?.id ?? first?.followUps?.[1]?.questionUuid;
+
+        console.log('>>> [Q] 첫 번째 세트 정보:');
+        console.log('>>> [Q] interviewSetUuid:', interviewSetUuid);
+        console.log('>>> [Q] 질문 수:', baseSession.questions.length);
+        console.log('>>> [Q] 첫 질문 ID:', firstId);
+        console.log('>>> [Q] 후속1:', f1, ' / 후속2:', f2);
+        console.log(`>>> [Q] count=${count} - 추가 세트는 StepByStep에서 생성됨`);
+
+        // sessionStorage 저장
+        const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
+        sessionStorage.setItem(storageKey, JSON.stringify(baseSession));
+        setLastStorageKey(storageKey);
+
+        console.log('>>> [Q] 저장 완료: key =', storageKey);
       }
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
       alert('면접 세션 생성에 실패했습니다.');
     }
   };
+
+  // 카운트다운 종료 → 세션 페이지로 이동
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown === 0) {
+      // 세션 페이지에서는 storageKey로 sessionStorage에서 로드하여 사용
+      const qs =
+        `/interview/session?type=${encodeURIComponent(typeParam)}&job=${encodeURIComponent(job)}&company=${encodeURIComponent(company)}&count=${encodeURIComponent(
+          count
+        )}` + (lastStorageKey ? `&storeKey=${encodeURIComponent(lastStorageKey)}` : '')  + (lastInterviewUuid ? `&interviewUuid=${encodeURIComponent(lastInterviewUuid)}` : '');
+      console.log('>>> [Navigate] 이동:', qs);
+      navigate(qs);
+      return;
+    }
+    const id = setTimeout(() => setCountdown((v) => (v == null ? null : v - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [countdown, navigate, typeParam, job, company, count, lastStorageKey, lastInterviewUuid]);
 
   return (
     <main className="px-4 py-10">
@@ -303,6 +319,24 @@ export default function InterviewGuideContent() {
           </div>
         </Section>
       </div>
+
+      {/* Countdown Modal */}
+      {countdown !== null && (
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50">
+          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center text-white">
+            <p className="text-3xl font-semibold mb-4">잠시 후 면접이 시작됩니다.</p>
+            <motion.p
+              key={countdown}
+              initial={{ scale: 1.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5 }}
+              className="text-9xl font-bold"
+            >
+              {countdown}
+            </motion.p>
+          </motion.div>
+        </div>
+      )}
     </main>
   );
 }
