@@ -150,7 +150,7 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const [isConfirming, setIsConfirming] = useState(false);
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
 
-  const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
+  const { session, publisher, subscribers, joinSession, leaveSession, isSessionReady } = useOpenVidu(mySessionId, myUserName);
   const wsClientRef = useRef<any>(null);
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
@@ -258,32 +258,18 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
 
     const newSessionId = questionId.toString();
-    const sessionManager = async () => {
-      try {
-        if (session) {
-          await leaveSession();
-        }
-        await joinSession(newSessionId);
-      } catch (error) {
-        console.error(`[Session] 세션 처리 중 오류가 발생했습니다:`, error);
-      }
-    };
-    sessionManager();
-  }, [currentQuestionIndex, questions, step]);
+    joinSession(newSessionId);
+
+  }, [currentQuestionIndex, questions, step, joinSession]);
 
   // 세션이 성공적으로 연결되면 녹화를 시작
   useEffect(() => {
-    if (session && publisher && questions.length > 0) {
-      const currentQuestion = questions[currentQuestionIndex];
-      const questionId = currentQuestion?.id;
-
-      if (questionId) {
-        startRecordingMutation.mutate({
-          interviewId: session.sessionId,
-        });
-      }
+    if (isSessionReady && session) {
+      startRecordingMutation.mutate({
+        interviewId: session.sessionId,
+      });
     }
-  }, [session, publisher, questions, currentQuestionIndex]);
+  }, [isSessionReady, session]);
 
   // 타이머
   useEffect(() => {
