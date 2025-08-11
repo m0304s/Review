@@ -10,8 +10,8 @@ interface QueueItem {
 }
 
 const apiClient = axios.create({
-  // 개발/프로덕션 모두 환경변수 사용 (프록시 우회)
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
+  // 개발환경에서는 프록시 사용, 프로덕션에서는 직접 백엔드 호출
+  baseURL: import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'),
   timeout: 10000,
   withCredentials: true, // 쿠키를 포함하여 요청
 });
@@ -96,8 +96,12 @@ apiClient.interceptors.response.use(
 
       try {
         // 토큰 갱신 요청 (쿠키의 refreshToken 자동 사용)
+        const refreshBaseURL = import.meta.env.DEV 
+          ? '' 
+          : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080');
+          
         const response = await axios.post(
-          `${apiClient.defaults.baseURL}/api/auth/refresh`,
+          `${refreshBaseURL}/api/auth/refresh`,
           {},
           { withCredentials: true }
         );

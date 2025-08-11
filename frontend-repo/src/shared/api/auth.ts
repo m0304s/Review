@@ -119,7 +119,8 @@ export const logoutAPI = async () => {
 export const refreshTokenAPI = async () => {
   // apiClient 대신 axios를 직접 사용하여 무한 루프 방지
   const axios = (await import('axios')).default;
-  const baseURL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1');
+  // 개발환경에서는 프록시 사용, 프로덕션에서는 직접 백엔드 호출
+  const baseURL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080');
   const response = await axios.post(
     `${baseURL}/api/auth/refresh`,
     {},
@@ -127,4 +128,3 @@ export const refreshTokenAPI = async () => {
   );
   return response.data;
 };
-
