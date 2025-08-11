@@ -433,7 +433,12 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
     // 재시도 모드면 attemptIds로 세션 참여, 아니면 기존 questionId 사용
     const retrySessionId = isRetryMode ? initialAttemptIds![currentQuestionIndex] : null;
-    const newSessionId = (retrySessionId || questionId)?.toString();
+    // 재시도 반복으로 UUID~숫자 형태가 될 수 있으므로 원본 UUID만 추출
+    const extractOriginalUUID = (id: string) => {
+      return id.split('~')[0]; // '~' 앞부분만 사용
+    };
+    const sessionIdRaw = retrySessionId ? extractOriginalUUID(retrySessionId) : questionId?.toString();
+    const newSessionId = sessionIdRaw;
 
     if (!newSessionId) {
       console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 세션ID를 계산할 수 없습니다.`);
