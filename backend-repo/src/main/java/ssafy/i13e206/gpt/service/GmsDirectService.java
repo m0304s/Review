@@ -281,7 +281,7 @@ public class GmsDirectService {
         %s
         
         === 작성 지침 ===
-        - 분량은 300~500자 내외로 작성
+        - 분량: 공백 포함 300~500자, 한국어 존댓말, 가능하면 1개 단락으로 매끄럽게.
         - 상황-과제-행동-성과(STAR) 구조를 활용
         - 자연스럽고 설득력 있는 문장으로 작성
         - STAR(Situation-Task-Action-Result) 흐름 반영
@@ -292,24 +292,50 @@ public class GmsDirectService {
         
         === 인용(feedbackSources) 작성 규칙 ===
         **[DO] 반드시 지켜야 할 것:**
+        - 배열 원소 형식: {"sourceType": "...", "citedContent": "..."}
         - `sourceType`은 `resume`, `portfolio`, `scriptFile` 중 하나여야 합니다.
         - `citedContent`는 **[제출 자료 원문 (OCR)]** 에서 가져온 **정확한 부분 문자열(exact substring)**이어야 합니다. (요약, 변경, 재구성 절대 금지)
         - `citedContent`는 "이력서 내용:", "포트폴리오 내용:", "답변 스크립트 내용:" 이라는 **라벨 바로 뒤의 텍스트**에서 가져와야 합니다.
         **[DON'T] 절대 하지 말아야 할 것:**
         - 원문에 없는 내용을 상상해서 인용하지 마세요.
         - **"내용 없음", "아무것도 한게 없습니다", "작성하지 않음", "해당 사항 없음"** 등 의미 없는 내용은 절대 인용하지 마세요.
-       - OCR 자료에 해당 섹션(e.g., 포트폴리오)이 아예 없거나, 내용이 위와 같이 무의미할 경우, 해당 `sourceType`의 인용 객체는 `feedbackSources` 배열에 **포함시키지 마세요.**
+        - OCR 자료에 해당 섹션(e.g., 포트폴리오)이 아예 없거나, 내용이 위와 같이 무의미할 경우, 해당 `sourceType`의 인용 객체는 `feedbackSources` 배열에 **포함시키지 마세요.**
+        - 인용 가능 항목이 없다면 feedbackSources는 빈 배열([])을 출력(필드 생략 금지).
         
-        [출력 형식 예시]
-        {
-           "modelAnswer": "본문 텍스트만",
-           "feedbackSources": [
+       [출력 형식 예시]
+       **1. 성공 케이스 예시 (인용할 내용이 충분한 경우)**
+       * 입력(OCR):
+            이력서 내용: SW플랫폼/모빌리티 1 지망 도메인 Backend 개발...
+            포트폴리오 내용: 팀 프로젝트에서 Spring Boot 기반 API 서버를 구축하고...
+            * 출력(JSON):
                 {
-                    "sourceType": "resume" | "portfolio" | "scriptFile",
-                    "citedContent": "OCR 원문 일부 그대로"
+                    "modelAnswer": "(STAR 구조에 맞춰 작성된 모범 답안 본문...)",
+                    "feedbackSources": [
+                        {
+                            "sourceType": "resume",
+                            "citedContent": "SW플랫폼/모빌리티 1 지망 도메인 Backend 개발"
+                        },
+                        {
+                            "sourceType": "portfolio",
+                            "citedContent": "Spring Boot 기반 API 서버를 구축하고"
+                        }
+                    ]
                 }
-           ]
-        }
+                 
+       **2. 실패 케이스 예시 (인용할 내용이 없거나 무의미한 경우)**
+            * 입력(OCR):
+                이력서 내용: 안녕하세요 박진호입니다. 지원합니다.
+                포트폴리오 내용: 아무것도 한게 없습니다.
+                * 출력(JSON):
+                    {
+                        "modelAnswer": "(이력서의 부족한 내용을 바탕으로 구성된 모범 답안...)",
+                        "feedbackSources": [
+                            {
+                                "sourceType": "resume",
+                                "citedContent": "안녕하세요 박진호입니다. 지원합니다."
+                            }
+                        ]
+                    }
         """, question, transcript, ocrContext, jobContext);
     }
 
