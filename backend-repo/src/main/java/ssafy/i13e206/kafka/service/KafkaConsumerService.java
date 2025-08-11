@@ -25,9 +25,6 @@ public class KafkaConsumerService {
             log.info("KAFKA >> 분석 결과 수신: {}", message);
             AnalysisResultRequest result = objectMapper.readValue(message, AnalysisResultRequest.class);
             String modelAnswer = analysisResultService.saveAnalysisResult(result);
-//            AnalysisResult result = objectMapper.readValue(message, AnalysisResult.class);
-//            interviewContinuationService.processAnalysisAndContinue(result);
-
             AnalysisResultRequest enrichedResult = new AnalysisResultRequest(result.recordingId(), result.transcript(), result.analysisResult(), modelAnswer);
 
             webSocketService.sendAnalysisResult(enrichedResult);
@@ -42,10 +39,7 @@ public class KafkaConsumerService {
             log.info("KAFKA >> 전사 결과 수신: {}", message);
             TranscriptMessage transcriptMsg = objectMapper.readValue(message, TranscriptMessage.class);
             log.info("전사 결과 : {}", transcriptMsg);
-//            interviewContinuationService.pushTranscriptToUser(
-//                    transcriptMsg.recordingId(),
-//                    transcriptMsg.transcript()
-//            );
+
             webSocketService.sendTranscript(transcriptMsg);
         } catch (Exception e) {
             log.error("Failed to process transcript message from Kafka", e);
