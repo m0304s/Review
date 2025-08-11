@@ -9,7 +9,7 @@ import ForgotPasswordPage from "@/pages/ForgotPassword/ForgotPasswordPage";
 import RegisterPage from "@/pages/Register/RegisterPage";
 import OAuthCallbackPage from "@/pages/OAuthCallback/OAuthCallbackPage";
 // 로딩 페이지 import
-import InterviewLoadingPage from "@/pages/InterviewLoading/InterviewLoadingPage"; // 로딩 페이지
+import InterviewLoadingPage from "@/pages/InterviewGuide/components/InterviewLoadingOverlay"; // 로딩 페이지
 
 // 면접 준비 플로우 페이지 import
 import InterviewSetupPage from "@/pages/InterviewSetup/InterviewSetupPage";

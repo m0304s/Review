@@ -1,3 +1,4 @@
+// src/pages/InterviewGuide/components/InterviewGuideContent.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -10,13 +11,15 @@ import DeviceTestSection from './DeviceTestSection';
 import Button from '@/shared/components/Button';
 import apiClient from '@/shared/api/client';
 
+// ← ① 모달 오버레이(LoadingPage 로직을 모달화한 컴포넌트)
+import InterviewLoadingOverlay from './InterviewLoadingOverlay';
+
 // ---------- 공통 유틸 ----------
 function unwrap<T = any>(res: any): T {
   return 'data' in res ? res.data : res;
 }
 
 const SESSION_STORE_PREFIX = 'REVIEW_SESSION_';
-const LOADING_PATH = '/interview/loading';
 
 // 질문 생성(직무/인성) 타임아웃 확장 + 1회 재시도
 async function generateQuestionsWithRetry(interviewUuid: string) {
@@ -43,6 +46,7 @@ async function generateQuestionsWithRetry(interviewUuid: string) {
 
 // ---------- 세션에 저장할 타입 ----------
 interface StoredSessionData {
+  // 공통
   interviewUuid: string;
   interviewType: 'JOB' | 'TENACITY' | 'PT';
   recruitUuid?: string;
@@ -50,22 +54,25 @@ interface StoredSessionData {
   portfolioUuid?: string;
   scriptFileUuid?: string;
 
+  // 직무/인성
   interviewSetUuid?: string;
-  questions?: any[];
+  questions?: any[]; // 서버 응답 원본 보존
 
+  // PT
   ptInitial: {
     questionUuid?: string;
     title?: string | null;
     situation?: string | null;
   };
 
+  // 부가
   processingTimeMs?: number;
   createdAt: number;
 }
 
 type StoredPayload = StoredSessionData & {
-  ready: boolean;
-  nextQuery?: string;
+  ready: boolean;     // ← LoadingOverlay 폴링 기준
+  nextQuery?: string; // ← 이동 시 쿼리 문자열 (보조용)
 };
 
 // ---------- 뷰 ----------
@@ -91,10 +98,20 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 export default function InterviewGuideContent() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+
+  // 장비 준비 상태
   const [isReady, setIsReady] = useState(false);
 
+  // 오버레이/카운트다운 상태
+  const [loadingOpen, setLoadingOpen] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  // 세션 이동에 필요한 정보 캐싱
+  const [lastStorageKey, setLastStorageKey] = useState<string | null>(null);
+  const [lastInterviewUuid, setLastInterviewUuid] = useState<string | null>(null);
+
   // --- URL 파라미터 수집 ---
-  const typeParam = searchParams.get('type') || 'tech';
+  const typeParam = searchParams.get('type') || 'tech';        // 'tech' | 'behavioral' | 'presentation'
   const job = searchParams.get('jobName') || 'N/A';
   const company = searchParams.get('companyName') || 'N/A';
   const count = searchParams.get('count') || '5';
@@ -123,22 +140,12 @@ export default function InterviewGuideContent() {
   };
   const displayInterviewType = displayMap[typeParam] || typeParam;
 
+  // 초기 유입 파라미터 콘솔 확인(필요 최소)
   useEffect(() => {
-    console.log('[Guide] Params:', {
-      typeParam,
-      backendInterviewType,
-      job,
-      company,
-      count,
-      recruitUuid,
-      resumeUuid,
-      portfolioUuid,
-      scriptFileUuid,
-    });
-  }, [typeParam, backendInterviewType, job, company, count, recruitUuid, resumeUuid, portfolioUuid, scriptFileUuid]);
+    console.log('[Guide] params', { typeParam, backendInterviewType, job, company, count });
+  }, [typeParam, backendInterviewType, job, company, count]);
 
   const handleReadyChange = (ready: boolean) => {
-    console.log('[DeviceTest] ready:', ready);
     setIsReady(ready);
   };
 
@@ -157,16 +164,14 @@ export default function InterviewGuideContent() {
     if (portfolioUuid) payload.portfolioUuid = portfolioUuid;
     if (scriptFileUuid) payload.scriptFileUuid = scriptFileUuid;
 
-    console.log('>>> [Start] payload:', payload);
-
     try {
       // 1) 시작 호출
       const startRaw = await apiClient.post('/api/interview/start', payload, { withCredentials: true });
       const start = unwrap(startRaw);
-      console.log('>>> [Start] 응답:', start);
-
       const interviewUuid: string | undefined = start?.result?.interviewUuid;
       if (!interviewUuid) throw new Error('interviewUuid 없음');
+
+      setLastInterviewUuid(interviewUuid);
 
       // 공통 저장 객체
       const baseSession: StoredSessionData = {
@@ -181,42 +186,43 @@ export default function InterviewGuideContent() {
       };
 
       const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
+      setLastStorageKey(storageKey);
+
+      // 이동 시 사용할 쿼리(Guide → Session)
       const nextQuery =
         `?type=${encodeURIComponent(typeParam)}&job=${encodeURIComponent(job)}&company=${encodeURIComponent(company)}&count=${encodeURIComponent(count)}` +
         `&storeKey=${encodeURIComponent(storageKey)}&interviewUuid=${encodeURIComponent(interviewUuid)}`;
 
       if (isPT) {
-        // PT: start 응답만으로 준비 완료 → ready:true 저장
-        baseSession.ptInitial = {
-          questionUuid: start?.result?.questionUuid ?? undefined,
-          title: start?.result?.title ?? null,
-          situation: start?.result?.situation ?? null,
-        };
-
+        // 2-A) PT: start 응답에 초기 발표 질문 정보 동봉 → 곧바로 ready:true
         const sessionToSave: StoredPayload = {
           ...baseSession,
+          ptInitial: {
+            questionUuid: start?.result?.questionUuid ?? undefined,
+            title: start?.result?.title ?? null,
+            situation: start?.result?.situation ?? null,
+          },
           ready: true,
           nextQuery,
         };
-
         sessionStorage.setItem(storageKey, JSON.stringify(sessionToSave));
-        console.log('>>> [PT] 저장 완료: key =', storageKey, sessionToSave);
+        console.log('>>> [PT] 저장 완료:', { storageKey, interviewUuid });
 
-        // 질문 요청 후 즉시 Loading 이동
-        navigate(LOADING_PATH, { state: { storeKey: storageKey, countdownSec: 5 }, replace: true });
+        // 오버레이 열기 (prewait+polling → onReady)
+        setLoadingOpen(true);
       } else {
-        // 직무/인성: 질문 생성은 비동기 처리
+        // 2-B) 직무/인성: 질문 생성 호출 전 placeholder 저장
         const placeholder: StoredPayload = {
           ...baseSession,
           ready: false,
           nextQuery,
         };
         sessionStorage.setItem(storageKey, JSON.stringify(placeholder));
-        console.log('>>> [Q] placeholder 저장: key =', storageKey, placeholder);
+        console.log('>>> [Q] placeholder 저장:', { storageKey, interviewUuid });
 
+        // 질문 생성 비동기
         generateQuestionsWithRetry(interviewUuid)
           .then((qRes) => {
-            console.log('>>> [Q] 응답:', qRes);
             const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
             const questions: any[] = qRes?.result?.questions ?? [];
             const processingTimeMs: number | undefined = qRes?.result?.processingTimeMs;
@@ -230,20 +236,47 @@ export default function InterviewGuideContent() {
               nextQuery,
             };
             sessionStorage.setItem(storageKey, JSON.stringify(finalized));
-            console.log('>>> [Q] 최종 저장(ready:true): key =', storageKey, finalized);
+            console.log('>>> [Q] 최종 저장(ready:true):', { storageKey, interviewUuid, qLen: finalized.questions?.length ?? 0 });
           })
           .catch((e) => {
             console.error('XXX [Error] 질문 생성 실패:', e);
+            // 실패 시에도 Overlay가 타임아웃 후 onReady(null)로 넘어가 5초 카운트다운 → 세션으로 이동합니다.
           });
 
-        // 질문 요청 후 즉시 Loading 이동
-        navigate(LOADING_PATH, { state: { storeKey: storageKey, countdownSec: 5 }, replace: true });
+        // 오버레이 열기 (prewait+polling → onReady)
+        setLoadingOpen(true);
       }
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
       alert('면접 세션 생성에 실패했습니다.');
     }
   };
+
+  // Overlay에서 ready 감지/타임아웃 시 호출 → 모달 닫고 5초 카운트다운 시작
+  const handleOverlayReady = () => {
+    setLoadingOpen(false);
+    setCountdown(5);
+  };
+
+  // 5초 카운트다운 → /interview/session 이동
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown === 0) {
+      // 세션 페이지에서는 storeKey로 sessionStorage에서 로드하여 사용
+      const qs =
+        `/interview/session?type=${encodeURIComponent(typeParam)}&job=${encodeURIComponent(job)}&company=${encodeURIComponent(company)}&count=${encodeURIComponent(
+          count
+        )}` +
+        (lastStorageKey ? `&storeKey=${encodeURIComponent(lastStorageKey)}` : '') +
+        (lastInterviewUuid ? `&interviewUuid=${encodeURIComponent(lastInterviewUuid)}` : '');
+
+      console.log('>>> [Navigate] 이동:', qs);
+      navigate(qs, { replace: true });
+      return;
+    }
+    const id = setTimeout(() => setCountdown((v) => (v == null ? null : v - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [countdown, navigate, typeParam, job, company, count, lastStorageKey, lastInterviewUuid]);
 
   return (
     <main className="px-4 py-10">
@@ -288,7 +321,7 @@ export default function InterviewGuideContent() {
             </div>
 
             <div className="mt-4">
-              <Button onClick={handleStartInterview} disabled={!isReady} size="lg" className="w-full md:w-auto">
+              <Button onClick={handleStartInterview} disabled={!isReady || !!countdown} size="lg" className="w-full md:w-auto">
                 <Play className="mr-2" />
                 {isReady ? '면접 시작하기' : '장비 확인 필요'}
               </Button>
@@ -303,6 +336,32 @@ export default function InterviewGuideContent() {
           </div>
         </Section>
       </div>
+
+      {/* ② Loading 오버레이 (prewait 5s + polling → onReady) */}
+      <InterviewLoadingOverlay
+        open={loadingOpen}
+        storeKey={lastStorageKey ?? ''}
+        minPrewaitMs={5000}
+        onReady={handleOverlayReady}
+      />
+
+      {/* ③ Guide 쪽 카운트다운 모달 */}
+      {countdown !== null && (
+        <div className="fixed inset-0 bg-gray-900/80 flex items-center justify-center z-[1100]">
+          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center text-white">
+            <p className="text-3xl font-semibold mb-4">잠시 후 면접이 시작됩니다.</p>
+            <motion.p
+              key={countdown}
+              initial={{ scale: 1.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5 }}
+              className="text-9xl font-bold"
+            >
+              {countdown}
+            </motion.p>
+          </motion.div>
+        </div>
+      )}
     </main>
   );
 }
