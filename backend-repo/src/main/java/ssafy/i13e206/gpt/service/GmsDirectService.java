@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import reactor.core.publisher.Mono;
 import ssafy.i13e206.feedback.dto.ModelAnswerResult;
-import ssafy.i13e206.feedback.dto.FeedbackSource;
+import ssafy.i13e206.feedback.dto.FeedbackSourceDto;
 import ssafy.i13e206.files.entity.Portfolio;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.files.entity.ScriptFile;
@@ -275,24 +275,7 @@ public class GmsDirectService {
         %s
         
         === 지원자 제출 자료 (이력서/포트폴리오 등) ===
-        [OCR_START]
         %s
-        [OCR_END]
-        
-        [라벨 → sourceType 매핑 규칙(반드시 준수)]
-        - "이력서 내용:" 으로 시작하는 블록의 인용은 sourceType="resume"
-        - "포트폴리오 내용:" 으로 시작하는 블록의 인용은 sourceType="portfolio"
-        - "답변 스크립트 내용:" 으로 시작하는 블록의 인용은 sourceType="scriptFile"
-        - 위 세 라벨 중 문서에 존재하지 않는 섹션은 절대 인용하지 말 것.
-        - 허용되는 sourceType 화이트리스트: "resume", "portfolio", "scriptFile" (소문자)
-                        
-        [인용(citedContent) 규칙(강제)]
-        1) 반드시 위 OCR 요약의 '원문 일부를 정확히' 발췌한 substring일 것.
-            - 재구성/요약/의역 금지. 단, 앞뒤 공백 또는 줄바꿈 최소 정리는 허용.
-            - 인용 길이 권장: 10~80자.
-        2) feedbackSources 는 최대 3개까지. 가능하면 서로 다른 sourceType을 우선 선택.
-        3) 존재하지 않는 섹션(예: 해당 라벨이 아예 없음)이나 비어 있는 섹션은 인용 금지.
-        
 
         === 직무/채용 맥락 ===
         %s
@@ -306,6 +289,16 @@ public class GmsDirectService {
         - 지원자의 전사본에서 **강점은 살리고, 누락된 핵심은 보완**하여 제시
         - 반드시 아래 JSON 형식으로만 응답해야 하며, 다른 설명은 포함하지 마세요.
         - JSON 외 다른 텍스트를 절대 출력하지 마세요.
+        
+        === 인용(feedbackSources) 작성 규칙 ===
+        **[DO] 반드시 지켜야 할 것:**
+        - `sourceType`은 `resume`, `portfolio`, `scriptFile` 중 하나여야 합니다.
+        - `citedContent`는 **[제출 자료 원문 (OCR)]** 에서 가져온 **정확한 부분 문자열(exact substring)**이어야 합니다. (요약, 변경, 재구성 절대 금지)
+        - `citedContent`는 "이력서 내용:", "포트폴리오 내용:", "답변 스크립트 내용:" 이라는 **라벨 바로 뒤의 텍스트**에서 가져와야 합니다.
+        **[DON'T] 절대 하지 말아야 할 것:**
+        - 원문에 없는 내용을 상상해서 인용하지 마세요.
+        - **"내용 없음", "아무것도 한게 없습니다", "작성하지 않음", "해당 사항 없음"** 등 의미 없는 내용은 절대 인용하지 마세요.
+       - OCR 자료에 해당 섹션(e.g., 포트폴리오)이 아예 없거나, 내용이 위와 같이 무의미할 경우, 해당 `sourceType`의 인용 객체는 `feedbackSources` 배열에 **포함시키지 마세요.**
         
         [출력 형식 예시]
         {
@@ -490,22 +483,25 @@ public class GmsDirectService {
             JsonNode root = objectMapper.readTree(cleanedJson);
 
             String answer = root.path("modelAnswer").asText("").trim();
-            List<FeedbackSource> sources = new ArrayList<>();
+
+            List<FeedbackSourceDto> sources = new ArrayList<>();
             JsonNode sourcesNode = root.path("feedbackSources");
 
             if (sourcesNode.isArray()) {
                 for (JsonNode sourceNode : sourcesNode) {
-                    sources.add(
-                            FeedbackSource.builder()
-                                    .sourceType(sourceNode.path("sourceType").asText())
-                                    .citedContent(sourceNode.path("citedContent").asText())
-                                    .build()
-                    );
+                    String type = sourceNode.path("sourceType").asText();
+                    String cited = sourceNode.path("citedContent").asText();
+
+                    // (선택) 화이트리스트 필터링
+                    if (!type.isEmpty() && !cited.isEmpty()) {
+                        sources.add(new FeedbackSourceDto(type, cited));
+                    }
                 }
             }
+
             return ModelAnswerResult.builder()
                     .modelAnswer(answer)
-                    .feedbackSources(sources)
+                    .feedbackSources(sources)   // ✅ DTO 리스트
                     .build();
         } catch (Exception e) {
             log.warn("모범답안 JSON 파싱 실패: {}", e.getMessage());
