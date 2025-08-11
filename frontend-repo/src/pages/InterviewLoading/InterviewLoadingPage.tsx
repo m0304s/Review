@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Brain, MessageSquare, Target, TrendingUp, Users, CheckCircle } from 'lucide-react';
+import { Brain } from 'lucide-react';
 
 type RouteState = {
   storeKey?: string;          // REVIEW_SESSION_<uuid>
@@ -117,35 +117,11 @@ const InterviewLoadingPage: React.FC = () => {
   const payloadRef = useRef<StoredPayload | null>(null);
   const firstSeenRef = useRef<boolean>(false); // 최초 감지 로그용
 
-  // === UI 상태(그대로 유지) ===
-  const [currentTip, setCurrentTip] = useState(0);
-  const [animationPhase, setAnimationPhase] = useState(0);
+  // 스캔 진행률 애니메이션
   const [scanProgress, setScanProgress] = useState(0);
-
-  const interviewTips = useMemo(
-    () => [
-      { icon: <Brain className="w-5 h-5" />, title: '💡 면접 꿀팁', message: 'STAR 기법으로 경험을 구체적으로 설명해보세요' },
-      { icon: <MessageSquare className="w-5 h-5" />, title: '🎯 답변 전략', message: '질문 뒤 3초 생각 정리도 충분히 괜찮습니다' },
-      { icon: <Target className="w-5 h-5" />, title: '🔥 자신감 UP', message: '자연스러운 아이컨택으로 대화하듯 답변하세요' },
-      { icon: <TrendingUp className="w-5 h-5" />, title: '📈 성장 마인드', message: '실패도 배움으로 연결해 성장 포인트를 강조하세요' },
-      { icon: <Users className="w-5 h-5" />, title: '🤝 소통 능력', message: '팀워크 경험을 구체적 사례와 함께 어필하세요' },
-      { icon: <CheckCircle className="w-5 h-5" />, title: '✨ 마무리 인사', message: '마지막 역질문으로 관심과 의지를 보여주세요' },
-    ],
-    []
-  );
-
-  useEffect(() => {
-    const a = setInterval(() => setCurrentTip((p) => (p + 1) % interviewTips.length), 2500);
-    return () => clearInterval(a);
-  }, [interviewTips.length]);
 
   useEffect(() => {
     const id = setInterval(() => setScanProgress((p) => (p >= 100 ? 0 : p + 2)), 50);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const id = setInterval(() => setAnimationPhase((p) => (p + 1) % 4), 800);
     return () => clearInterval(id);
   }, []);
 
@@ -259,93 +235,31 @@ const InterviewLoadingPage: React.FC = () => {
     return () => clearTimeout(id);
   }, [phase, count, countdownDefault, navigate, log]);
 
-  const statusText =
-    phase === 'prewait'
-      ? '준비를 시작합니다...'
-      : phase === 'polling'
-      ? '질문을 생성하고 있습니다...'
-      : `곧 세션이 시작됩니다 (${count}s)`;
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 flex items-center justify-center p-4">
-      {/* 배경/애니메이션 기존 유지 */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-indigo-200/30 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-indigo-300/20 rounded-full blur-3xl animate-pulse delay-1000" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-100/40 rounded-full blur-3xl animate-pulse delay-2000" />
+    <div className="min-h-screen relative flex items-center justify-center">
+      {/* 배경 영상 */}
+      <div className="absolute inset-0 z-0">
+        <video 
+          className="w-full h-full object-cover blur-sm" 
+          autoPlay 
+          loop 
+          muted
+          playsInline
+        >
+          <source src="https://interview-ai-e206.s3.ap-northeast-2.amazonaws.com/%EB%A1%9C%EB%94%A9+%EC%98%81%EC%83%81/kling_20250807_Image_to_Video_A_man_in_a_3812_0.mp4" type="video/mp4" />
+        </video>
       </div>
+      
+      {/* 어둡게 오버레이 */}
+      <div className="absolute inset-0 bg-black/40 z-10" />
 
-      <div className="relative z-10 text-center max-w-lg mx-auto">
-        {/* 카드 + 진행 텍스트 */}
-        <div className="mb-8">
-          <div className="relative mx-auto w-48 h-32 mb-6">
-            <div className="absolute inset-0 bg-white border-2 border-indigo-200 rounded-lg shadow-lg rotate-2 opacity-30" />
-            <div className="absolute inset-0 bg-white border-2 border-indigo-200 rounded-lg shadow-lg -rotate-1 opacity-50 translate-x-1 translate-y-1" />
-            <div className="relative bg-white border-2 border-indigo-300 rounded-lg shadow-xl overflow-hidden">
-              <div className="bg-indigo-50 p-3 border-b border-indigo-100">
-                <div className="flex items-center space-x-2">
-                  <Brain className="w-4 h-4 text-indigo-600" />
-                  <div className="text-xs text-indigo-700 font-medium">
-                    {phase === 'countdown' ? '세션 준비 완료' : '질문 생성/분석 중'}
-                  </div>
-                </div>
-              </div>
-              <div className="p-4 space-y-2">
-                <div className="h-2 bg-gray-200 rounded w-full" />
-                <div className="h-2 bg-gray-200 rounded w-4/5" />
-                <div className="h-2 bg-gray-200 rounded w-3/4" />
-                <div className="h-2 bg-gray-200 rounded w-5/6" />
-                <div className="h-2 bg-gray-200 rounded w-2/3" />
-              </div>
-              <div
-                className="absolute left-0 w-full h-1 bg-gradient-to-r from-transparent via-indigo-500 to-transparent opacity-70 transition-all duration-100"
-                style={{ top: `${(scanProgress / 100) * 100 + 10}%`, boxShadow: '0 0 10px rgba(99,102,241,.8)' }}
-              />
-              <div
-                className="absolute left-0 top-0 w-full bg-indigo-100/30 transition-all duration-100"
-                style={{ height: `${(scanProgress / 100) * 100}%` }}
-              />
-            </div>
-          </div>
+      {/* 컨텐츠 */}
+      <div className="relative z-20 text-center">
+        {/* 카드 */}
+      
 
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">AI Interview Coach</h1>
-          <p className="text-indigo-600 text-lg">{statusText}</p>
-        </div>
-
-        {/* 점프 점 + 팁 카드 (유지) */}
-        <div className="mb-8">
-          <div className="flex items-center justify-center space-x-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className={`w-3 h-3 rounded-full bg-gradient-to-r from-indigo-400 to-indigo-600 transition-all duration-500 ${
-                  animationPhase === i % 4 ? 'animate-bounce scale-125' : 'opacity-50'
-                }`}
-                style={{ animationDelay: `${i * 200}ms` }}
-              />
-            ))}
-          </div>
-          <p className="text-sm text-indigo-500 mt-4">AI가 당신의 데이터를 꼼꼼히 분석하고 있습니다</p>
-        </div>
-
-        <div className="w-full max-w-md mx-auto bg-white/80 backdrop-blur-sm border border-indigo-200 rounded-2xl p-6 shadow-xl">
-          <div className="flex items-start space-x-4 min-h-[80px]">
-            <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-r from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center">
-              {interviewTips[currentTip].icon}
-            </div>
-            <div className="flex-1 text-left flex flex-col justify-center">
-              <h3 className="text-indigo-600 font-semibold text-base mb-2">{interviewTips[currentTip].title}</h3>
-              <p className="text-gray-700 text-sm leading-relaxed">{interviewTips[currentTip].message}</p>
-            </div>
-          </div>
-          <div className="flex justify-center space-x-2 mt-6">
-            {interviewTips.map((_, idx) => (
-              <div key={idx} className={`w-2 h-2 rounded-full transition-all duration-300 ${idx === currentTip ? 'bg-indigo-500 scale-125' : 'bg-indigo-200'}`} />
-            ))}
-          </div>
-        </div>
-
-        <p className="text-indigo-400 text-sm mt-6">잠시만 기다려주세요. 곧 면접이 시작됩니다.</p>
+        {/* 텍스트 */}
+        <h1 className="text-3xl font-bold text-white mb-2">준비를 시작합니다</h1>
       </div>
     </div>
   );
