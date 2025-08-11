@@ -15,6 +15,7 @@ import InterviewGuidePage from "@/pages/InterviewGuide/InterviewGuidePage";
 // 결과 관련 페이지 import
 import ResultsListPage from "@/pages/ResultsList/ResultsListPage"; // 결과 목록 페이지
 import ResultDetailPage from "@/pages/ResultDetail/ResultDetailPage"; // 결과 상세 페이지
+import StepByStepFeedbackPage from "@/pages/ResultDetail/StepByStepFeedbackPage"; // 단계별 피드백 페이지
 //  404 NotFound 페이지 import
 import NotFoundPage from "@/pages/NotFound/NotFoundPage";
 
@@ -49,10 +50,11 @@ function App() {
         {/* 결과(Results) 관련 라우트 */}
         <Route path="/results" element={<ResultsListPage />} />
         <Route path="/results/:id" element={<ResultDetailPage />} />
+        <Route path="/results/:id/feedback" element={<StepByStepFeedbackPage />} />
 
         <Route
         path="/dev/completion"
-        element={<CompletionScreen resultId={'demo-result-id'} interviewType={'behavioral'} />}
+        element={<CompletionScreen resultId={'demo-result-id'} interviewType={'behavioral'} answerAttemptIds={['attempt1', 'attempt2', 'attempt3']} />}
       />
 
         {/* 필요시 404 NotFound 등 추가 */}

@@ -14,7 +14,7 @@ import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
-import { connectWebSocket } from '@/pages/InterviewSession/hooks/useWebSocket';
+import { useWebSocketStore } from '@/shared/store/websocketStore';
 
 // 질문/꼬리질문 전개 유틸
 type BaseQ = { id?: string | number; question: string };
@@ -149,9 +149,10 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const navigate = useNavigate();
   const [isConfirming, setIsConfirming] = useState(false);
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
+  const [answerAttemptIds, setAnswerAttemptIds] = useState<string[]>([]); // WebSocket에서 받은 answerAttemptId들
 
   const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
-  const wsClientRef = useRef<any>(null);
+  const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -220,30 +221,30 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
   }, [interviewUuidParam, interviewUuid]);
 
-  // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 면접 전체 동안 유지
+  // WebSocket에서 분석 결과를 받았을 때 answerAttemptId 수집
+  const handleAnalysisResult = (answerAttemptId: string) => {
+    console.log('📊 answerAttemptId 수집:', answerAttemptId);
+    setAnswerAttemptIds(prev => {
+      const newIds = !prev.includes(answerAttemptId) ? [...prev, answerAttemptId] : prev;
+      console.log('📊 현재 수집된 answerAttemptIds:', newIds);
+      return newIds;
+    });
+  };
+
+  // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지
   useEffect(() => {
-    // 질문이 있고 면접이 시작 상태이며 아직 WebSocket이 연결되지 않았을 때만 연결
-    if (questions.length > 0 && step === 'answering' && !wsClientRef.current) {
-      console.log('🔌 면접 시작 전 - WebSocket 연결 중...');
-      wsClientRef.current = connectWebSocket();
+    // 질문이 있고 면접이 시작 상태일 때 WebSocket 연결
+    if (questions.length > 0 && step === 'answering') {
+      console.log('🔌 면접 시작 - 전역 WebSocket 연결');
+      connectWebSocket(handleAnalysisResult);
     }
 
-    // 면접 완료 시 WebSocket 연결 해제
-    if (step === 'complete' && wsClientRef.current) {
-      console.log('🔌 면접 완료 - WebSocket 연결 해제');
-      wsClientRef.current.deactivate?.();
-      wsClientRef.current = null;
-    }
-
-    // 컴포넌트 언마운트 시 WebSocket 연결 해제
+    // 컴포넌트 언마운트 시 콜백만 제거 (연결은 유지)
     return () => {
-      if (wsClientRef.current) {
-        console.log('🔌 컴포넌트 언마운트 - WebSocket 연결 해제');
-        wsClientRef.current.deactivate?.();
-        wsClientRef.current = null;
-      }
+      console.log('🔌 InterviewSession 언마운트 - 콜백 제거 (연결 유지)');
+      removeCallback(handleAnalysisResult);
     };
-  }, [questions.length, step]); // 질문 로드와 면접 단계에만 의존
+  }, [questions.length, step, connectWebSocket, removeCallback]);
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
@@ -353,7 +354,13 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   };
 
   if (interviewType === 'presentation') return <PTInterviewLayout />;
-  if (step === 'complete') return <CompletionScreen resultId={resultId} interviewType={interviewType} />;
+  if (step === 'complete') {
+    console.log('🔍 InterviewSession - CompletionScreen으로 전달하는 데이터:');
+    console.log('  - resultId:', resultId);
+    console.log('  - interviewType:', interviewType);
+    console.log('  - answerAttemptIds:', answerAttemptIds);
+    return <CompletionScreen resultId={resultId} interviewType={interviewType} answerAttemptIds={answerAttemptIds} />;
+  }
 
   const renderContent = () => {
     if (step === 'loading' || questions.length === 0) {

@@ -22,7 +22,7 @@ function parseJwt(token: string) {
   }
 }
 
-export function connectWebSocket(): Client {
+export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) => void): Client {
   // 1) 토큰 꺼내오기
   
   const { accessToken, userId } = useAuthStore.getState();
@@ -83,7 +83,11 @@ export function connectWebSocket(): Client {
           (message: IMessage) => {
             const result = JSON.parse(message.body);
             console.log('📊 분석 결과 수신:', result);
-            // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
+            
+            // answerAttemptId 추출하여 콜백 호출
+            if (result.answerAttemptId && onAnalysisResult) {
+              onAnalysisResult(result.answerAttemptId);
+            }
           }
         );
         console.log('✅ 분석 결과 구독 성공:', analysisSubscription.id);

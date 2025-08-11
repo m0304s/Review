@@ -1,5 +1,3 @@
-'use client';
-
 import { useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import Header from '@/shared/layout/Header';
@@ -9,10 +7,17 @@ import { PartyPopper, BarChart3 } from 'lucide-react';
 interface CompletionScreenProps {
   resultId: string | null;
   interviewType: string;
+  answerAttemptIds: string[]; // WebSocket으로 받은 answerAttemptId 배열
 }
 
-export default function CompletionScreen({ resultId, interviewType }: CompletionScreenProps) {
+export default function CompletionScreen({ resultId, interviewType, answerAttemptIds }: CompletionScreenProps) {
   const navigate = useNavigate();
+
+  // 디버그: 프롭스 확인
+  console.log('🔍 CompletionScreen 렌더링 - 받은 props:');
+  console.log('  - resultId:', resultId);
+  console.log('  - interviewType:', interviewType);
+  console.log('  - answerAttemptIds:', answerAttemptIds);
 
   const interviewTypeMap: Record<string, string> = {
     behavioral: '인성',
@@ -22,9 +27,19 @@ export default function CompletionScreen({ resultId, interviewType }: Completion
   const koreanInterviewType = interviewTypeMap[interviewType] || interviewType;
 
   const handleNavigateToResult = () => {
-    if (resultId) {
-      navigate(`/results/${resultId}?type=${koreanInterviewType}&fromInterview=true`);
+    console.log('🔍 CompletionScreen - 라우팅 디버그 정보:');
+    console.log('  - resultId:', resultId);
+    console.log('  - answerAttemptIds:', answerAttemptIds);
+    console.log('  - answerAttemptIds.length:', answerAttemptIds?.length);
+    
+    if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
+      // answerAttemptIds를 URL 파라미터로 전달
+      const attemptIdsParam = answerAttemptIds.join(',');
+      const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}`;
+      console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
+      navigate(targetUrl);
     } else {
+      console.log('  → 결과 목록으로 이동 (조건 불충족)');
       navigate('/results');
     }
   };
