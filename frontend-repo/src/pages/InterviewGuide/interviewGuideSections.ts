@@ -1,34 +1,39 @@
-import { ShieldCheck, Video, Mic, Network, Cpu, Info } from 'lucide-react';
+import { Camera, ShieldCheck, Lightbulb } from 'lucide-react';
+import React from 'react';
 
-export const guideSections = [
+interface GuideSection {
+  icon: React.ElementType;
+  title: string;
+  items: string[];
+}
+
+export const guideSections: GuideSection[] = [
   {
-    title: '최적의 환경 구성',
+    icon: Camera,
+    title: '장비 및 환경 점검',
+    items: [
+      '웹캠과 마이크가 정상적으로 작동하는지 확인해주세요.',
+      '조용하고 밝은 장소에서 면접을 진행해주세요.',
+      '안정적인 인터넷 연결을 유지해주세요.',
+    ],
+  },
+  {
     icon: ShieldCheck,
+    title: '면접 진행 유의사항',
     items: [
-      '조용하고 방해받지 않는 공간에서 면접을 진행하세요.',
-      '안정적인 인터넷 연결을 확인하고, 유선 연결을 권장합니다.',
-      '웹캠과 마이크가 정상적으로 작동하는지 미리 테스트하세요.',
-      '면접 중에는 불필요한 프로그램은 모두 종료해주세요.',
+      '각 질문에 대한 답변 시간은 60초입니다.',
+      '시간이 초과되면 답변이 자동 종료되고 다음 질문으로 넘어갑니다.',
+      '답변을 마치면 "다음 질문으로" 버튼을 눌러주세요.',
+      '면접을 중단하고 싶을 경우 "면접 종료" 버튼을 누를 수 있습니다.',
     ],
   },
   {
-    title: '웹캠 및 마이크 설정',
-    icon: Video,
+    icon: Lightbulb,
+    title: '좋은 답변을 위한 팁',
     items: [
-      '얼굴이 화면 중앙에 잘 보이도록 웹캠 각도를 조절하세요.',
-      '배경이 깔끔하고 단정한지 확인하세요.',
-      '마이크는 입과 적절한 거리를 유지하여 목소리가 선명하게 들리도록 하세요.',
-      '주변 소음이 녹음되지 않도록 마이크 감도를 조절하세요.',
-    ],
-  },
-  {
-    title: 'AI 면접 진행 안내',
-    icon: Info,
-    items: [
-      '질문을 잘 듣고, 핵심을 파악하여 명확하게 답변하세요.',
-      '자신감 있고, 긍정적인 태도로 면접에 임하세요.',
-      '답변 시간은 각 질문마다 제한이 있으니, 시간을 잘 분배하세요.',
-      '모든 질문에 성실하게 답변하여 좋은 인상을 남기세요.',
+      '질문의 핵심을 파악하고, 두괄식으로 답변을 시작해보세요.',
+      '자신의 경험과 역량을 구체적인 예시와 함께 설명해주세요.',
+      '자신감 있고 명확한 목소리로 답변해주세요.',
     ],
   },
 ];

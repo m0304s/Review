@@ -4,8 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Camera, Mic, Check, AlertTriangle } from 'lucide-react';
 
-import Button from '@/shared/components/Button';
-
 const DeviceStatus = ({ label, status }: { label: string; status: 'ok' | 'error' | 'checking' }) => (
   <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
     <div className="flex items-center">
