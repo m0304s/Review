@@ -38,23 +38,6 @@ public class FileController {
         boolean hasResume = false;
         List<FileResponseDto> uploadedFiles = new ArrayList<>();
 
-
-        for (int i = 0; i < files.size(); i++){
-            String typeStr = fileTypes.get(i);
-            FileType fileType = FileType.valueOf(typeStr.toUpperCase());
-
-            if (fileType == FileType.RESUME) {
-                hasResume = true;
-            }
-
-            if (!hasResume) {
-                return ResponseEntity
-                        .status(HttpStatus.BAD_REQUEST)
-                        .body(ApiResponse.error(400, "이력서 파일은 필수입니다."));
-            }
-        }
-
-
         for (int i = 0; i < files.size(); i++) {
             MultipartFile file = files.get(i);
             String typeStr = fileTypes.get(i);
