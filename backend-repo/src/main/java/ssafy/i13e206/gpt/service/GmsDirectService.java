@@ -276,7 +276,7 @@ public class GmsDirectService {
         
         === 지원자 제출 자료 (OCR) ===
         %s
-       
+      
         === 직무/채용 맥락 ===
         %s
         
