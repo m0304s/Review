@@ -18,6 +18,7 @@ import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import apiClient from '@/shared/api/client';
+import { getFeedbackAPI } from '@/shared/api/results';
 
 // 질문/꼬리질문 전개 유틸
 type BaseQ = { id?: string | number; question: string };
@@ -63,6 +64,7 @@ function expandQuestions(qs: FullQ[]): ExpandedQ[] {
 interface InterviewSessionProps {
   interviewType: string;
   sessionId: string;
+  initialAttemptIds?: string[];
 }
 
 // ② 상태/리듀서
@@ -156,7 +158,7 @@ const InterviewerPanel = ({ question, time }: { question: string; time: number }
   );
 };
 
-export default function InterviewSession({ interviewType, sessionId }: InterviewSessionProps) {
+export default function InterviewSession({ interviewType, sessionId, initialAttemptIds }: InterviewSessionProps) {
   const mySessionId = sessionId;
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
   const navigate = useNavigate();
@@ -183,6 +185,47 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
   const interviewUuidParam = searchParams.get('interviewUuid');
+  const isRetryMode = Array.isArray(initialAttemptIds) && initialAttemptIds.length > 0;
+
+  // 재시도 진입 시 전달된 attemptIds 로그 (필요 시 추후 로직에 활용)
+  useEffect(() => {
+    if (initialAttemptIds && initialAttemptIds.length > 0) {
+      console.log('🔁 재시도 진입 - 전달된 attemptIds:', initialAttemptIds);
+    }
+  }, [initialAttemptIds]);
+
+  // 재시도 모드인 경우, attemptIds의 피드백에서 질문 텍스트를 가져와 질문 리스트 생성 후 answering 상태로 진입
+  useEffect(() => {
+    if (!isRetryMode) return;
+    if (questions.length > 0 || step === 'answering') return;
+    (async () => {
+      try {
+        const targetIds = initialAttemptIds!.slice(0, 3);
+        const feedbacks = await Promise.all(
+          targetIds.map(async (id) => {
+            try {
+              const res: any = await getFeedbackAPI(id);
+              return res?.result || res;
+            } catch (e) {
+              console.warn('피드백 로드 실패, placeholder 사용:', id, e);
+              return null;
+            }
+          })
+        );
+
+        const items: ExpandedQ[] = targetIds.map((id, idx) => ({
+          id,
+          question: feedbacks[idx]?.question || feedbacks[idx]?.title || (idx === 0 ? '본질문 (재시도)' : `꼬리질문 ${idx} (재시도)`),
+          kind: idx === 0 ? 'main' : 'follow',
+          parentId: idx === 0 ? undefined : targetIds[0],
+          followIndex: idx === 0 ? undefined : idx,
+        }));
+        dispatch({ type: 'LOAD_QUESTIONS', payload: items });
+      } catch (e) {
+        console.error('재시도 질문 구성 실패:', e);
+      }
+    })();
+  }, [isRetryMode, initialAttemptIds, questions.length, step]);
 
   // ✅ 녹화 시작 뮤테이션 수정
   const startRecordingMutation = useMutation({
@@ -386,14 +429,16 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     if (questions.length === 0 || step !== 'answering') return;
 
     const currentQuestion = questions[currentQuestionIndex];
-    const questionId = currentQuestion?.id;
+    const questionId = currentQuestion?.id?.toString();
 
-    if (!questionId) {
-      console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 ID가 없어 세션을 시작할 수 없습니다.`);
+    // 재시도 모드면 attemptIds로 세션 참여, 아니면 기존 questionId 사용
+    const retrySessionId = isRetryMode ? initialAttemptIds![currentQuestionIndex] : null;
+    const newSessionId = (retrySessionId || questionId)?.toString();
+
+    if (!newSessionId) {
+      console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 세션ID를 계산할 수 없습니다.`);
       return;
     }
-
-    const newSessionId = questionId.toString();
     const sessionManager = async () => {
       try {
         if (session) {

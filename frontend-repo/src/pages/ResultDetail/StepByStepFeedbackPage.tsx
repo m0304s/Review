@@ -162,9 +162,19 @@ export default function StepByStepFeedbackPage() {
     }
   };
 
-  // 재시도하기 (면접 페이지로 이동)
+  // 재시도하기: 현재 URL의 attemptIds, count, 면접 타입을 그대로 들고 세션으로 이동
   const handleRetry = () => {
-    navigate('/interview');
+    const typeParam = interviewData?.interviewType || 'general';
+    const attemptIdsRaw = searchParams.get('attemptIds') || '';
+    const countRaw = searchParams.get('count') || '';
+
+    const params = new URLSearchParams();
+    params.set('type', typeParam);
+    if (interviewUuid) params.set('interviewUuid', interviewUuid);
+    if (attemptIdsRaw) params.set('attemptIds', attemptIdsRaw);
+    if (countRaw) params.set('count', countRaw);
+
+    navigate(`/interview/session?${params.toString()}`);
   };
 
   // 다음으로 넘어가기 (결과 목록으로 이동)
