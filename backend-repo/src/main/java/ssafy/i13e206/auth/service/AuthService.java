@@ -149,6 +149,10 @@ public class AuthService {
         if (!userRepository.existsByEmail(email)) {
             throw new IllegalArgumentException("가입되지 않은 이메일입니다.");
         }
+        User user = userRepository.findByEmail(email);
+        if (user.getLocalLogin() == null) {
+            throw new IllegalArgumentException("소셜 로그인 사용자는 비밀번호를 찾을 수 없습니다.");
+        }
 
         String code = createKey();
         MimeMessage message = createMessage(email, code);
