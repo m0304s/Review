@@ -9,5 +9,5 @@ import java.util.List;
 @Builder
 public class ModelAnswerResult {
     private String modelAnswer;
-    private List<FeedbackSource> feedbackSources;
+    private List<FeedbackSourceDto> feedbackSources;
 }

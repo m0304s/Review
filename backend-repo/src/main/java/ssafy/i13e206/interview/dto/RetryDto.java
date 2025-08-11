@@ -1,7 +1,6 @@
 package ssafy.i13e206.interview.dto;
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import ssafy.i13e206.feedback.dto.FeedbackSourceDto;
+import ssafy.i13e206.feedback.dto.ModelAnswerResult;
 
 import java.util.List;
 
@@ -11,5 +10,8 @@ public record RetryDto(
         List<ExpressionDto> expressions, // 표정 분석 결과
         String transcript, // 전체 전사 내용
         List<SegmentDto> segments, // 문장별 분석 결과
-        String modelAnswer//모범답안
-) {}
+        String modelAnswer,
+
+        List<FeedbackSourceDto> feedbackSources
+) {
+}

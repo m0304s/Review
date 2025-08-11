@@ -6,7 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ssafy.i13e206.company.entity.Recruit;
+import ssafy.i13e206.feedback.dto.FeedbackSourceDto;
 import ssafy.i13e206.feedback.entity.Feedback;
+import ssafy.i13e206.feedback.entity.FeedbackSource;
 import ssafy.i13e206.files.constant.FileType;
 import ssafy.i13e206.files.entity.Resume;
 import ssafy.i13e206.interview.dto.*;
@@ -146,7 +148,12 @@ public class InterviewHistoryService {
         Feedback feedback = attempt.getFeedback();
         if (feedback == null) {
             return new RetryDto(attempt.getVideoPath(), question.getPurpose(),
-                    Collections.emptyList(), "", Collections.emptyList(),"");
+                    Collections.emptyList(),
+                    "",
+                    Collections.emptyList(),
+                    "",
+                    Collections.emptyList()
+            );
         }
 
         return new RetryDto(
@@ -154,8 +161,9 @@ public class InterviewHistoryService {
                 question.getPurpose(),
                 parseJsonList(feedback.getExpression(), new TypeReference<List<ExpressionDto>>() {}),
                 feedback.getTranscript(),
-                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}
-                ), feedback.getModelAnswer()
+                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}),
+                feedback.getModelAnswer(),                       // String
+                mapFeedbackSources(feedback.getFeedbackSources())
         );
     }
 
@@ -166,7 +174,7 @@ public class InterviewHistoryService {
 
         if (feedback == null) {
             return new RetryDto(attempt.getVideoPath(), ptInterview.getTitle(),
-                    Collections.emptyList(), "", Collections.emptyList(),"");
+                    Collections.emptyList(), "", Collections.emptyList(),"", Collections.emptyList());
         }
 
         return new RetryDto(
@@ -174,10 +182,20 @@ public class InterviewHistoryService {
                 ptInterview.getTitle(),
                 parseJsonList(feedback.getExpression(), new TypeReference<List<ExpressionDto>>() {}),
                 feedback.getTranscript(),
-                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}
-                ), feedback.getModelAnswer()
+                parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}),
+                feedback.getModelAnswer(),
+                mapFeedbackSources(feedback.getFeedbackSources())
         );
     }
+
+
+    private List<FeedbackSourceDto> mapFeedbackSources(List<FeedbackSource> list) {
+        if (list == null) return Collections.emptyList();
+        return list.stream()
+                .map(fs -> new FeedbackSourceDto(fs.getSourceType(), fs.getCitedContent()))
+                .toList();
+    }
+
 
     private <T> List<T> parseJsonList(String json, TypeReference<List<T>> typeReference) {
         if (json == null || json.isBlank()) {
