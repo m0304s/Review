@@ -655,6 +655,11 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
           // 피드백이 준비되지 않았으면 일반 세트 피드백 모달 표시
           setShowSetFeedback(currentSet);
         }
+      } else if (isLastQuestionOverall) {
+        // 마지막 질문인 경우 - 세션 정리 후 완료 처리
+        console.log('🏁 마지막 질문 완료 - 세션 정리 후 면접 완료');
+        leaveSession();
+        dispatch({ type: 'COMPLETE_INTERVIEW' });
       } else {
         // 일반적인 다음 질문으로 이동
         dispatch({ type: 'NEXT_QUESTION' });
