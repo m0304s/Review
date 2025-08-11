@@ -5,7 +5,7 @@ import Header from '@/shared/layout/Header';
 
 export default function InterviewGuidePage() {
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen w-full animated-gradient-bg">
       <Header />
       <InterviewGuideContent />
     </div>
