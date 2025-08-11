@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
 // stopRecording 임포트 추가
 import { startRecording, stopRecording } from '@/pages/InterviewSession/api/interview';
 import ProgressBar from './ProgressBar';
 import CompletionScreen from './CompletionScreen';
 import PTInterviewLayout from './PTInterviewLayout';
+import SetFeedbackModal from './SetFeedbackModal';
+
 import { motion } from 'framer-motion';
 import { Video, Loader, Timer, LogOut } from 'lucide-react';
 import UserVideo from './UserVideo';
@@ -15,6 +17,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
+import apiClient from '@/shared/api/client';
 
 // 질문/꼬리질문 전개 유틸
 type BaseQ = { id?: string | number; question: string };
@@ -76,10 +79,13 @@ type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
+  | { type: 'COMPLETE' }
   | { type: 'TICK' }
   | { type: 'LOAD_QUESTIONS'; payload: ExpandedQ[] }
+  | { type: 'ADD_QUESTIONS'; payload: ExpandedQ[] } // ✅ 새로운 질문 추가 액션
   | { type: 'SET_RECORDING_ID'; payload: string | null } // ✅ 액션 타입 추가
-  | { type: 'SET_RESULT_ID'; payload: string | null };
+  | { type: 'SET_RESULT_ID'; payload: string | null }
+  | { type: 'SET_QUESTION_INDEX'; payload: number };
 
 const TOTAL_ANSWER_TIME = 60;
 
@@ -91,8 +97,11 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
       }
+      // 마지막 질문이면 complete로 이동 (세트 피드백은 별도 로직에서 처리)
       return { ...state, step: 'complete', currentRecordingId: null };
     case 'COMPLETE_INTERVIEW':
+      return { ...state, step: 'complete', currentRecordingId: null };
+    case 'COMPLETE':
       return { ...state, step: 'complete', currentRecordingId: null };
     case 'TICK':
       if (state.remainingTime > 0) {
@@ -105,10 +114,14 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
       return { ...state, step: 'complete', currentRecordingId: null };
     case 'LOAD_QUESTIONS':
       return { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+    case 'ADD_QUESTIONS': // ✅ 새로운 질문 추가 케이스
+      return { ...state, questions: [...state.questions, ...action.payload] };
     case 'SET_RECORDING_ID': // ✅ 리듀서 로직 추가
       return { ...state, currentRecordingId: action.payload };
     case 'SET_RESULT_ID':
       return { ...state, resultId: action.payload };
+    case 'SET_QUESTION_INDEX':
+      return { ...state, currentQuestionIndex: action.payload, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
     default:
       return state;
   }
@@ -150,9 +163,19 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
   const [isConfirming, setIsConfirming] = useState(false);
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
   const [answerAttemptIds, setAnswerAttemptIds] = useState<string[]>([]); // WebSocket에서 받은 answerAttemptId들
+  const [recordingStarted, setRecordingStarted] = useState<{[key: string]: boolean}>({}); // 각 세션별 녹화 시작 여부 추적
+  
+  // 세트별 answerAttemptId 관리
+  const [setAnswerAttempts, setSetAnswerAttempts] = useState<{[setIndex: number]: string[]}>({});
+  const [showSetFeedback, setShowSetFeedback] = useState<number | null>(null); // 피드백을 보여줄 세트 인덱스
 
   const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
-  const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
+  const { 
+    connect: connectWebSocket, 
+    startInterview, 
+    completeQuestion,
+    endInterview 
+  } = useWebSocketStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -187,6 +210,9 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
       if (interviewUuid) {
         dispatch({ type: 'SET_RESULT_ID', payload: interviewUuid });
       }
+      
+      // WebSocket 스토어에 질문 완료 알림
+      completeQuestion();
     },
     onError: (error: any) => console.error('🔥 녹화 중지 실패', error),
   });
@@ -221,30 +247,139 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
   }, [interviewUuidParam, interviewUuid]);
 
-  // WebSocket에서 분석 결과를 받았을 때 answerAttemptId 수집
-  const handleAnalysisResult = (answerAttemptId: string) => {
+  // URL에서 count 파라미터 추출 (count = 사용자가 설정한 InterviewSet 수)
+  const countParam = searchParams.get('count');
+  const totalInterviewSets = countParam ? parseInt(countParam) : 3; // 사용자 설정 InterviewSet 수 (기본값: 3개)
+
+  // 피드백 페이지로 이동하는 함수
+  const navigateToFeedbackPage = (recordingIds: string[], targetSet?: number) => {
+    if (!resultId || recordingIds.length === 0) {
+      console.warn('⚠️ resultId 또는 recordingIds가 없어서 피드백 페이지로 이동할 수 없습니다.');
+      return;
+    }
+
+    // 대상 세트 결정 (파라미터로 받거나 현재 세트 계산)
+    const setIndex = targetSet !== undefined ? targetSet : Math.floor(currentQuestionIndex / 3);
+    
+    // 해당 세트의 모든 답변 ID를 가져와서 전달 (이미 수집된 것들)
+    const setAnswerIds = setAnswerAttempts[setIndex] || recordingIds;
+    
+    // 3개 질문 모두를 위한 자리 확보 (빈 자리는 나중에 채워질 예정)
+    const paddedAnswerIds = [...setAnswerIds];
+    while (paddedAnswerIds.length < 3) {
+      paddedAnswerIds.push(''); // 빈 ID로 자리 확보
+    }
+    
+    // 빈 문자열 제거하고 실제 ID만 전달
+    const validAnswerIds = paddedAnswerIds.filter(id => id.trim() !== '');
+
+    const attemptIdsParam = validAnswerIds.join(',');
+    const setCount = totalInterviewSets; // 전체 세트 수
+    const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
+    
+    console.log('🔗 피드백 페이지로 이동:', {
+      setIndex,
+      recordingIds,
+      setAnswerIds,
+      validAnswerIds,
+      targetUrl
+    });
+    navigate(targetUrl);
+  };
+
+  // WebSocket에서 분석 결과를 받았을 때 answerAttemptId 수집 (useCallback으로 안정적인 참조 보장)
+  const handleAnalysisResult = useCallback((answerAttemptId: string) => {
     console.log('📊 answerAttemptId 수집:', answerAttemptId);
+    
+    // 전체 answerAttemptIds 업데이트
     setAnswerAttemptIds(prev => {
       const newIds = !prev.includes(answerAttemptId) ? [...prev, answerAttemptId] : prev;
       console.log('📊 현재 수집된 answerAttemptIds:', newIds);
+      console.log(`📊 수집 진행률: ${newIds.length}/${totalInterviewSets * 3} (${Math.round(newIds.length / (totalInterviewSets * 3) * 100)}%)`);
       return newIds;
     });
-  };
+    
+    // 세트별 answerAttemptIds 업데이트 - 실시간으로 세트 번호를 계산하지 않고 순차적으로 처리
+    setSetAnswerAttempts(prev => {
+      // 현재까지 모든 세트의 answerAttemptId 총 개수 계산
+      const totalCollected = Object.values(prev).reduce((sum, arr) => sum + arr.length, 0);
+      
+      // 새로운 answerAttemptId가 어느 세트에 속하는지 계산
+      const targetSet = Math.floor(totalCollected / 3);
+      
+                console.log(`📊 분석 결과 추가: InterviewSet ${targetSet + 1}, 총 수집된 수: ${totalCollected + 1}/${totalInterviewSets * 3}`);
+      
+      const currentSetAttempts = prev[targetSet] || [];
+      if (!currentSetAttempts.includes(answerAttemptId)) {
+        const newSetAttempts = [...currentSetAttempts, answerAttemptId];
+        console.log(`📊 세트 ${targetSet} answerAttemptIds:`, newSetAttempts);
+        
+        // 첫 번째 피드백이 도착하면 기록 (3개 질문 모두 완료 후에만 페이지 이동)
+        if (newSetAttempts.length === 1) {
+          console.log(`🎯 InterviewSet ${targetSet + 1} 첫 번째 피드백 도착!`);
+          
+          // 현재 세트의 모든 질문이 완료되었는지 확인
+          const currentSet = Math.floor(currentQuestionIndex / 3);
+          const isCurrentSetComplete = currentQuestionIndex >= (currentSet + 1) * 3 - 1;
+          const isQuestionInProgress = step === 'answering';
+          
+          // 질문 완료 + 세트 완료 상태이거나, 모달 대기 중인 경우 즉시 이동
+          if ((!isQuestionInProgress && isCurrentSetComplete) || showSetFeedback === targetSet) {
+            if (showSetFeedback === targetSet) {
+              console.log('🚀 모달 대기 중 첫 번째 피드백 도착 - 피드백 페이지로 즉시 이동');
+              setShowSetFeedback(null); // 모달 닫기
+            } else {
+              console.log('✅ 현재 세트 모든 질문 완료됨 - 피드백 페이지로 이동');
+            }
+            navigateToFeedbackPage(newSetAttempts);
+          } else {
+            console.log('⏳ 아직 세트 질문 진행 중 - 피드백 페이지 이동 지연');
+            console.log(`  - 질문 진행 상태: ${step}, 현재 질문: ${currentQuestionIndex}, 세트 완료 필요: ${(currentSet + 1) * 3 - 1}`);
+          }
+        }
+        // 추가 피드백 도착 로깅 (페이지에서 실시간 업데이트됨)
+        else {
+          console.log(`📊 InterviewSet ${targetSet + 1} 피드백 ${newSetAttempts.length}/3 수집됨`);
+          if (newSetAttempts.length === 3) {
+            console.log(`🎉 InterviewSet ${targetSet + 1} 모든 피드백 완료!`);
+          }
+        }
+        
+        return {
+          ...prev,
+          [targetSet]: newSetAttempts
+        };
+      }
+      return prev;
+    });
+  }, [totalInterviewSets]);
 
   // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지
   useEffect(() => {
-    // 질문이 있고 면접이 시작 상태일 때 WebSocket 연결
+    // 질문이 있고 면접이 시작 상태일 때 WebSocket 연결 및 면접 시작
     if (questions.length > 0 && step === 'answering') {
       console.log('🔌 면접 시작 - 전역 WebSocket 연결');
+      console.log('📞 handleAnalysisResult 콜백 함수:', typeof handleAnalysisResult);
+      
+      // 총 질문 수 계산: 사용자 설정 InterviewSet 수 * 각 세트당 3개 질문 (주질문 1개 + 꼬리질문 2개)
+      const totalQuestionsCount = totalInterviewSets * 3; // 각 InterviewSet당 3개 질문
+      console.log(`📊 면접 정보:`);
+      console.log(`  - 사용자 설정 InterviewSet 수: ${totalInterviewSets}`);
+      console.log(`  - 예상 총 질문 수: ${totalQuestionsCount} (${totalInterviewSets} 세트 × 3개)`);
+      console.log(`  - 현재 로드된 질문 수: ${questions.length}`);
+      
+      startInterview(totalQuestionsCount);
+      console.log('🚀 WebSocket 연결 요청 시작...');
       connectWebSocket(handleAnalysisResult);
+      console.log('🚀 WebSocket 연결 요청 완료');
     }
 
-    // 컴포넌트 언마운트 시 콜백만 제거 (연결은 유지)
+    // 컴포넌트 언마운트 시에는 콜백을 제거하지 않음 (CompletionScreen에서도 분석 결과를 받아야 함)
     return () => {
-      console.log('🔌 InterviewSession 언마운트 - 콜백 제거 (연결 유지)');
-      removeCallback(handleAnalysisResult);
+      console.log('🔌 InterviewSession 언마운트 - 콜백 유지 (분석 결과 수신 대기)');
+      // removeCallback은 하지 않음 - CompletionScreen에서도 분석 결과를 받아야 함
     };
-  }, [questions.length, step, connectWebSocket, removeCallback]);
+  }, [questions.length, step, connectWebSocket, startInterview, totalInterviewSets, handleAnalysisResult]);
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
@@ -272,19 +407,23 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     sessionManager();
   }, [currentQuestionIndex, questions, step]);
 
-  // 세션이 성공적으로 연결되면 녹화를 시작
+  // 세션이 성공적으로 연결되면 녹화를 시작 (중복 방지)
   useEffect(() => {
     if (session && publisher && questions.length > 0) {
+      const sessionId = session.sessionId;
       const currentQuestion = questions[currentQuestionIndex];
       const questionId = currentQuestion?.id;
 
-      if (questionId) {
+      // 이미 이 세션에서 녹화를 시작했거나 현재 녹화 중이면 건너뛰기
+      if (questionId && !recordingStarted[sessionId] && !currentRecordingId) {
+        console.log('🎥 녹화 시작 요청:', sessionId);
+        setRecordingStarted(prev => ({ ...prev, [sessionId]: true }));
         startRecordingMutation.mutate({
-          interviewId: session.sessionId,
+          interviewId: sessionId,
         });
       }
     }
-  }, [session, publisher, questions, currentQuestionIndex]);
+  }, [session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId]);
 
   // 타이머
   useEffect(() => {
@@ -304,9 +443,119 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     setIsConfirming(true);
   };
 
+  // 세트 피드백 모달 핸들러들
+  const handleCloseFeedbackModal = () => {
+    setShowSetFeedback(null);
+  };
+
+  const handleRetrySet = () => {
+    if (showSetFeedback === null) return;
+    
+    const setIndex = showSetFeedback;
+    console.log(`🔄 세트 ${setIndex + 1} 리트라이 시작`);
+    
+    // 해당 세트의 answerAttemptIds 초기화
+    setSetAnswerAttempts(prev => ({
+      ...prev,
+      [setIndex]: []
+    }));
+    
+    // 전체 answerAttemptIds에서 해당 세트 부분 제거
+    setAnswerAttemptIds(prev => {
+      const newIds = [...prev];
+      const startIndex = setIndex * 3;
+      // 해당 세트의 answerAttemptIds 제거
+      newIds.splice(startIndex, 3);
+      return newIds;
+    });
+    
+    // 해당 세트의 첫 번째 질문으로 이동
+    const targetQuestionIndex = setIndex * 3;
+    dispatch({ type: 'SET_QUESTION_INDEX', payload: targetQuestionIndex });
+    
+    // 모달 닫기
+    setShowSetFeedback(null);
+    
+    console.log(`🔄 세트 ${setIndex + 1} 질문 ${targetQuestionIndex + 1}로 이동`);
+  };
+
+  // 다음 질문 세트 생성 API 호출 함수
+  const generateNextQuestionSet = async () => {
+    if (!interviewUuid) {
+      throw new Error('interviewUuid가 없습니다.');
+    }
+    
+    try {
+      console.log(`>>> [API] 다음 질문 세트 생성 요청 - interviewUuid: ${interviewUuid}`);
+      
+      const response = await apiClient.post(
+        '/api/interview/generateQuestions',
+        { interviewUuid },
+        { 
+          withCredentials: true, 
+          timeout: 60000, 
+          headers: { 'Content-Type': 'application/json' } 
+        }
+      );
+      
+      console.log(`>>> [API] 다음 질문 세트 생성 완료:`, response);
+      
+      // 응답에서 새로운 질문들을 추출하고 ExpandedQ 형태로 변환
+      const responseData = response.data || response;
+      const newQuestions = responseData?.questions || responseData?.result?.questions || [];
+      if (Array.isArray(newQuestions) && newQuestions.length > 0) {
+        const expandedNewQuestions = expandQuestions(toFullQs(newQuestions));
+        console.log(`>>> [API] 새로운 질문 ${expandedNewQuestions.length}개 추가`);
+        dispatch({ type: 'ADD_QUESTIONS', payload: expandedNewQuestions });
+      } else {
+        console.warn('>>> [API] 새로운 질문이 응답에 없습니다:', responseData);
+      }
+      
+      return response;
+    } catch (error) {
+      console.error('>>> [API] 질문 생성 실패:', error);
+      throw error;
+    }
+  };
+
+
+
+  const handleNextSetFromModal = async () => {
+    const nextSetIndex = (showSetFeedback || 0) + 1;
+    console.log(`🚀 다음 세트로 진행: 세트 ${nextSetIndex + 1}`);
+    
+    if (nextSetIndex < totalInterviewSets) {
+      // 다음 질문 세트 생성 API 호출
+      try {
+        console.log('>>> [Modal] 다음 질문 세트 생성 요청');
+        await generateNextQuestionSet();
+        
+        // 모달 닫기
+        setShowSetFeedback(null);
+        
+        // 다음 세트의 첫 번째 질문으로 이동
+        const nextQuestionIndex = nextSetIndex * 3;
+        dispatch({ type: 'SET_QUESTION_INDEX', payload: nextQuestionIndex });
+        
+        console.log(`>>> [Modal] 세트 ${nextSetIndex + 1} 질문 ${nextQuestionIndex + 1}로 이동 완료`);
+        
+      } catch (error) {
+        console.error('>>> [Modal] 질문 생성 실패:', error);
+        alert('다음 질문 세트 생성에 실패했습니다.');
+      }
+    } else {
+      // 마지막 세트인 경우 면접 완료
+      dispatch({ type: 'COMPLETE' });
+    }
+  };
+
   // ✅ 면접 종료 핸들러 수정
   const confirmEndInterview = async () => {
     console.log('면접을 종료합니다...');
+    
+    // 면접 강제 종료 시 WebSocket 연결도 종료
+    endInterview();
+    
     if (currentRecordingId) {
       const stopResult: any = await stopRecordingMutation.mutateAsync(currentRecordingId);
       await leaveSession();
@@ -332,24 +581,53 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     }
   };
 
-  // ✅ 다음 질문으로 넘어가는 핸들러 추가
+  // ✅ 다음 질문으로 넘어가는 핸들러 수정
   const handleNextQuestion = () => {
     if (stopRecordingMutation.isPending) return; // 중복 클릭 방지
+
+    const processNextQuestion = () => {
+      // 현재 세트 계산 (0부터 시작)
+      const currentSet = Math.floor(currentQuestionIndex / 3);
+      const isLastQuestionInSet = (currentQuestionIndex + 1) % 3 === 0;
+      const isLastQuestionOverall = currentQuestionIndex >= questions.length - 1;
+      
+      if (isLastQuestionInSet && !isLastQuestionOverall) {
+        // 세트의 마지막 질문이지만 전체 마지막이 아닌 경우
+        console.log(`🎯 세트 ${currentSet + 1} 마지막 질문 완료`);
+        
+        // 대기 중인 질문별 피드백이 있는지 확인
+        const completedSetAttempts = setAnswerAttempts[currentSet];
+        if (completedSetAttempts && completedSetAttempts.length >= 1) {
+          console.log(`✅ 세트 ${currentSet + 1} 첫 번째 피드백 준비됨 (${completedSetAttempts.length}/3) - 피드백 페이지로 이동`);
+          navigateToFeedbackPage(completedSetAttempts);
+        } else {
+          console.log(`⏳ 세트 ${currentSet + 1} 피드백 대기 중 (${completedSetAttempts?.length || 0}/3) - 분석 완료 기다림`);
+          // 피드백이 준비되지 않았으면 일반 세트 피드백 모달 표시
+          setShowSetFeedback(currentSet);
+        }
+      } else {
+        // 일반적인 다음 질문으로 이동
+        dispatch({ type: 'NEXT_QUESTION' });
+      }
+    };
 
     if (currentRecordingId) {
       stopRecordingMutation.mutate(currentRecordingId, {
         onSuccess: () => {
-          dispatch({ type: 'NEXT_QUESTION' });
+          // 녹화 상태 리셋 및 다음 질문으로 이동
+          dispatch({ type: 'SET_RECORDING_ID', payload: null });
+          processNextQuestion();
         },
         onError: () => {
-          // 녹화 중지 실패해도 다음 질문으로 넘어가도록 처리 (선택적)
+          // 녹화 중지 실패해도 다음 질문으로 넘어가도록 처리
           console.warn('녹화 중지에 실패했지만 다음 질문으로 진행합니다.');
-          dispatch({ type: 'NEXT_QUESTION' });
+          dispatch({ type: 'SET_RECORDING_ID', payload: null });
+          processNextQuestion();
         }
       });
     } else {
       // 녹화 ID가 없으면 바로 다음 질문으로
-      dispatch({ type: 'NEXT_QUESTION' });
+      processNextQuestion();
     }
   };
 
@@ -361,6 +639,10 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
     console.log('  - answerAttemptIds:', answerAttemptIds);
     return <CompletionScreen resultId={resultId} interviewType={interviewType} answerAttemptIds={answerAttemptIds} />;
   }
+
+  // 세트 피드백 모달 표시
+  const currentSetAttempts = showSetFeedback !== null ? setAnswerAttempts[showSetFeedback] : [];
+  const isLastSet = showSetFeedback !== null && showSetFeedback >= totalInterviewSets - 1;
 
   const renderContent = () => {
     if (step === 'loading' || questions.length === 0) {
@@ -448,6 +730,19 @@ export default function InterviewSession({ interviewType, sessionId }: Interview
             <Button variant="danger" onClick={confirmEndInterview}>종료</Button>
         </div>
       </Modal>
+
+      {/* 세트 피드백 모달 */}
+      <SetFeedbackModal
+        isOpen={showSetFeedback !== null}
+        onClose={handleCloseFeedbackModal}
+        setIndex={showSetFeedback || 0}
+        answerAttemptIds={currentSetAttempts}
+        onNextSet={handleNextSetFromModal}
+        onRetrySet={handleRetrySet}
+        isLastSet={isLastSet}
+      />
+
+
     </>
   );
 }

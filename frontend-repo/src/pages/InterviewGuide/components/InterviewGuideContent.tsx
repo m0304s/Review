@@ -203,11 +203,11 @@ export default function InterviewGuideContent() {
         setLastStorageKey(storageKey);
         console.log('>>> [PT] 저장 완료: key =', storageKey);
       } else {
-        // 2-B) 직무/인성: 질문 생성 호출
+        // 2-B) 직무/인성: 첫 번째 질문 세트만 생성 (리트라이 기능을 위해)
         setCountdown(15);
-        console.log('>>> [Q] generateQuestions 요청:', { interviewUuid });
+        console.log('>>> [Q] generateQuestions 첫 번째 세트 호출:', { interviewUuid });
         const qRes = await generateQuestionsWithRetry(interviewUuid);
-        console.log('>>> [Q] 응답:', qRes);
+        console.log('>>> [Q] 첫 번째 세트 응답:', qRes);
 
         const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
         const questions: any[] = qRes?.result?.questions ?? [];
@@ -224,10 +224,12 @@ export default function InterviewGuideContent() {
         const f1 = first?.followUps?.[0]?.id ?? first?.followUps?.[0]?.questionUuid;
         const f2 = first?.followUps?.[1]?.id ?? first?.followUps?.[1]?.questionUuid;
 
+        console.log('>>> [Q] 첫 번째 세트 정보:');
         console.log('>>> [Q] interviewSetUuid:', interviewSetUuid);
         console.log('>>> [Q] 질문 수:', baseSession.questions.length);
         console.log('>>> [Q] 첫 질문 ID:', firstId);
         console.log('>>> [Q] 후속1:', f1, ' / 후속2:', f2);
+        console.log(`>>> [Q] count=${count} - 추가 세트는 StepByStep에서 생성됨`);
 
         // sessionStorage 저장
         const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;

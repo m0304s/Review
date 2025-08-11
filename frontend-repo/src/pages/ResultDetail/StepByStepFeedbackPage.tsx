@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
@@ -9,6 +9,7 @@ import { useWebSocketStore } from '@/shared/store/websocketStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
 import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight } from 'lucide-react';
+import apiClient from '@/shared/api/client';
 
 // task.md의 API 응답 타입 정의
 interface FeedbackResponse {
@@ -44,15 +45,12 @@ export default function StepByStepFeedbackPage() {
   // 실시간 피드백 관리
   const [availableFeedbacks, setAvailableFeedbacks] = useState<{[key: string]: FeedbackResponse}>({});
   const [nextFeedbackReady, setNextFeedbackReady] = useState(false);
-  const { connect: connectWebSocket, addCallback, removeCallback } = useWebSocketStore();
+  const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
   
   
   // URL 파라미터에서 answerAttemptIds 배열 파싱
   const attemptIdsParam = searchParams.get('attemptIds');
   const answerAttemptIds = attemptIdsParam ? attemptIdsParam.split(',') : [];
-  
-  // 현재 단계에 해당하는 answerAttemptId
-  const currentAnswerAttemptId = answerAttemptIds[currentStep] || null;
 
   // 면접 기본 정보 로드
   const { 
@@ -82,30 +80,20 @@ export default function StepByStepFeedbackPage() {
   const updateSearchParams = (newStep: number) => {
     const newParams = new URLSearchParams(searchParams);
     newParams.set('step', newStep.toString());
+    
+    // 동적으로 확장된 attemptIds를 URL에 반영
+    if (dynamicAnswerAttemptIds.length > 0) {
+      const updatedAttemptIds = dynamicAnswerAttemptIds.filter(id => id.trim() !== '').join(',');
+      newParams.set('attemptIds', updatedAttemptIds);
+      console.log(`🔗 [피드백페이지] URL 업데이트: step=${newStep}, attemptIds=${updatedAttemptIds}`);
+    }
+    
     setSearchParams(newParams);
   };
 
-  // 현재 단계의 피드백 데이터 가져오기
-  const currentFeedbackData = currentAnswerAttemptId ? availableFeedbacks[currentAnswerAttemptId] : null;
-  
-  // 현재 단계 피드백이 없으면 API로 로드
-  const { 
-    data: fallbackFeedbackData, 
-    isLoading: isFeedbackLoading,
-    isError: isFeedbackError,
-    error: feedbackError
-  } = useQuery({
-    queryKey: ['feedback', currentAnswerAttemptId],
-    queryFn: async () => {
-      if (!currentAnswerAttemptId) return null;
-      const response = await getFeedbackAPI(currentAnswerAttemptId);
-      return response as unknown as FeedbackResponse;
-    },
-    enabled: !!currentAnswerAttemptId && !currentFeedbackData,
-  });
 
-  // 실시간으로 받은 데이터가 있으면 그것을 우선, 없으면 API로 로드한 데이터 사용
-  const feedbackData = currentFeedbackData || fallbackFeedbackData;
+
+
 
   // 면접 타입에 따른 한글 변환
   const getInterviewTypeInKorean = (type: string) => {
@@ -137,8 +125,34 @@ export default function StepByStepFeedbackPage() {
 
   // 네비게이션 함수들
   const goToNextStep = async () => {
-    if (currentStep < 2 && currentStep < answerAttemptIds.length - 1) {
+    console.log(`🔀 [피드백페이지] goToNextStep 호출 - 현재 단계: ${getStepTitle(currentStep)}`);
+    console.log(`🔀 [피드백페이지] 세트 정보: 현재 세트=${currentSet}, 세트 마지막 질문=${isLastQuestionInSet}, 마지막 세트=${isLastSet}`);
+    console.log(`🔀 [피드백페이지] 버튼 상태: nextFeedbackReady=${nextFeedbackReady}, 다음 질문 가능=${currentStep < Math.min(answerAttemptIds.length - 1, 2)}`);
+    
+    // 현재 세트의 마지막 질문이고, 아직 다음 세트가 있는 경우
+    if (isLastQuestionInSet && !isLastSet) {
+      try {
+        console.log(`>>> [StepByStep] 세트 ${currentSet + 1} 완료 - 다음 세트 생성 중...`);
+        await generateNextQuestionSet();
+        console.log(`>>> [StepByStep] 세트 ${currentSet + 2} 생성 완료 - 다음 질문으로 이동`);
+      } catch (error) {
+        console.error('>>> [StepByStep] 다음 질문 세트 생성 실패:', error);
+        alert('다음 질문 세트 생성에 실패했습니다. 다시 시도해주세요.');
+        return;
+      }
+    }
+    
+    // 다음 단계로 이동 (동적 배열 기준)
+    if (currentStep < dynamicAnswerAttemptIds.length - 1) {
+      console.log(`🔀 [피드백페이지] 다음 단계로 이동: ${currentStep} → ${currentStep + 1}`);
       updateSearchParams(currentStep + 1);
+    } else if (!isAllQuestionsCompleted && currentStep < 2) {
+      // 동적 배열이 부족하지만 더 질문이 있는 경우 (최대 3개까지)
+      console.log(`>>> [StepByStep] 다음 질문 대기 중... (현재: ${currentStep + 1}/${totalInterviewSets * 3})`);
+      console.log(`>>> [StepByStep] 동적 배열 길이: ${dynamicAnswerAttemptIds.length}, 이동 시도: ${currentStep + 1}`);
+      updateSearchParams(currentStep + 1);
+    } else {
+      console.log(`⚠️ [피드백페이지] 더 이상 이동할 수 없음: currentStep=${currentStep}, 동적배열길이=${dynamicAnswerAttemptIds.length}`);
     }
   };
 
@@ -158,13 +172,95 @@ export default function StepByStepFeedbackPage() {
     navigate('/results');
   };
 
+  // count 파라미터 추출 (URL에서 가져오기)
+  const countParam = searchParams.get('count');
+  const totalInterviewSets = countParam ? parseInt(countParam) : 1;
+  
+  // 현재 세트 계산 (0부터 시작)
+  const currentSet = Math.floor(currentStep / 3);
+  const isLastQuestionInSet = (currentStep + 1) % 3 === 0; // 세트의 마지막 질문인지 확인
+  const isLastSet = currentSet >= totalInterviewSets - 1; // 마지막 세트인지 확인
+  
   // 모든 질문이 완료되었는지 확인
-  const isAllQuestionsCompleted = currentStep + 1 >= interviewData.questionCount;
+  const isAllQuestionsCompleted = currentStep + 1 >= totalInterviewSets * 3;
+
+  // generateQuestions API 호출 함수
+  const generateNextQuestionSet = async () => {
+    if (!interviewUuid) return;
+    
+    try {
+      console.log(`>>> [StepByStep] 다음 질문 세트 생성 요청 - 세트 ${currentSet + 2}/${totalInterviewSets}`);
+      
+      const response = await apiClient.post(
+        '/api/interview/generateQuestions',
+        { interviewUuid },
+        { 
+          withCredentials: true, 
+          timeout: 60000, 
+          headers: { 'Content-Type': 'application/json' } 
+        }
+      );
+      
+      console.log(`>>> [StepByStep] 다음 질문 세트 생성 완료:`, response.data);
+      return response.data;
+    } catch (error) {
+      console.error('>>> [StepByStep] 질문 생성 실패:', error);
+      throw error;
+    }
+  };
+
+  // answerAttemptIds 동적 확장을 위한 상태 (초기값만 설정, 이후 독립적으로 관리)
+  const [dynamicAnswerAttemptIds, setDynamicAnswerAttemptIds] = useState<string[]>(() => {
+    console.log('🔧 [피드백페이지] 초기 dynamicAnswerAttemptIds 설정:', answerAttemptIds);
+    return answerAttemptIds;
+  });
+
+  // 현재 단계에 해당하는 answerAttemptId (동적 배열 사용)
+  const currentAnswerAttemptId = dynamicAnswerAttemptIds[currentStep] || null;
+
+  // 현재 단계의 피드백 데이터 가져오기
+  const currentFeedbackData = currentAnswerAttemptId ? availableFeedbacks[currentAnswerAttemptId] : null;
+  
+  // 현재 단계 피드백이 없으면 API로 로드
+  const { 
+    data: fallbackFeedbackData, 
+    isLoading: isFeedbackLoading,
+    isError: isFeedbackError,
+    error: feedbackError
+  } = useQuery({
+    queryKey: ['feedback', currentAnswerAttemptId],
+    queryFn: async () => {
+      if (!currentAnswerAttemptId) return null;
+      const response = await getFeedbackAPI(currentAnswerAttemptId);
+      return response as unknown as FeedbackResponse;
+    },
+    enabled: !!currentAnswerAttemptId && !currentFeedbackData,
+  });
+
+  // 실시간으로 받은 데이터가 있으면 그것을 우선, 없으면 API로 로드한 데이터 사용
+  const feedbackData = currentFeedbackData || fallbackFeedbackData;
+
+  // 현재 단계 변경 시 다음 피드백 상태 재계산 (단계 변경시만)
+  useEffect(() => {
+    const nextStepAttemptId = dynamicAnswerAttemptIds[currentStep + 1];
+    const isReady = !!nextStepAttemptId && !!availableFeedbacks[nextStepAttemptId];
+    
+    console.log(`🔄 [피드백페이지] 단계 변경: ${currentStep}, 다음 단계 준비됨: ${isReady}`);
+    setNextFeedbackReady(isReady);
+  }, [currentStep]); // currentStep 변경시만 실행
 
   // WebSocket에서 실시간 피드백 받기
   const handleRealtimeFeedback = async (answerAttemptId: string) => {
     try {
-      console.log('🔄 실시간 피드백 요청:', answerAttemptId);
+      console.log('🔄 [피드백페이지] 실시간 피드백 요청:', answerAttemptId);
+      console.log('🔄 [피드백페이지] 현재 상태:', {
+        currentStep,
+        originalAnswerAttemptIds: answerAttemptIds,
+        dynamicAnswerAttemptIds,
+        nextStepAttemptId: dynamicAnswerAttemptIds[currentStep + 1],
+        nextFeedbackReady
+      });
+      
       const response = await getFeedbackAPI(answerAttemptId);
       const feedbackData = response as unknown as FeedbackResponse;
       
@@ -174,14 +270,40 @@ export default function StepByStepFeedbackPage() {
         [answerAttemptId]: feedbackData
       }));
 
-      // 다음 단계의 피드백인지 확인
-      const nextStepAttemptId = answerAttemptIds[currentStep + 1];
-      if (answerAttemptId === nextStepAttemptId) {
-        setNextFeedbackReady(true);
-        console.log('✅ 다음 피드백 준비 완료!');
-      }
+      console.log('✅ [피드백페이지] 피드백 저장 완료:', answerAttemptId);
+
+      // 새로운 answerAttemptId가 기존 배열에 없으면 추가 (중복 방지)
+      setDynamicAnswerAttemptIds(prev => {
+        if (!prev.includes(answerAttemptId)) {
+          const newIds = [...prev, answerAttemptId];
+          console.log('📝 [피드백페이지] answerAttemptIds 확장:', prev, '→', newIds);
+          return newIds;
+        }
+        console.log('📝 [피드백페이지] answerAttemptId 이미 존재:', answerAttemptId);
+        return prev;
+      });
+
+      // 피드백 저장 완료 후 다음 단계 버튼 상태 업데이트
+      setTimeout(() => { // 상태 업데이트 후 체크하기 위해 약간 지연
+        const updatedDynamicIds = dynamicAnswerAttemptIds.includes(answerAttemptId) 
+          ? dynamicAnswerAttemptIds 
+          : [...dynamicAnswerAttemptIds, answerAttemptId];
+          
+        const nextStepAttemptId = updatedDynamicIds[currentStep + 1];
+        if (answerAttemptId === nextStepAttemptId) {
+          console.log('🚀 [피드백페이지] 다음 피드백 준비 완료! 버튼 활성화');
+          setNextFeedbackReady(true);
+        }
+        
+        const feedbackStepIndex = updatedDynamicIds.indexOf(answerAttemptId);
+        if (feedbackStepIndex !== -1) {
+          console.log(`📊 [피드백페이지] ${getStepTitle(feedbackStepIndex)} 피드백 저장됨 (현재: ${getStepTitle(currentStep)})`);
+        } else {
+          console.log(`📊 [피드백페이지] 새로운 피드백 저장됨: ${answerAttemptId}`);
+        }
+      }, 10);
     } catch (error) {
-      console.error('❌ 실시간 피드백 로드 실패:', error);
+      console.error('❌ [피드백페이지] 실시간 피드백 로드 실패:', error);
     }
   };
 
@@ -206,11 +328,7 @@ export default function StepByStepFeedbackPage() {
     };
   }, [answerAttemptIds.length, connectWebSocket, removeCallback]);
 
-  // 현재 단계 변경 시 다음 피드백 준비 상태 확인
-  useEffect(() => {
-    const nextStepAttemptId = answerAttemptIds[currentStep + 1];
-    setNextFeedbackReady(!!nextStepAttemptId && !!availableFeedbacks[nextStepAttemptId]);
-  }, [currentStep, answerAttemptIds, availableFeedbacks]);
+
 
 
 
@@ -445,28 +563,27 @@ export default function StepByStepFeedbackPage() {
 
           {/* 다음/완료 버튼 */}
           <div className="flex space-x-4">
-            {currentStep < Math.min(answerAttemptIds.length - 1, 2) ? (
+            {(() => {
+              const showNextButton = currentStep < 2;
+              console.log(`🔘 [피드백페이지] 버튼 표시 로직: currentStep=${currentStep}, showNextButton=${showNextButton}, dynamicArrayLength=${dynamicAnswerAttemptIds.length}`);
+              return showNextButton;
+            })() ? (
               <div className="flex space-x-2">
-                {/* 일반 다음 버튼 (항상 표시) */}
+                {/* 상황별 다음 버튼 */}
                 <Button
-                  variant="outline"
+                  variant={nextFeedbackReady ? "primary" : "outline"}
                   onClick={goToNextStep}
-                  className="flex items-center"
+                  className={`flex items-center ${nextFeedbackReady ? 'bg-green-600 hover:bg-green-700' : ''}`}
+                  disabled={isAllQuestionsCompleted}
                 >
-                  다음
+                  {isLastQuestionInSet && !isLastSet 
+                    ? `다음 질문 세트 생성 (${currentSet + 2}/${totalInterviewSets})`
+                    : nextFeedbackReady 
+                      ? `🎯 ${getStepTitle(currentStep + 1)} 피드백 보기`
+                      : `⏳ ${getStepTitle(currentStep + 1)} 분석 중...`
+                  }
                   <ChevronRight className="w-4 h-4 ml-2" />
                 </Button>
-                
-                {/* 다음 피드백 준비되면 특별 버튼 표시 */}
-                {nextFeedbackReady && (
-                  <Button
-                    onClick={goToNextStep}
-                    className="flex items-center bg-green-600 hover:bg-green-700"
-                  >
-                    다음 피드백 보기
-                    <ChevronRight className="w-4 h-4 ml-2" />
-                  </Button>
-                )}
               </div>
             ) : (
               <>

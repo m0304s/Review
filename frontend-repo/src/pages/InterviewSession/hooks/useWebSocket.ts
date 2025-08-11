@@ -30,9 +30,15 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
   // JWT에서 userUuid 추출
   let userUuid: string | null = null;
   if (accessToken) {
-    const jwtPayload = parseJwt(accessToken);
-    userUuid = jwtPayload?.userUuid || jwtPayload?.sub || userId; // userUuid 필드명에 따라 조정
-    console.log('🔍 JWT 페이로드:', jwtPayload);
+    try {
+      const jwtPayload = parseJwt(accessToken);
+      userUuid = jwtPayload?.userUuid || jwtPayload?.sub || userId; // userUuid 필드명에 따라 조정
+      console.log('🔍 JWT 페이로드:', jwtPayload);
+      console.log('🆔 추출된 userUuid:', userUuid);
+      console.log('🔑 JWT 필드들:', Object.keys(jwtPayload || {}));
+    } catch (error) {
+      console.error('❌ JWT 파싱 오류:', error);
+    }
   }
   
   console.log('🚀 WebSocket 연결 시작...');
@@ -78,30 +84,32 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
         console.log('👤 사용자별 토픽 구독 시작. UserUUID:', userUuid);
         
         // 3) 분석 결과 구독 - 백엔드 토픽 형식에 맞춤
-        const analysisSubscription = stompClient.subscribe(
+        stompClient.subscribe(
           `/topic/users/${userUuid}/analysis-results`,
           (message: IMessage) => {
             const result = JSON.parse(message.body);
             console.log('📊 분석 결과 수신:', result);
             
-            // answerAttemptId 추출하여 콜백 호출
-            if (result.answerAttemptId && onAnalysisResult) {
-              onAnalysisResult(result.answerAttemptId);
+            // answerAttemptId 추출하여 콜백 호출 (recordingId도 확인)
+            const attemptId = result.answerAttemptId || result.recordingId;
+            if (attemptId && onAnalysisResult) {
+              console.log('🎯 추출된 attemptId:', attemptId);
+              onAnalysisResult(attemptId);
+            } else {
+              console.warn('⚠️ answerAttemptId 또는 recordingId를 찾을 수 없습니다:', result);
             }
           }
         );
-        console.log('✅ 분석 결과 구독 성공:', analysisSubscription.id);
 
-        // 4) 전사 결과 구독 - 백엔드 토픽 형식에 맞춤
-        const transcriptSubscription = stompClient.subscribe(
+        // 4) 전사 결과 구독 - 백엔드 토픽 형식에 맞춤 (로그만 출력, 피드백 수집에는 사용 안함)
+        stompClient.subscribe(
           `/topic/users/${userUuid}/transcript-results`,
           (message: IMessage) => {
             const transcript = JSON.parse(message.body);
             console.log('📝 전사 결과 수신:', transcript);
-            // TODO: 상태 관리(store)나 UI 업데이트 로직 추가
+            // 전사 결과는 AI 피드백 수집과 무관하므로 별도 처리 없음
           }
         );
-        console.log('✅ 전사 결과 구독 성공:', transcriptSubscription.id);
       } else {
         console.warn('⚠️ UserUUID가 없어서 사용자별 토픽 구독을 할 수 없습니다.');
         
@@ -149,7 +157,15 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
 
   // 5) 실제 연결 시작
   console.log('🔌 STOMP 클라이언트 활성화 중...');
-  stompClient.activate();
+  console.log('📞 onAnalysisResult 콜백:', typeof onAnalysisResult);
+  console.log('🔗 STOMP Client 설정 완료, 활성화 시작...');
+  
+  try {
+    stompClient.activate();
+    console.log('✅ STOMP 클라이언트 활성화 성공');
+  } catch (error) {
+    console.error('❌ STOMP 클라이언트 활성화 실패:', error);
+  }
 
   return stompClient;
 }
