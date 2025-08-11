@@ -8,9 +8,6 @@ import LoginPage from "@/pages/Login/LoginPage";
 import ForgotPasswordPage from "@/pages/ForgotPassword/ForgotPasswordPage";
 import RegisterPage from "@/pages/Register/RegisterPage";
 import OAuthCallbackPage from "@/pages/OAuthCallback/OAuthCallbackPage";
-// 로딩 페이지 import
-import InterviewLoadingPage from "@/pages/InterviewLoading/InterviewLoadingPage"; // 로딩 페이지
-
 // 면접 준비 플로우 페이지 import
 import InterviewSetupPage from "@/pages/InterviewSetup/InterviewSetupPage";
 import InterviewSessionPage from "@/pages/InterviewSession/InterviewSessionPage";
@@ -18,9 +15,9 @@ import InterviewGuidePage from "@/pages/InterviewGuide/InterviewGuidePage";
 // 결과 관련 페이지 import
 import ResultsListPage from "@/pages/ResultsList/ResultsListPage"; // 결과 목록 페이지
 import ResultDetailPage from "@/pages/ResultDetail/ResultDetailPage"; // 결과 상세 페이지
+import StepByStepFeedbackPage from "@/pages/ResultDetail/StepByStepFeedbackPage"
 //  404 NotFound 페이지 import
 import NotFoundPage from "@/pages/NotFound/NotFoundPage";
-
 
 import CompletionScreen from "@/pages/InterviewSession/components/CompletionScreen"; // 개발용 컴포넌트
 
@@ -45,22 +42,19 @@ function App() {
         <Route path="/auth/register" element={<RegisterPage />} /> {/* 추후 파일 연결 */}
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
         
-
         {/* 면접 준비 (면접 유형/서류 업로드 등) */}
         <Route path="/interview" element={<InterviewSetupPage />} />
         <Route path="/interview/guide" element={<InterviewGuidePage />} />
         <Route path="/interview/session" element={<InterviewSessionPage />} />
-
-        {/* 로딩 페이지 */}
-        <Route path="/interview/loading" element={<InterviewLoadingPage />} />
         
         {/* 결과(Results) 관련 라우트 */}
         <Route path="/results" element={<ResultsListPage />} />
         <Route path="/results/:id" element={<ResultDetailPage />} />
+        <Route path="/results/:id/feedback" element={<StepByStepFeedbackPage />} />
 
         <Route
         path="/dev/completion"
-        element={<CompletionScreen resultId={'demo-result-id'} interviewType={'behavioral'} />}
+        element={<CompletionScreen resultId={'demo-result-id'} interviewType={'behavioral'} answerAttemptIds={['attempt1', 'attempt2', 'attempt3']} />}
       />
 
         {/* 필요시 404 NotFound 등 추가 */}
