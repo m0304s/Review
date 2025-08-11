@@ -3,6 +3,7 @@ import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { createSession, createToken } from '@/pages/InterviewSession/api/interview';
 
 export function useOpenVidu(mySessionId: string, myUserName: string) {
+  console.log('Initial Session ID:', mySessionId);
   const ovRef = useRef<OpenVidu | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const publisherRef = useRef<Publisher | null>(null);
