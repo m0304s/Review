@@ -5,6 +5,8 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
+import Callout from '@/shared/components/Callout';
+import VideoSubtitle from '@/shared/components/VideoSubtitle';
 import ResultActions from '@/pages/ResultDetail/components/ResultActions';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import MainQuestionToggle from '@/pages/ResultDetail/components/MainQuestionToggle';
@@ -263,7 +265,18 @@ export default function ResultDetailPage() {
         {/* PT 피드백 (PT 면접인 경우) */}
         {interviewData.interviewType === 'PT' && interviewData.ptFeedBack && interviewData.ptFeedBack.length > 0 && (
           <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-800 mb-4">PT 피드백</h2>
+            <h2 className="text-2xl font-bold text-gray-800 mb-2">PT 피드백</h2>
+            {/* PT 제목이 있으면 표시하고, 첫 번째 피드백에 평가의도가 있으면 그 아래 표시 */}
+            {interviewData.ptTitle && (
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">{interviewData.ptTitle}</h3>
+                {interviewData.ptFeedBack[0]?.intent && (
+                  <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                    {interviewData.ptFeedBack[0].intent}
+                  </p>
+                )}
+              </div>
+            )}
             {interviewData.ptFeedBack.map((feedback, index) => {
               const ptVideoId = `pt-${index}`;
               return (
@@ -286,56 +299,49 @@ export default function ResultDetailPage() {
                     </div>
                   )}
                 
-                {/* 의도 */}
-                {feedback.intent && (
-                  <div>
-                    <h4 className="text-lg font-semibold text-gray-800 mb-2">평가 의도</h4>
-                    <p className="text-gray-700 bg-blue-50 p-4 rounded-lg">{feedback.intent}</p>
-                  </div>
-                )}
-                
                 {/* 전사 내용 */}
                 {feedback.transcript && (
-                  <div>
-                    <h4 className="text-lg font-semibold text-gray-800 mb-2">발표 전사</h4>
-                    <p className="text-gray-700 bg-gray-50 p-4 rounded-lg font-mono">{feedback.transcript}</p>
-                  </div>
+                  <Callout type="transcript" title="발표 전사" className="mb-6">
+                    <p className="font-mono break-words whitespace-pre-wrap">
+                      {feedback.transcript}
+                    </p>
+                  </Callout>
+                )}
+                
+                {/* AI 예시 답안 */}
+                {feedback.modelAnswer && (
+                  <Callout type="modelAnswer" title="AI 예시 답안" className="mb-6">
+                    <p className="break-words whitespace-pre-wrap leading-relaxed">
+                      {feedback.modelAnswer}
+                    </p>
+                  </Callout>
                 )}
                 
                 {/* 표정 분석 */}
                 {feedback.expressions && feedback.expressions.length > 0 && (
-                  <div>
-                    <h4 className="text-lg font-semibold text-gray-800 mb-2">표정 분석</h4>
-                    <div className="space-y-2">
+                  <Callout type="expressions" title="표정 분석" className="mb-6">
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
                       {feedback.expressions.map((expression, expIndex) => (
-                        <div key={expIndex} className="flex items-center justify-between bg-purple-50 p-3 rounded-lg">
-                          <span className="text-sm text-gray-600">{expression.second}초</span>
-                          <span className="text-purple-800 font-medium">{expression.expression}</span>
+                        <div key={expIndex} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200">
+                          <span className="text-sm text-gray-600 font-medium">{expression.second}초</span>
+                          <span className="text-gray-900 font-semibold">{expression.expression}</span>
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </Callout>
                 )}
                 
-                {/* 세그먼트 분석 */}
+                {/* 실시간 발표 분석 (자막 형태) */}
                 {feedback.segments && feedback.segments.length > 0 && (
-                  <div>
-                    <h4 className="text-lg font-semibold text-gray-800 mb-2">발표 내용 분석</h4>
-                    <div className="space-y-2">
-                      {feedback.segments.map((segment, segmentIndex) => (
-                        <div key={segmentIndex} className="border-l-4 border-green-500 pl-4 py-2">
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="text-sm text-gray-600">
-                              {Math.floor(segment.start)}초 - {Math.floor(segment.end)}초
-                            </span>
-                            <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                              {segment.intent}
-                            </span>
-                          </div>
-                          <p className="text-gray-700">{segment.text}</p>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="bg-white border border-gray-200 shadow-sm rounded-lg p-6 mb-6">
+                    <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                      <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2 animate-pulse"></span>
+                      실시간 발표 분석
+                    </h4>
+                    <VideoSubtitle 
+                      segments={feedback.segments}
+                      currentTime={videoStates[ptVideoId]?.time || 0}
+                    />
                   </div>
                 )}
               </div>
