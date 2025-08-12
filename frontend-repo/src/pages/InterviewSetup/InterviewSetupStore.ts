@@ -47,7 +47,7 @@ const initialState: InterviewSetupState = {
   resume: initialDocumentState,
   portfolio: initialDocumentState,
   script: initialDocumentState,
-  questionCount: 5,
+  questionCount: 1,
 };
 
 // Zustand 스토어 생성

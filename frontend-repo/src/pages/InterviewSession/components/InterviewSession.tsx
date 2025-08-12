@@ -433,12 +433,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
     // 재시도 모드면 attemptIds로 세션 참여, 아니면 기존 questionId 사용
     const retrySessionId = isRetryMode ? initialAttemptIds![currentQuestionIndex] : null;
-    // 재시도 반복으로 UUID~숫자 형태가 될 수 있으므로 원본 UUID만 추출
-    const extractOriginalUUID = (id: string) => {
-      return id.split('~')[0]; // '~' 앞부분만 사용
-    };
-    const sessionIdRaw = retrySessionId ? extractOriginalUUID(retrySessionId) : questionId?.toString();
-    const newSessionId = sessionIdRaw;
+    const newSessionId = (retrySessionId || questionId)?.toString();
 
     if (!newSessionId) {
       console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 세션ID를 계산할 수 없습니다.`);
@@ -655,11 +650,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
           // 피드백이 준비되지 않았으면 일반 세트 피드백 모달 표시
           setShowSetFeedback(currentSet);
         }
-      } else if (isLastQuestionOverall) {
-        // 마지막 질문인 경우 - 세션 정리 후 완료 처리
-        console.log('🏁 마지막 질문 완료 - 세션 정리 후 면접 완료');
-        leaveSession();
-        dispatch({ type: 'COMPLETE_INTERVIEW' });
       } else {
         // 일반적인 다음 질문으로 이동
         dispatch({ type: 'NEXT_QUESTION' });
@@ -796,8 +786,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         onRetrySet={handleRetrySet}
         isLastSet={isLastSet}
       />
-
-
     </>
   );
 }

@@ -2,7 +2,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | 'full';
 
 interface ModalProps {
   isOpen: boolean;
@@ -21,6 +21,7 @@ const sizeClasses: { [key in ModalSize]: string } = {
   '3xl': 'max-w-3xl',
   '4xl': 'max-w-4xl',
   '5xl': 'max-w-5xl',
+  'full': 'w-screen h-screen', 
 };
 
 const Modal = ({ isOpen, onClose, children, title, size = 'md' }: ModalProps) => {
