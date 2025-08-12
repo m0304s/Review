@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FiUser, FiCalendar, FiClock, FiSettings, FiLock, FiUserX, FiFileText } from 'react-icons/fi';
@@ -21,8 +19,24 @@ interface ProfileHeaderProps {
 }
 
 const ProfileHeaderContent = ({ profile, summary }: ProfileHeaderProps) => {
-  const totalPracticeHours = summary ? Math.floor(summary.totalPracticeSeconds / 3600) : 0;
-
+  const totalPracticeMinutes = summary ? Math.floor(summary.totalPracticeSeconds / 60) : 0;
+  
+  // 시간 표시 형식 계산
+  const getTimeDisplay = (minutes: number) => {
+    if (minutes < 60) {
+      return `${minutes}분`;
+    } else {
+      const hours = Math.floor(minutes / 60);
+      const remainingMinutes = minutes % 60;
+      if (remainingMinutes === 0) {
+        return `${hours}시간`;
+      } else {
+        return `${hours}시간 ${remainingMinutes}분`;
+      }
+    }
+  };
+  
+  
   return (
     <div className="bg-gradient-to-r from-gray-600 to-gray-800 rounded-2xl p-8 mb-8 text-white">
       <div className="flex items-center space-x-4 mb-4">
@@ -48,7 +62,7 @@ const ProfileHeaderContent = ({ profile, summary }: ProfileHeaderProps) => {
           <div className="flex items-center space-x-3">
             <FiClock className="text-2xl text-gray-300" />
             <div>
-              <div className="text-2xl font-bold">{totalPracticeHours}시간</div>
+              <div className="text-2xl font-bold">{getTimeDisplay(totalPracticeMinutes)}</div>
               <div className="text-sm text-gray-100">총 연습 시간</div>
             </div>
           </div>
@@ -68,7 +82,13 @@ interface ProfileInfoProps {
 const ProfileInfoContent = ({ profile }: ProfileInfoProps) => {
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  
+  // 소셜 로그인 사용자 여부 확인
+  const isSocialLogin = profile?.loginType !== 'LOCAL';
 
+  console.log('profile:', profile);
+  console.log('loginType:', profile?.loginType);
+  console.log('isSocialLogin:', isSocialLogin);
   return (
     <>
       <div className="space-y-8">
@@ -89,26 +109,37 @@ const ProfileInfoContent = ({ profile }: ProfileInfoProps) => {
               <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.username || '정보 없음'}</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">이메일</label>
-              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.email || '정보 없음'}</p>
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                {isSocialLogin ? '로그인 타입' : '이메일'}
+              </label>
+              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">
+                {isSocialLogin 
+                  ? `${profile?.loginType === 'GOOGLE' ? 'Google' : 'Kakao' } 계정으로 로그인`
+                  : (profile?.email || '정보 없음')
+                }
+              </p>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">아이디</label>
-              <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.id || '정보 없음'}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
-              <div className="flex items-center space-x-3">
-                <p className="text-gray-900 bg-gray-50 px-4 py-3 rounded-lg flex-1">••••••••••••</p>
-                <button 
-                  onClick={() => setIsPasswordModalOpen(true)}
-                  className="bg-gray-600 text-white px-4 py-3 rounded-lg hover:bg-gray-700 flex items-center whitespace-nowrap cursor-pointer"
-                >
-                  <FiLock className="w-4 h-4 mr-2" />
-                  변경
-                </button>
+            {profile && !isSocialLogin && (
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">아이디</label>
+                <p className="text-gray-800 bg-gray-100 px-4 py-3 rounded-lg">{profile?.id || '정보 없음'}</p>
               </div>
-            </div>
+            )}
+            {profile && !isSocialLogin && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
+                <div className="flex items-center space-x-3">
+                  <p className="text-gray-900 bg-gray-50 px-4 py-3 rounded-lg flex-1">••••••••••••</p>
+                  <button 
+                    onClick={() => setIsPasswordModalOpen(true)}
+                    className="bg-gray-600 text-white px-4 py-3 rounded-lg hover:bg-gray-700 flex items-center whitespace-nowrap cursor-pointer"
+                  >
+                    <FiLock className="w-4 h-4 mr-2" />
+                    변경
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
@@ -134,7 +165,9 @@ const ProfileInfoContent = ({ profile }: ProfileInfoProps) => {
         </div>
       </div>
       <WithdrawalModal isOpen={isWithdrawModalOpen} onClose={() => setIsWithdrawModalOpen(false)} />
-      <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={() => setIsPasswordModalOpen(false)} />
+      {!isSocialLogin && (
+        <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={() => setIsPasswordModalOpen(false)} />
+      )}
     </>
   );
 };

@@ -1,18 +1,41 @@
-'use client';
-
 import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
 import Button from '@/shared/components/Button';
 import Header from '@/shared/layout/Header';
 import { motion } from 'framer-motion';
 import { PartyPopper, BarChart3 } from 'lucide-react';
+import { useWebSocketStore } from '@/shared/store/websocketStore';
 
 interface CompletionScreenProps {
   resultId: string | null;
   interviewType: string;
+  answerAttemptIds: string[]; // WebSocket으로 받은 answerAttemptId 배열
 }
 
-export default function CompletionScreen({ resultId, interviewType }: CompletionScreenProps) {
+export default function CompletionScreen({ resultId, interviewType, answerAttemptIds }: CompletionScreenProps) {
   const navigate = useNavigate();
+  const { interviewInProgress, totalQuestions, completedQuestions } = useWebSocketStore();
+
+  // 디버그: 프롭스 확인
+  console.log('🔍 CompletionScreen 렌더링 - 받은 props:');
+  console.log('  - resultId:', resultId);
+  console.log('  - interviewType:', interviewType);
+  console.log('  - answerAttemptIds:', answerAttemptIds);
+  console.log('🔍 WebSocket 상태:', { interviewInProgress, totalQuestions, completedQuestions });
+
+  // WebSocket 연결 상태 모니터링
+  useEffect(() => {
+    console.log('🔌 CompletionScreen - WebSocket 상태 변경:');
+    console.log('  - 면접 진행 중:', interviewInProgress);
+    console.log('  - 완료된 질문:', completedQuestions, '/', totalQuestions);
+    console.log('  - 수집된 answerAttemptIds:', answerAttemptIds.length);
+    
+    // 모든 질문이 완료되고 면접이 종료되면 알림
+    if (!interviewInProgress && completedQuestions >= totalQuestions && totalQuestions > 0) {
+      console.log('🎉 모든 질문 분석 완료! StepByStep 페이지로 이동 가능');
+      console.log('🎯 최종 answerAttemptIds 수집:', answerAttemptIds.length);
+    }
+  }, [interviewInProgress, completedQuestions, totalQuestions, answerAttemptIds.length]);
 
   const interviewTypeMap: Record<string, string> = {
     behavioral: '인성',
@@ -22,9 +45,25 @@ export default function CompletionScreen({ resultId, interviewType }: Completion
   const koreanInterviewType = interviewTypeMap[interviewType] || interviewType;
 
   const handleNavigateToResult = () => {
-    if (resultId) {
-      navigate(`/results/${resultId}?type=${koreanInterviewType}&fromInterview=true`);
+    console.log('🔍 CompletionScreen - 라우팅 디버그 정보:');
+    console.log('  - resultId:', resultId);
+    console.log('  - answerAttemptIds:', answerAttemptIds);
+    console.log('  - answerAttemptIds.length:', answerAttemptIds?.length);
+    
+    if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
+      // answerAttemptIds를 URL 파라미터로 전달
+      const attemptIdsParam = answerAttemptIds.join(',');
+      // 질문 세트 수 계산 (3개씩 그룹)
+      const setCount = Math.ceil(answerAttemptIds.length / 3);
+      const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
+      console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
+      console.log('  → 질문 세트 수:', setCount, '총 질문 수:', answerAttemptIds.length);
+      navigate(targetUrl);
+    } else if (resultId) {
+      console.log('  → 기본 결과 상세 페이지로 이동:', `/results/${resultId}`);
+      navigate(`/results/${resultId}`);
     } else {
+      console.log('  → 결과 목록으로 이동 (조건 불충족)');
       navigate('/results');
     }
   };
@@ -64,10 +103,29 @@ export default function CompletionScreen({ resultId, interviewType }: Completion
               </p>
 
               {/* 버튼 */}
-              <Button onClick={handleNavigateToResult} size="lg" disabled={!resultId}>
+              <Button 
+                onClick={handleNavigateToResult} 
+                size="lg" 
+                disabled={!resultId || !answerAttemptIds || answerAttemptIds.length === 0}
+              >
                 <BarChart3 className="mr-2 h-5 w-5" />
-                {resultId ? '상세 결과 보기' : '결과 분석 중...'}
+                {!resultId 
+                  ? '결과 분석 중...'
+                  : answerAttemptIds && answerAttemptIds.length > 0
+                    ? '상세 결과 보기'
+                    : 'AI 피드백 분석 중...'
+                }
               </Button>
+              
+              {/* 피드백 수집 상태 표시 */}
+              {resultId && answerAttemptIds && (
+                <div className="mt-4 text-sm text-gray-600">
+                  <p>AI 피드백 수집: {answerAttemptIds.length}개 완료</p>
+                  {answerAttemptIds.length > 0 && (
+                    <p className="text-green-600 mt-1">✅ 각 질문별 상세 피드백을 확인할 수 있습니다!</p>
+                  )}
+                </div>
+              )}
             </motion.div>
           </div>
         </div>

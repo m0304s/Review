@@ -7,7 +7,6 @@ import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { Video, Timer, FileText, Mic, PlayCircle, Hourglass } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Header from '@/shared/layout/Header';
 import { Tldraw } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
 
@@ -73,8 +72,6 @@ export default function PTInterviewLayout() {
   const seconds = (remainingTime % 60).toString().padStart(2, '0');
 
   return (
-    <div className="w-full min-h-screen flex flex-col animated-gradient-bg text-gray-800 font-sans">
-      <Header />
       <div className="flex-grow flex p-4 lg:p-6 gap-6">
         {/* Left Side: Whiteboard */}
         <main className="flex-grow flex flex-col rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30 overflow-hidden">
@@ -169,6 +166,5 @@ export default function PTInterviewLayout() {
           </motion.div>
         </aside>
       </div>
-    </div>
   );
 }

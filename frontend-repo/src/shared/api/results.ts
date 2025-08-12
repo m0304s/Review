@@ -72,3 +72,15 @@ export const deleteInterviewAPI = async (interviewUuid: string) => {
   
   return response;
 };
+
+/**
+ * 개별 답변 시도에 대한 피드백을 가져오는 API
+ */
+export const getFeedbackAPI = async (answerAttemptId: string) => {
+  console.log(`🚀 Calling API: GET /api/feedback/${answerAttemptId}`);
+  
+  const response = await apiClient.get(`/api/feedback/${answerAttemptId}`);
+  console.log('📥 Feedback API Response:', response);
+  
+  return response;
+};
