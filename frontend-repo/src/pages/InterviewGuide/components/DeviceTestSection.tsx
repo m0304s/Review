@@ -1,137 +1,147 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { Camera, Mic, Check, AlertTriangle } from 'lucide-react';
 
-interface DeviceTestSectionProps {
-  onReadyChange: (isReady: boolean) => void;
-}
+const VolumeBar = ({ volume }: { volume: number }) => {
+  const width = Math.min(100, Math.max(0, volume * 200)); // volume can be scaled
+  return (
+    <div className="w-full bg-gray-200 rounded-full h-2.5">
+      <motion.div
+        className="bg-green-500 h-2.5 rounded-full"
+        style={{ width: `${width}%` }}
+        initial={{ width: 0 }}
+        animate={{ width: `${width}%` }}
+        transition={{ duration: 0.1 }}
+      />
+    </div>
+  );
+};
 
-export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionProps) {
-  const [camError, setCamError] = useState<string | null>(null);
-  const [micError, setMicError] = useState<string | null>(null);
+export default function DeviceTestSection({ onReadyChange }: { onReadyChange: (isReady: boolean) => void }) {
+  const [camStatus, setCamStatus] = useState<'checking' | 'ok' | 'error'>('checking');
+  const [micStatus, setMicStatus] = useState<'checking' | 'ok' | 'error'>('checking');
+  const [micVolume, setMicVolume] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
-  const animationFrameIdRef = useRef<number | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const setupDevices = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        streamRef.current = stream;
+    let stream: MediaStream | null = null;
 
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
+    const setupAudioAnalysis = (audioStream: MediaStream) => {
+      if (!audioContextRef.current) {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+      const audioContext = audioContextRef.current;
+      analyserRef.current = audioContext.createAnalyser();
+      const source = audioContext.createMediaStreamSource(audioStream);
+      source.connect(analyserRef.current);
+      analyserRef.current.fftSize = 256;
+      const bufferLength = analyserRef.current.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      const updateVolume = () => {
+        if (analyserRef.current) {
+          analyserRef.current.getByteFrequencyData(dataArray);
+          const average = dataArray.reduce((acc, val) => acc + val, 0) / bufferLength;
+          setMicVolume(average / 128); // Normalize to 0-1 range
         }
-        setCamError(null);
+        animationFrameRef.current = requestAnimationFrame(updateVolume);
+      };
+      updateVolume();
+    };
 
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        const audioContext = new AudioCtx();
-        audioContextRef.current = audioContext;
-        const source = audioContext.createMediaStreamSource(stream);
-        const analyser = audioContext.createAnalyser();
-        analyser.minDecibels = -90;
-        analyser.maxDecibels = -10;
-        analyser.smoothingTimeConstant = 0.85;
-        analyser.fftSize = 32;
-        source.connect(analyser);
-
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        const canvasCtx = canvas.getContext('2d');
-        const bufferLength = analyser.frequencyBinCount;
-        const dataArray = new Uint8Array(bufferLength);
-
-        const draw = () => {
-          animationFrameIdRef.current = requestAnimationFrame(draw);
-          analyser.getByteFrequencyData(dataArray);
-
-          if (canvasCtx) {
-            canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            const barWidth = (canvas.width / bufferLength) * 2;
-            let x = 0;
-
-            for (let i = 0; i < bufferLength; i++) {
-              const barHeight = dataArray[i];
-              
-              const r = barHeight + 25 * (i/bufferLength);
-              const g = 250 * (i/bufferLength);
-              const b = 50;
-
-              canvasCtx.fillStyle = `rgb(${r},${g},${b})`;
-              canvasCtx.fillRect(x, canvas.height - barHeight / 2, barWidth, barHeight / 2);
-
-              x += barWidth + 1;
-            }
-          }
-        };
+    const checkDevices = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         
-        draw();
-        setMicError(null);
-        onReadyChange(true);
+        // Camera check
+        if (stream.getVideoTracks().length > 0) {
+          setCamStatus('ok');
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } else {
+          setCamStatus('error');
+        }
+
+        // Microphone check
+        if (stream.getAudioTracks().length > 0) {
+          setMicStatus('ok');
+          setupAudioAnalysis(stream);
+        } else {
+          setMicStatus('error');
+        }
 
       } catch (err) {
-        let camMessage = "카메라 접근이 차단되었거나 장치를 찾을 수 없습니다.";
-        let micMessage = "마이크 접근이 차단되었거나 장치를 찾을 수 없습니다.";
-
-        if (err instanceof Error) {
-            if (err.name === 'NotFoundError') {
-                camMessage = "카메라를 찾을 수 없습니다. 연결을 확인해주세요.";
-                micMessage = "마이크를 찾을 수 없습니다. 연결을 확인해주세요.";
-            } else if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-                camMessage = "카메라 권한이 거부되었습니다. 브라우저 설정을 확인해주세요.";
-                micMessage = "마이크 권한이 거부되었습니다. 브라우저 설정을 확인해주세요.";
-            }
-        }
-        setCamError(camMessage);
-        setMicError(micMessage);
-        onReadyChange(false);
+        console.error("장치 접근 오류:", err);
+        setCamStatus('error');
+        setMicStatus('error');
       }
     };
 
-    setupDevices();
+    checkDevices();
 
     return () => {
-      if (animationFrameIdRef.current) {
-        cancelAnimationFrame(animationFrameIdRef.current);
-      }
-      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close();
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
+      animationFrameRef.current && cancelAnimationFrame(animationFrameRef.current);
+      audioContextRef.current?.close();
+      stream?.getTracks().forEach(track => track.stop());
     };
-  }, [onReadyChange]);
+  }, []);
+
+  useEffect(() => {
+    onReadyChange(camStatus === 'ok' && micStatus === 'ok');
+  }, [camStatus, micStatus, onReadyChange]);
+
+  const getStatusIndicator = (status: 'ok' | 'error' | 'checking') => {
+    if (status === 'ok') return <Check className="w-5 h-5 text-green-500" />;
+    if (status === 'error') return <AlertTriangle className="w-5 h-5 text-red-500" />;
+    return <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>;
+  }
 
   return (
-    <div className="w-full bg-gray-50 p-6 rounded-xl border border-gray-200">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
-          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner">
-            {camError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{camError}</div>
-              : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
-            }
-          </div>
+    <motion.div
+      className="bg-white/80 backdrop-blur-lg p-6 rounded-2xl shadow-lg border border-white/30"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.2 }}
+    >
+      <div className="mt-4 space-y-3">
+        <div className="flex items-center">
+          <Camera className="w-5 h-5 mr-3 text-gray-600 flex-shrink-0" />
+          <span className="text-gray-800 font-medium mr-2">카메라</span>
+          {getStatusIndicator(camStatus)}
         </div>
         
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
-          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
-            {micError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{micError}</div>
-              : <canvas ref={canvasRef} className="w-full h-24"></canvas>
-            }
+      <div className="relative">
+        <video ref={videoRef} autoPlay playsInline muted className="w-full rounded-lg bg-gray-900 aspect-video" />
+        {camStatus !== 'ok' && (
+          <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 rounded-lg">
+            {camStatus === 'checking' && <div className="w-8 h-8 border-4 border-white/50 border-t-white rounded-full animate-spin"></div>}
+            {camStatus === 'error' && (
+              <div className="text-center text-white">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-2 text-red-400" />
+                <p>카메라를 연결할 수 없습니다.</p>
+              </div>
+            )}
           </div>
-          <p className="text-sm text-gray-500 mt-3">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
-        </div>
+        )}
       </div>
-    </div>
+      
+        <div className="flex items-center">
+          <Mic className="w-5 h-5 mr-3 text-gray-600 flex-shrink-0" />
+          <span className="text-gray-800 font-medium mr-2">마이크</span>
+          {getStatusIndicator(micStatus)}
+        </div>
+        {micStatus === 'ok' && (
+          <div className="pt-2">
+            <VolumeBar volume={micVolume} />
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
 }
