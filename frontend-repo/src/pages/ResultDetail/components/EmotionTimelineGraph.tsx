@@ -47,33 +47,22 @@ export default function EmotionTimelineGraph({
   const chartRef = useRef<ChartJS<'line'>>(null);
   const [chartData, setChartData] = useState<any>(null);
 
-  // 감정을 점수로 변환하는 함수
+  // 감정을 점수로 변환하는 함수 - 단순화된 3단계 분류
   const getEmotionScore = (emotion: string): number => {
-    const emotionMapping: { [key: string]: number } = {
-      // 긍정 감정 (0.5 ~ 1.5)
-      'happy': 1.2,
-      '기쁨': 1.2,
-      '자신감': 1.0,
-      'surprise': 0.8,
-      '놀람': 0.8,
-      
-      // 중립 감정 (-0.2 ~ 0.2)
-      'neutral': 0,
-      '중성': 0,
-      
-      // 부정 감정 (-0.5 ~ -1.5)
-      'sad': -1.0,
-      '슬픔': -1.0,
-      'angry': -1.4,
-      '화남': -1.4,
-      'fear': -1.2,
-      '두려움': -1.2,
-      '긴장': -0.8,
-      'disgust': -1.3,
-      '혐오': -1.3
-    };
-
-    return emotionMapping[emotion] ?? 0;
+    const emotionLower = emotion.toLowerCase();
+    
+    // 긍정 감정
+    if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident'].includes(emotionLower)) {
+      return 0.5;
+    }
+    
+    // 부정 감정
+    if (['sad', '슬픔', 'angry', '화남', 'fear', '두려움', '긴장', 'disgust', '혐오', 'worried', 'anxious'].includes(emotionLower)) {
+      return -0.5;
+    }
+    
+    // 중립 감정 (기본값)
+    return 0;
   };
 
   // 데이터 처리 및 차트 데이터 생성
@@ -117,19 +106,19 @@ export default function EmotionTimelineGraph({
     setChartData({
       datasets: [
         {
-          label: '감정 변화',
+          label: '표정 분석',
           data: chartPoints,
           borderColor: (context: any) => {
             const value = context.parsed?.y ?? 0;
-            if (value > 0.3) return '#4f46e5'; // 긍정 - 인디고
-            if (value < -0.3) return '#ef4444'; // 부정 - 빨강
+            if (value > 0) return '#4f46e5'; // 긍정 - 인디고
+            if (value < 0) return '#ef4444'; // 부정 - 빨강
             return '#9ca3af'; // 중립 - 회색
           },
           backgroundColor: 'transparent',
           pointBackgroundColor: (context: any) => {
             const value = context.parsed?.y ?? 0;
-            if (value > 0.3) return '#4f46e5';
-            if (value < -0.3) return '#ef4444';
+            if (value > 0) return '#4f46e5';
+            if (value < 0) return '#ef4444';
             return '#9ca3af';
           },
           pointBorderColor: '#ffffff',
@@ -151,7 +140,8 @@ export default function EmotionTimelineGraph({
   // currentTime이 변경될 때마다 차트 업데이트
   useEffect(() => {
     if (chartRef.current && chartData) {
-      chartRef.current.update('none'); // 애니메이션 없이 업데이트
+      // 애니메이션 없이 즉시 업데이트
+      chartRef.current.update('none');
     }
   }, [currentTime, chartData]);
 
@@ -160,8 +150,7 @@ export default function EmotionTimelineGraph({
     responsive: true,
     maintainAspectRatio: false,
     animation: {
-      duration: animateEmotions ? 1000 : 0,
-      easing: 'easeInOutQuart' as const,
+      duration: 0, // 모든 애니메이션 비활성화
     },
     plugins: {
       legend: {
@@ -172,31 +161,33 @@ export default function EmotionTimelineGraph({
           label: (context: any) => {
             const score = context.parsed.y;
             let emotionText = '중립';
-            if (score > 0.3) emotionText = '긍정';
-            else if (score < -0.3) emotionText = '부정';
+            if (score > 0) emotionText = '긍정';
+            else if (score < 0) emotionText = '부정';
             
-            return `${emotionText} (${score.toFixed(1)})`;
+            return `${emotionText}`;
           }
         }
       },
       annotation: {
         annotations: {
-          currentTime: {
+          currentTimePointer: {
             type: 'line' as const,
             xMin: currentTime,
             xMax: currentTime,
-            borderColor: '#dc2626',
-            borderWidth: 2,
-            borderDash: [5, 5],
+            borderColor: '#4f46e5',
+            borderWidth: 3,
             label: {
               display: true,
               content: `${Math.floor(currentTime)}s`,
               position: 'start' as const,
-              backgroundColor: '#dc2626',
+              backgroundColor: '#4f46e5',
               color: '#ffffff',
               font: {
-                size: 10
-              }
+                size: 11,
+                weight: 'bold' as const
+              },
+              borderRadius: 4,
+              padding: 6
             }
           }
         }
@@ -238,8 +229,8 @@ export default function EmotionTimelineGraph({
         }
       },
       y: {
-        min: -1.5,
-        max: 1.5,
+        min: -1,
+        max: 1,
         title: {
           display: false
         },
@@ -254,10 +245,21 @@ export default function EmotionTimelineGraph({
           }
         },
         ticks: {
-          display: false,
-          stepSize: 0.5
-        },
-        // Y축 영역별 배경색을 위한 추가 설정은 CSS로 처리
+          display: true,
+          stepSize: 0.5,
+          color: '#6b7280',
+          font: {
+            size: 11,
+            weight: 'bold' as const
+          },
+          callback: function(value: any) {
+            const numValue = Number(value);
+            if (numValue === 0.5) return '긍정';
+            if (numValue === 0) return '중립';
+            if (numValue === -0.5) return '부정';
+            return '';
+          }
+        }
       }
     },
     onClick: (event: ChartEvent, _elements: ActiveElement[]) => {
@@ -294,64 +296,23 @@ export default function EmotionTimelineGraph({
   if (!chartData) {
     return (
       <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
-        <p className="text-gray-500">감정 데이터가 없습니다.</p>
+        <p className="text-gray-500">표정 데이터가 없습니다.</p>
       </div>
     );
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-lg font-semibold text-gray-800">감정 변화 그래프</h4>
-        <div className="flex items-center space-x-2">
-          <div className={`w-2 h-2 rounded-full ${isPlaying ? 'bg-red-500 animate-pulse' : 'bg-gray-400'}`}></div>
-          <span className="text-xs text-gray-600 font-mono">
-            {Math.floor(currentTime)}s
-          </span>
-        </div>
-      </div>
+      <h4 className="text-lg font-semibold text-gray-800 mb-3">표정 분석 그래프</h4>
       
-      {/* Y축 범위 레이블 */}
-      <div className="relative">
-        <div className="absolute left-0 top-4 text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-1 rounded z-10">
-          긍정
-        </div>
-        <div className="absolute left-0 top-1/2 transform -translate-y-1/2 text-xs font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded z-10">
-          중립
-        </div>
-        <div className="absolute left-0 bottom-4 text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded z-10">
-          부정
-        </div>
-        
-        {/* 차트 컨테이너 */}
-        <div className="h-64 bg-gradient-to-b from-indigo-50 via-gray-50 to-red-50 rounded-lg p-4 ml-12">
-          <Line ref={chartRef} data={chartData} options={options} />
-        </div>
-      </div>
-      
-      {/* 범례 */}
-      <div className="flex justify-center space-x-6 text-xs mt-3">
-        <div className="flex items-center">
-          <div className="w-3 h-0.5 bg-indigo-500 mr-2"></div>
-          <span>긍정 감정</span>
-        </div>
-        <div className="flex items-center">
-          <div className="w-3 h-0.5 bg-gray-500 mr-2"></div>
-          <span>중립 감정</span>
-        </div>
-        <div className="flex items-center">
-          <div className="w-3 h-0.5 bg-red-500 mr-2"></div>
-          <span>부정 감정</span>
-        </div>
-        <div className="flex items-center">
-          <div className="w-3 h-0.5 bg-red-600 border-dashed border-t mr-2"></div>
-          <span>현재 재생 위치</span>
-        </div>
+      {/* 차트 컨테이너 */}
+      <div className="h-64 bg-gradient-to-b from-indigo-50 via-gray-50 to-red-50 rounded-lg p-4">
+        <Line ref={chartRef} data={chartData} options={options} />
       </div>
       
       {onTimeClick && (
-        <p className="text-xs text-gray-500 text-center mt-2">
-          💡 그래프를 클릭하면 해당 시점으로 이동합니다 | 🔴 빨간 점선이 현재 재생 위치입니다
+        <p className="text-xs text-gray-500 text-center mt-6">
+          💡 그래프를 클릭하면 해당 시점으로 이동합니다
         </p>
       )}
     </div>
