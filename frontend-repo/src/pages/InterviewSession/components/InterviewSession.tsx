@@ -153,7 +153,7 @@ const InterviewerPanel = ({ parentQuestion, question, time }: { parentQuestion?:
       )}
       <div className="flex-grow flex flex-col justify-center items-center">
         <p className="text-lg text-gray-600 mb-2">현재 질문</p>
-        <p className="text-4xl font-bold text-gray-800">{question}</p>
+        <p className="text-3xl font-bold text-gray-800">{question}</p>
       </div>
       <div className="mt-auto">
         <CircularTimer remainingTime={time} totalTime={TOTAL_ANSWER_TIME} />
@@ -696,7 +696,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const renderContent = () => {
     if (step === 'loading' || (step === 'ready' && questions.length === 0)) {
       return (
-        <div className="text-center">
+        <div className="flex flex-col items-center justify-center h-full text-center">
           <Loader className="w-12 h-12 animate-spin mx-auto mb-4 text-blue-500" />
           <p className="text-lg font-semibold text-gray-700 mb-2">면접 준비 중...</p>
           <p className="text-gray-500">잠시만 기다려주세요...</p>
@@ -707,16 +707,20 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     if (step === 'ready') {
       const totalSets = Math.ceil(questions.length / 3);
       return (
-        <div className="text-center max-w-2xl mx-auto p-8 bg-white rounded-2xl shadow-lg border">
-          <h1 className="text-3xl font-bold text-gray-800 mb-4">면접 안내</h1>
-          <p className="text-gray-600 mb-6">
-            면접을 시작할 준비가 되셨나요? <br />
-            총 {totalSets}개의 질문 세트로 구성되어 있으며, 각 질문에 대한 답변 시간은 {TOTAL_ANSWER_TIME}초입니다.
-          </p>
-          <Button onClick={() => dispatch({ type: 'START_INTERVIEW' })} size="lg">
-            <PlayCircle className="mr-2" />
-            면접 시작하기
-          </Button>
+        <div className="w-full max-w-2xl mx-auto">
+          <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
+            <div className="bg-white/60 backdrop-blur-xl rounded-xl p-8 md:p-12 text-center">
+              <h1 className="text-3xl font-bold text-gray-800 mb-4">면접 안내</h1>
+              <p className="text-gray-600 mb-8">
+                면접을 시작할 준비가 되셨나요? <br />
+                총 {totalSets}개의 질문 세트로 구성되어 있으며, 각 질문에 대한 답변 시간은 {TOTAL_ANSWER_TIME}초입니다.
+              </p>
+              <Button onClick={() => dispatch({ type: 'START_INTERVIEW' })} size="lg">
+                <PlayCircle className="mr-2" />
+                면접 시작하기
+              </Button>
+            </div>
+          </div>
         </div>
       );
     }
@@ -731,7 +735,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       <div className="w-full h-full grid md:grid-cols-2 gap-6">
         {/* Left Side: Control Deck */}
         <aside className="flex flex-col p-6 rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30">
-          <div className="aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300 mb-4">
+          <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300 mb-4">
             {publisher ? (
               <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
             ) : (
@@ -742,6 +746,19 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
                 </div>
               </div>
             )}
+            {/* Face Alignment Guideline - Corner Brackets */}
+            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div className="w-2/3 h-4/5 relative">
+                    {/* Top-left corner */}
+                    <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-white/50 rounded-tl-lg"></div>
+                    {/* Top-right corner */}
+                    <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-white/50 rounded-tr-lg"></div>
+                    {/* Bottom-left corner */}
+                    <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-white/50 rounded-bl-lg"></div>
+                    {/* Bottom-right corner */}
+                    <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-white/50 rounded-br-lg"></div>
+                </div>
+            </div>
           </div>
           {subscribers.map((sub) => (
             <div key={sub.stream.streamId} className="hidden">
@@ -750,20 +767,23 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
           ))}
           <div className="flex-grow" />
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-4">
-            <button
-              onClick={handleNextQuestion}
-              disabled={stopRecordingMutation.isPending}
-              className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center disabled:bg-gray-500"
-            >
-              {stopRecordingMutation.isPending ? <Loader className="animate-spin mr-2" /> : <Video className="mr-2" />}
-              다음 질문으로
-            </button>
-            <button
-              onClick={handleEndInterviewClick}
-              className="w-full bg-red-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-red-700 transition-colors flex items-center justify-center"
-            >
-              <LogOut className="mr-2" /> 면접 종료
-            </button>
+            {currentQuestionIndex === questions.length - 1 ? (
+              <button
+                onClick={handleEndInterviewClick}
+                className="w-full bg-green-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-green-700 transition-colors flex items-center justify-center"
+              >
+                <LogOut className="mr-2" /> 면접 종료
+              </button>
+            ) : (
+              <button
+                onClick={handleNextQuestion}
+                disabled={stopRecordingMutation.isPending}
+                className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center disabled:bg-gray-500"
+              >
+                {stopRecordingMutation.isPending ? <Loader className="animate-spin mr-2" /> : <Video className="mr-2" />}
+                다음 질문으로
+              </button>
+            )}
           </motion.div>
         </aside>
 
@@ -782,7 +802,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   return (
     <>
-      <div className="w-full h-screen bg-gray-100 text-gray-800 p-8 flex flex-col">
+      <div className="w-full h-[calc(100vh-4rem)] p-8 flex flex-col">
         <header className="w-full max-w-7xl mx-auto">
           <ProgressBar currentQuestionIndex={currentQuestionIndex} totalQuestions={questions.length} />
         </header>

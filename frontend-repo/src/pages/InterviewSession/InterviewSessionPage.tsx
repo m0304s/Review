@@ -15,10 +15,10 @@ export default function InterviewSessionPage() {
   const initialAttemptIds = attemptIdsParam ? attemptIdsParam.split(',') : [];
   
   return (
-    <div className="min-h-screen bg-gray-100 text-gray-800">
+    <div className="min-h-screen w-full animated-gradient-bg">
       <Header />
-    {/* ③ sessionId prop으로 전달 */}
-    <InterviewSession interviewType={interviewType} sessionId={sessionId} initialAttemptIds={initialAttemptIds} />
+      {/* ③ sessionId prop으로 전달 */}
+      <InterviewSession interviewType={interviewType} sessionId={sessionId} initialAttemptIds={initialAttemptIds} />
     </div>
   );
 }

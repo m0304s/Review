@@ -252,7 +252,7 @@ export default function InterviewGuideContent() {
   }, [countdown, navigate, typeParam, job, company, count, lastStorageKey, lastInterviewUuid]);
 
   return (
-    <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20 transform scale-90">
+    <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
       <div className="bg-white/60 backdrop-blur-xl rounded-xl p-8 md:p-12 grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Left Column: Guide */}
         <div className="space-y-4 pl-8 pt-4">

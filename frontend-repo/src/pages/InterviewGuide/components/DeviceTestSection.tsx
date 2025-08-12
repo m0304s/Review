@@ -86,7 +86,9 @@ export default function DeviceTestSection({ onReadyChange }: { onReadyChange: (i
     checkDevices();
 
     return () => {
-      animationFrameRef.current && cancelAnimationFrame(animationFrameRef.current);
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
       audioContextRef.current?.close();
       stream?.getTracks().forEach(track => track.stop());
     };

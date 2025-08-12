@@ -6,7 +6,8 @@ import Button from '@/shared/components/Button';
 import DocumentSection from './DocumentSection';
 
 export default function Step3_Upload() {
-  const goToNextStep = useInterviewSetupStore((state) => state.goToNextStep);
+  const { goToNextStep, resume } = useInterviewSetupStore();
+  const isResumeMissing = !resume.file && !resume.uuid;
 
   return (
     <div className="flex flex-col h-full">
@@ -29,8 +30,13 @@ export default function Step3_Upload() {
           />
         </div>
       </div>
-      <div className="flex justify-end mt-10">
-        <Button onClick={goToNextStep}>다음 단계로</Button>
+      <div className="flex justify-end items-center mt-10">
+        {isResumeMissing && (
+          <p className="text-sm text-red-500 mr-4">지원서를 선택해야 다음 단계로 진행할 수 있습니다.</p>
+        )}
+        <Button onClick={goToNextStep} disabled={isResumeMissing}>
+          다음 단계로
+        </Button>
       </div>
     </div>
   );
