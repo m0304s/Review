@@ -53,8 +53,19 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
       // answerAttemptIds를 URL 파라미터로 전달
       const attemptIdsParam = answerAttemptIds.join(',');
-      // 질문 세트 수 계산 (3개씩 그룹)
-      const setCount = Math.ceil(answerAttemptIds.length / 3);
+      // 질문 세트 수는 세션에서 저장한 totalInterviewSets를 우선 사용 (없으면 추정)
+      let totalSets = 0;
+      try {
+        const storageKey = `REVIEW_SESSION_${resultId}`;
+        const raw = sessionStorage.getItem(storageKey);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+            totalSets = saved.totalInterviewSets;
+          }
+        }
+      } catch (e) {}
+      const setCount = totalSets > 0 ? totalSets : Math.ceil(answerAttemptIds.length / 3);
       const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
       console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
       console.log('  → 질문 세트 수:', setCount, '총 질문 수:', answerAttemptIds.length);

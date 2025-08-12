@@ -13,7 +13,7 @@ import { motion } from 'framer-motion';
 import { Video, Loader, LogOut, PlayCircle } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import CircularTimer from './CircularTimer';
@@ -166,6 +166,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const mySessionId = sessionId;
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
   const navigate = useNavigate();
+  const location = useLocation();
   const [isConfirming, setIsConfirming] = useState(false);
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
   const [answerAttemptIds, setAnswerAttemptIds] = useState<string[]>([]); // WebSocket에서 받은 answerAttemptId들
@@ -189,7 +190,11 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
   const interviewUuidParam = searchParams.get('interviewUuid');
+  const shouldGenerateNext = searchParams.get('generateNext') === '1';
   const isRetryMode = Array.isArray(initialAttemptIds) && initialAttemptIds.length > 0;
+  const generatedNextRef = useRef(false);
+  const generateInFlightRef = useRef(false);
+  const [totalSets, setTotalSets] = useState<number>(3);
 
   // 재시도 진입 시 전달된 attemptIds 로그 (필요 시 추후 로직에 활용)
   useEffect(() => {
@@ -276,6 +281,11 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
           // 결과 화면 버튼 활성화를 위해 미리 resultId에 주입
           dispatch({ type: 'SET_RESULT_ID', payload: saved.interviewUuid });
         }
+        // 저장된 총 세트 수가 있으면 countParam 대체용으로 활용
+        if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+          console.log('🧭 저장된 totalInterviewSets 복원:', saved.totalInterviewSets);
+          setTotalSets(saved.totalInterviewSets);
+        }
         if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
           const expanded = expandQuestions(toFullQs(saved.questions));
           dispatch({ type: 'SET_QUESTIONS', payload: expanded });
@@ -296,7 +306,54 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   // URL에서 count 파라미터 추출 (count = 사용자가 설정한 InterviewSet 수)
   const countParam = searchParams.get('count');
-  const totalInterviewSets = countParam ? parseInt(countParam) : 3; // 사용자 설정 InterviewSet 수 (기본값: 3개)
+  useEffect(() => {
+    const parsed = countParam ? parseInt(countParam) : NaN;
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      setTotalSets(prev => (prev == null ? parsed : prev));
+    }
+  }, [countParam]);
+
+  // 유효한 총 세트 수 산출
+  const parsedCount = countParam ? parseInt(countParam) : NaN;
+  const effectiveTotalSets = !Number.isNaN(parsedCount) && parsedCount > 0 ? parsedCount : totalSets;
+
+  // 세션 진입 시 generateNext=1 이면 다음 질문 세트를 생성해서 로드
+  useEffect(() => {
+    if (!shouldGenerateNext) return;
+    if (!interviewUuidParam) return;
+    if (generatedNextRef.current || generateInFlightRef.current) return;
+    (async () => {
+      try {
+        generateInFlightRef.current = true;
+        console.log('>>> [Session] generateNext 감지 - 다음 질문 세트 생성 및 로드 시작');
+        const response = await apiClient.post(
+          '/api/interview/generateQuestions',
+          { interviewUuid: interviewUuidParam },
+          {
+            withCredentials: true,
+            timeout: 60000,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+        const responseData = (response as any)?.data || response;
+        const newQuestions = responseData?.questions || responseData?.result?.questions || [];
+        const expandedNewQuestions = expandQuestions(toFullQs(newQuestions));
+        console.log(`>>> [Session] 새 질문 세트 로드: ${expandedNewQuestions.length}개`);
+        dispatch({ type: 'LOAD_QUESTIONS', payload: expandedNewQuestions });
+        generatedNextRef.current = true;
+
+        // URL에서 generateNext 파라미터 제거하여 재실행 방지
+        const params = new URLSearchParams(location.search);
+        params.delete('generateNext');
+        navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+      } catch (error) {
+        console.error('>>> [Session] generateNext 처리 실패:', error);
+        alert('다음 질문 세트를 불러오는 중 오류가 발생했습니다.');
+      } finally {
+        generateInFlightRef.current = false;
+      }
+    })();
+  }, [shouldGenerateNext, interviewUuidParam, location.pathname, location.search, navigate]);
 
   // 피드백 페이지로 이동하는 함수
   const navigateToFeedbackPage = (recordingIds: string[], targetSet?: number) => {
@@ -321,8 +378,8 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     const validAnswerIds = paddedAnswerIds.filter(id => id.trim() !== '');
 
     const attemptIdsParam = validAnswerIds.join(',');
-    const setCount = totalInterviewSets; // 전체 세트 수
-    const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
+    const setCount = effectiveTotalSets; // 전체 세트 수
+    const targetUrl = `/results/${resultId}/feedback?step=2&attemptIds=${attemptIdsParam}&count=${setCount}&setIndex=${setIndex}`;
     
     console.log('🔗 피드백 페이지로 이동:', {
       setIndex,
@@ -342,7 +399,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     setAnswerAttemptIds(prev => {
       const newIds = !prev.includes(answerAttemptId) ? [...prev, answerAttemptId] : prev;
       console.log('📊 현재 수집된 answerAttemptIds:', newIds);
-      console.log(`📊 수집 진행률: ${newIds.length}/${totalInterviewSets * 3} (${Math.round(newIds.length / (totalInterviewSets * 3) * 100)}%)`);
+      console.log(`📊 수집 진행률: ${newIds.length}/${effectiveTotalSets * 3} (${Math.round(newIds.length / (effectiveTotalSets * 3) * 100)}%)`);
       return newIds;
     });
     
@@ -354,7 +411,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       // 새로운 answerAttemptId가 어느 세트에 속하는지 계산
       const targetSet = Math.floor(totalCollected / 3);
       
-                console.log(`📊 분석 결과 추가: InterviewSet ${targetSet + 1}, 총 수집된 수: ${totalCollected + 1}/${totalInterviewSets * 3}`);
+                console.log(`📊 분석 결과 추가: InterviewSet ${targetSet + 1}, 총 수집된 수: ${totalCollected + 1}/${effectiveTotalSets * 3}`);
       
       const currentSetAttempts = prev[targetSet] || [];
       if (!currentSetAttempts.includes(answerAttemptId)) {
@@ -399,7 +456,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       }
       return prev;
     });
-  }, [totalInterviewSets]);
+  }, [totalSets]);
 
   // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지
   useEffect(() => {
@@ -409,10 +466,10 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       console.log('📞 handleAnalysisResult 콜백 함수:', typeof handleAnalysisResult);
       
       // 총 질문 수 계산: 사용자 설정 InterviewSet 수 * 각 세트당 3개 질문 (주질문 1개 + 꼬리질문 2개)
-      const totalQuestionsCount = totalInterviewSets * 3; // 각 InterviewSet당 3개 질문
+      const totalQuestionsCount = totalSets * 3; // 각 InterviewSet당 3개 질문
       console.log(`📊 면접 정보:`);
-      console.log(`  - 사용자 설정 InterviewSet 수: ${totalInterviewSets}`);
-      console.log(`  - 예상 총 질문 수: ${totalQuestionsCount} (${totalInterviewSets} 세트 × 3개)`);
+      console.log(`  - 사용자 설정 InterviewSet 수: ${totalSets}`);
+      console.log(`  - 예상 총 질문 수: ${totalQuestionsCount} (${totalSets} 세트 × 3개)`);
       console.log(`  - 현재 로드된 질문 수: ${questions.length}`);
       
       startInterview(totalQuestionsCount);
@@ -426,7 +483,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       console.log('🔌 InterviewSession 언마운트 - 콜백 유지 (분석 결과 수신 대기)');
       // removeCallback은 하지 않음 - CompletionScreen에서도 분석 결과를 받아야 함
     };
-  }, [questions.length, step, connectWebSocket, startInterview, totalInterviewSets, handleAnalysisResult]);
+  }, [questions.length, step, connectWebSocket, startInterview, totalSets, handleAnalysisResult]);
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
@@ -573,7 +630,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     const nextSetIndex = (showSetFeedback || 0) + 1;
     console.log(`🚀 다음 세트로 진행: 세트 ${nextSetIndex + 1}`);
     
-    if (nextSetIndex < totalInterviewSets) {
+    if (nextSetIndex < totalSets) {
       // 다음 질문 세트 생성 API 호출
       try {
         console.log('>>> [Modal] 다음 질문 세트 생성 요청');
@@ -691,7 +748,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   // 세트 피드백 모달 표시
   const currentSetAttempts = showSetFeedback !== null ? setAnswerAttempts[showSetFeedback] : [];
-  const isLastSet = showSetFeedback !== null && showSetFeedback >= totalInterviewSets - 1;
+  const isLastSet = showSetFeedback !== null && showSetFeedback >= totalSets - 1;
 
   const renderContent = () => {
     if (step === 'loading' || (step === 'ready' && questions.length === 0)) {
