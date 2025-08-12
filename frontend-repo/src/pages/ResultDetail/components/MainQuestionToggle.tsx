@@ -18,6 +18,7 @@ interface Question {
       text: string;
       intent: string;
     }>;
+    modelAnswer?: string;
   }>;
 }
 
@@ -53,9 +54,14 @@ export default function MainQuestionToggle({
       >
         <div className="flex-1">
           <h3 className="text-xl font-bold text-gray-900 mb-2">
-            질문 {question.questionNumber}: {question.question}
+            {question.question}
           </h3>
-          <p className="text-sm text-blue-600 font-medium">본질문</p>
+          {/* 평가의도를 질문 바로 아래에 작은 글씨로 표시 */}
+          {question.feedback && question.feedback[0]?.intent && (
+            <p className="text-sm text-gray-600 leading-relaxed">
+              {question.feedback[0].intent}
+            </p>
+          )}
         </div>
         <svg 
           className={`w-6 h-6 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} 

@@ -8,6 +8,8 @@ import { getResultDetailAPI, getFeedbackAPI } from '@/shared/api/results';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
+import Callout from '@/shared/components/Callout';
+import VideoSubtitle from '@/shared/components/VideoSubtitle';
 import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight } from 'lucide-react';
 import apiClient from '@/shared/api/client';
 
@@ -29,10 +31,12 @@ interface FeedbackResponse {
       second: number;
       expression: string;
     }>;
+    intent?: string; // 평가의도
     question?: string; // 인성/직무 면접에만 있음
     title?: string; // PT 면접에만 있음
     situation?: string; // PT 면접에만 있음
     whiteboard?: string; // PT 면접에만 있음
+    modelAnswer?: string; // AI 예시 답안
   };
 }
 
@@ -45,6 +49,7 @@ export default function StepByStepFeedbackPage() {
   // 실시간 피드백 관리
   const [availableFeedbacks, setAvailableFeedbacks] = useState<{[key: string]: FeedbackResponse}>({});
   const [nextFeedbackReady, setNextFeedbackReady] = useState(false);
+  const [currentVideoTime, setCurrentVideoTime] = useState(0);
   const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
   
   
@@ -250,13 +255,16 @@ export default function StepByStepFeedbackPage() {
   // 실시간으로 받은 데이터가 있으면 그것을 우선, 없으면 API로 로드한 데이터 사용
   const feedbackData = currentFeedbackData || fallbackFeedbackData;
 
-  // 현재 단계 변경 시 다음 피드백 상태 재계산 (단계 변경시만)
+  // 현재 단계 변경 시 다음 피드백 상태 재계산 및 비디오 시간 리셋 (단계 변경시만)
   useEffect(() => {
     const nextStepAttemptId = dynamicAnswerAttemptIds[currentStep + 1];
     const isReady = !!nextStepAttemptId && !!availableFeedbacks[nextStepAttemptId];
     
     console.log(`🔄 [피드백페이지] 단계 변경: ${currentStep}, 다음 단계 준비됨: ${isReady}`);
     setNextFeedbackReady(isReady);
+    
+    // 단계 변경 시 비디오 시간 리셋
+    setCurrentVideoTime(0);
   }, [currentStep]); // currentStep 변경시만 실행
 
   // WebSocket에서 실시간 피드백 받기
@@ -476,9 +484,24 @@ export default function StepByStepFeedbackPage() {
           {/* 질문 표시 */}
           {feedbackData ? (
             <div className="bg-white rounded-lg shadow-lg p-6">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">
-                {feedbackData.result.question || feedbackData.result.title || '질문'}
-              </h3>
+              <div className="flex items-start justify-between mb-2">
+                <h3 className="text-xl font-bold text-gray-900 flex-1 pr-3">
+                  {feedbackData.result.question || feedbackData.result.title || '질문'}
+                </h3>
+                {/* 꼬리질문인 경우에만 태그 표시 */}
+                {currentStep > 0 && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 whitespace-nowrap">
+                    꼬리질문
+                  </span>
+                )}
+              </div>
+              
+              {/* 평가의도를 질문 바로 아래에 작은 글씨로 표시 */}
+              {feedbackData.result.intent && (
+                <p className="text-sm text-gray-600 mb-4 leading-relaxed">
+                  {feedbackData.result.intent}
+                </p>
+              )}
             
               {/* PT 면접인 경우 상황 표시 */}
               {feedbackData.result.feedbackType === 'PT' && feedbackData.result.situation && (
@@ -496,6 +519,7 @@ export default function StepByStepFeedbackPage() {
                   src={feedbackData.result.videoPath} 
                   controls 
                   className="w-full max-w-2xl rounded-lg"
+                  onTimeUpdate={(e) => setCurrentVideoTime(e.currentTarget.currentTime)}
                 >
                   브라우저가 비디오를 지원하지 않습니다.
                 </video>
@@ -504,46 +528,47 @@ export default function StepByStepFeedbackPage() {
             
               {/* 전사 내용 */}
               {feedbackData.result.transcript && (
-              <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 전사</h4>
-                <p className="text-gray-700 bg-gray-50 p-4 rounded-lg font-mono">{feedbackData.result.transcript}</p>
-              </div>
-            )}
+                <Callout type="transcript" title="답변 전사" className="mb-6">
+                  <p className="font-mono break-words whitespace-pre-wrap">
+                    {feedbackData.result.transcript}
+                  </p>
+                </Callout>
+              )}
+              
+              {/* AI 예시 답안 */}
+              {feedbackData.result.modelAnswer && (
+                <Callout type="modelAnswer" title="AI 예시 답안" className="mb-6">
+                  <p className="break-words whitespace-pre-wrap leading-relaxed">
+                    {feedbackData.result.modelAnswer}
+                  </p>
+                </Callout>
+              )}
             
               {/* 표정 분석 */}
               {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
-              <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">표정 분석</h4>
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {feedbackData.result.expressions.map((expression, index) => (
-                    <div key={index} className="flex items-center justify-between bg-purple-50 p-3 rounded-lg">
-                      <span className="text-sm text-gray-600">{expression.second}초</span>
-                      <span className="text-purple-800 font-medium">{expression.expression}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            
-              {/* 세그먼트 분석 */}
-              {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
-              <div>
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 내용 분석</h4>
-                <div className="space-y-2">
-                  {feedbackData.result.segment.map((segment, index) => (
-                    <div key={index} className="border-l-4 border-green-500 pl-4 py-2">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-sm text-gray-600">
-                          {Math.floor(segment.start)}초 - {Math.floor(segment.end)}초
-                        </span>
-                        <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                          {segment.intent}
-                        </span>
+                <Callout type="expressions" title="표정 분석" className="mb-6">
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {feedbackData.result.expressions.map((expression, index) => (
+                      <div key={index} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200">
+                        <span className="text-sm text-gray-600 font-medium">{expression.second}초</span>
+                        <span className="text-gray-900 font-semibold">{expression.expression}</span>
                       </div>
-                      <p className="text-gray-700">{segment.text}</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </Callout>
+              )}
+            
+              {/* 실시간 답변 분석 (자막 형태) */}
+              {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
+                <div className="bg-white border border-gray-200 shadow-sm rounded-lg p-6 mb-6">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                    <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2 animate-pulse"></span>
+                    실시간 답변 분석
+                  </h4>
+                  <VideoSubtitle 
+                    segments={feedbackData.result.segment}
+                    currentTime={currentVideoTime}
+                  />
                 </div>
               )}
             </div>

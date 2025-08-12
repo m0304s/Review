@@ -45,7 +45,7 @@ export default function QuestionAnalysis({ questionData, mainIndex }: QuestionAn
         className="w-full p-4 text-left hover:bg-gray-50 transition-colors cursor-pointer flex justify-between items-center"
       >
         <h3 className="text-md font-semibold text-gray-800">
-          Q{mainIndex + 1}. {questionData.question}
+          {questionData.question}
         </h3>
         {/* 점수 필드가 없으므로 제거 */}
       </button>
@@ -74,7 +74,7 @@ export default function QuestionAnalysis({ questionData, mainIndex }: QuestionAn
           <div key={currentIndex} className="animate-fade-in">
             <div className="text-center pt-4 mb-4">
               <h4 className="text-xl font-bold text-gray-800">
-                Q{currentQuestion.displayQuestionNumber}. {currentQuestion.question}
+                {currentQuestion.question}
               </h4>
             </div>
 

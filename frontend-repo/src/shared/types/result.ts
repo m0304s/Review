@@ -107,6 +107,7 @@ export interface Feedback {
   expressions: Expression[];
   transcript: string;
   segments: Segment[];
+  modelAnswer?: string;
 }
 
 export interface UnifiedQuestion {

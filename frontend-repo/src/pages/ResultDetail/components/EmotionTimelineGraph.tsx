@@ -116,14 +116,14 @@ export default function EmotionTimelineGraph({
           data,
           borderColor: (context: any) => {
             const value = context.parsed?.y ?? 0;
-            if (value > 0.3) return '#10b981'; // 긍정 - 초록
+            if (value > 0.3) return '#4f46e5'; // 긍정 - 인디고
             if (value < -0.3) return '#ef4444'; // 부정 - 빨강
             return '#9ca3af'; // 중립 - 회색
           },
           backgroundColor: 'transparent',
           pointBackgroundColor: (context: any) => {
             const value = context.parsed?.y ?? 0;
-            if (value > 0.3) return '#10b981';
+            if (value > 0.3) return '#4f46e5';
             if (value < -0.3) return '#ef4444';
             return '#9ca3af';
           },
@@ -230,9 +230,9 @@ export default function EmotionTimelineGraph({
         // Y축 영역별 배경색을 위한 추가 설정은 CSS로 처리
       }
     },
-    onClick: (event: ChartEvent, elements: ActiveElement[]) => {
+    onClick: (event: ChartEvent, _elements: ActiveElement[]) => {
       if (onTimeClick && chartRef.current) {
-        const canvasPosition = ChartJS.helpers.getRelativePosition(event, chartRef.current);
+        const canvasPosition = (ChartJS as any).helpers.getRelativePosition(event, chartRef.current);
         const dataX = chartRef.current.scales.x.getValueForPixel(canvasPosition.x);
         
         if (typeof dataX === 'number' && dataX >= 0) {
@@ -270,7 +270,7 @@ export default function EmotionTimelineGraph({
       
       {/* Y축 범위 레이블 */}
       <div className="relative">
-        <div className="absolute left-0 top-4 text-xs font-medium text-green-600 bg-green-50 px-2 py-1 rounded z-10">
+        <div className="absolute left-0 top-4 text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-1 rounded z-10">
           긍정
         </div>
         <div className="absolute left-0 top-1/2 transform -translate-y-1/2 text-xs font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded z-10">
@@ -281,7 +281,7 @@ export default function EmotionTimelineGraph({
         </div>
         
         {/* 차트 컨테이너 */}
-        <div className="h-64 bg-gradient-to-b from-green-50 via-gray-50 to-red-50 rounded-lg p-4 ml-12">
+        <div className="h-64 bg-gradient-to-b from-indigo-50 via-gray-50 to-red-50 rounded-lg p-4 ml-12">
           <Line ref={chartRef} data={chartData} options={options} />
         </div>
       </div>
@@ -289,7 +289,7 @@ export default function EmotionTimelineGraph({
       {/* 범례 */}
       <div className="flex justify-center space-x-6 text-xs mt-3">
         <div className="flex items-center">
-          <div className="w-3 h-0.5 bg-green-500 mr-2"></div>
+          <div className="w-3 h-0.5 bg-indigo-500 mr-2"></div>
           <span>긍정 감정</span>
         </div>
         <div className="flex items-center">

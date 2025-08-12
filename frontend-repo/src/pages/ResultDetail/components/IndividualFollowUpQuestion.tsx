@@ -18,6 +18,7 @@ interface Question {
       text: string;
       intent: string;
     }>;
+    modelAnswer?: string;
   }>;
 }
 
@@ -50,10 +51,20 @@ export default function IndividualFollowUpQuestion({
         className="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-gray-50 transition-colors rounded-lg"
       >
         <div className="flex-1">
-          <h3 className="text-xl font-bold text-gray-900 mb-2">
-            질문 {question.questionNumber}: {question.question}
-          </h3>
-          <p className="text-sm text-gray-600">꼬리질문</p>
+          <div className="flex items-start justify-between mb-2">
+            <h3 className="text-xl font-bold text-gray-900 flex-1 pr-3">
+              {question.question}
+            </h3>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 whitespace-nowrap">
+              꼬리질문
+            </span>
+          </div>
+          {/* 평가의도를 질문 바로 아래에 작은 글씨로 표시 */}
+          {question.feedback && question.feedback[0]?.intent && (
+            <p className="text-sm text-gray-600 leading-relaxed">
+              {question.feedback[0].intent}
+            </p>
+          )}
         </div>
         <svg 
           className={`w-6 h-6 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} 
