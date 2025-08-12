@@ -64,6 +64,7 @@ interface StoredSessionData {
   // 부가
   processingTimeMs?: number;
   createdAt: number;
+  totalInterviewSets?: number; // 사용자가 설정한 전체 세트 수
 }
 
 // ---------- 뷰 ----------
@@ -217,6 +218,7 @@ export default function InterviewGuideContent() {
         baseSession.interviewSetUuid = interviewSetUuid;
         baseSession.questions = Array.isArray(questions) ? questions : [questions];
         baseSession.processingTimeMs = processingTimeMs;
+        baseSession.totalInterviewSets = parseInt(count as string, 10) || 1;
 
         // 첫 질문/후속 질문 콘솔 출력
         const first = baseSession.questions[0];

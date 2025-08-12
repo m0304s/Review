@@ -10,7 +10,6 @@ import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
 import StepByStepAnswerAnalysis from '@/pages/ResultDetail/components/StepByStepAnswerAnalysis';
 import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight } from 'lucide-react';
-import apiClient from '@/shared/api/client';
 
 // task.md의 API 응답 타입 정의
 interface FeedbackResponse {
@@ -92,6 +91,15 @@ export default function StepByStepFeedbackPage() {
       newParams.set('attemptIds', updatedAttemptIds);
       console.log(`🔗 [피드백페이지] URL 업데이트: step=${newStep}, attemptIds=${updatedAttemptIds}`);
     }
+    // setIndex와 count를 유지 (세트 인덱스/총 세트 수 보존)
+    const existingSetIndex = searchParams.get('setIndex');
+    if (existingSetIndex != null && existingSetIndex !== '') {
+      newParams.set('setIndex', existingSetIndex);
+    }
+    const existingCount = searchParams.get('count');
+    if (existingCount != null && existingCount !== '') {
+      newParams.set('count', existingCount);
+    }
     
     setSearchParams(newParams);
   };
@@ -134,18 +142,8 @@ export default function StepByStepFeedbackPage() {
     console.log(`🔀 [피드백페이지] 세트 정보: 현재 세트=${currentSet}, 세트 마지막 질문=${isLastQuestionInSet}, 마지막 세트=${isLastSet}`);
     console.log(`🔀 [피드백페이지] 버튼 상태: nextFeedbackReady=${nextFeedbackReady}, 다음 질문 가능=${currentStep < Math.min(answerAttemptIds.length - 1, 2)}`);
     
-    // 현재 세트의 마지막 질문이고, 아직 다음 세트가 있는 경우
-    if (isLastQuestionInSet && !isLastSet) {
-      try {
-        console.log(`>>> [StepByStep] 세트 ${currentSet + 1} 완료 - 다음 세트 생성 중...`);
-        await generateNextQuestionSet();
-        console.log(`>>> [StepByStep] 세트 ${currentSet + 2} 생성 완료 - 다음 질문으로 이동`);
-      } catch (error) {
-        console.error('>>> [StepByStep] 다음 질문 세트 생성 실패:', error);
-        alert('다음 질문 세트 생성에 실패했습니다. 다시 시도해주세요.');
-        return;
-      }
-    }
+    // 세트 생성은 사용자가 '다음 질문 생성' 버튼을 눌렀을 때만 수행 (중복 방지)
+    // 이곳에서는 호출하지 않음
     
     // 다음 단계로 이동 (동적 배열 기준)
     if (currentStep < dynamicAnswerAttemptIds.length - 1) {
@@ -187,40 +185,88 @@ export default function StepByStepFeedbackPage() {
     navigate('/results');
   };
 
-  // count 파라미터 추출 (URL에서 가져오기)
+  // 총 세트 수 계산: 우선순위 (sessionStorage 저장값 > URL count > interviewData.questionCount/3 > 기본값 3)
   const countParam = searchParams.get('count');
-  const totalInterviewSets = countParam ? parseInt(countParam) : 1;
-  
+  const urlSetCount = countParam ? parseInt(countParam) : 0;
+  const questionCount = interviewData?.questionCount as number;
+
+  // sessionStorage에서 사용자가 설정한 총 세트 수 복원 시도
+  let savedTotalSets = 0;
+  try {
+    if (interviewUuid) {
+      const storageKey = `REVIEW_SESSION_${interviewUuid}`;
+      const raw = sessionStorage.getItem(storageKey);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+          savedTotalSets = saved.totalInterviewSets;
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[피드백페이지] sessionStorage 읽기 실패:', e);
+  }
+
+  // URL count가 1로 고정되어 들어오는 문제를 회피하기 위해 questionCount/3을 우선 사용
+  let totalInterviewSets: number;
+  if (savedTotalSets > 0) {
+    totalInterviewSets = savedTotalSets;
+  } else if (questionCount && questionCount > 0) {
+    totalInterviewSets = Math.ceil(questionCount / 3);
+  } else if (urlSetCount > 0) {
+    totalInterviewSets = urlSetCount;
+  } else {
+    totalInterviewSets = 3;
+  }
+
+  console.log('🔍 [피드백페이지] 세트 수 계산:', {
+    urlSetCount,
+    questionCount,
+    savedTotalSets,
+    totalInterviewSets,
+    interviewData: interviewData?.questionCount
+  });
+
   // 현재 세트 계산 (0부터 시작)
-  const currentSet = Math.floor(currentStep / 3);
+  const setIndexParam = searchParams.get('setIndex');
+  const currentSet = (setIndexParam != null && setIndexParam !== '' && !Number.isNaN(parseInt(setIndexParam)))
+    ? parseInt(setIndexParam)
+    : (questionCount && questionCount > 0
+        ? Math.max(0, Math.ceil(questionCount / 3) - 1)
+        : Math.floor(currentStep / 3));
   const isLastQuestionInSet = (currentStep + 1) % 3 === 0; // 세트의 마지막 질문인지 확인
   const isLastSet = currentSet >= totalInterviewSets - 1; // 마지막 세트인지 확인
   
   // 모든 질문이 완료되었는지 확인
   const isAllQuestionsCompleted = currentStep + 1 >= totalInterviewSets * 3;
+  
+  console.log('🔍 [피드백페이지] 세트 상태:', {
+    currentStep,
+    currentSet,
+    isLastQuestionInSet,
+    isLastSet,
+    isAllQuestionsCompleted,
+    totalInterviewSets
+  });
 
-  // generateQuestions API 호출 함수
-  const generateNextQuestionSet = async () => {
-    if (!interviewUuid) return;
-    
+  // generateQuestions API는 세션 페이지에서 처리 (generateNext=1 전달)로 일원화
+
+  // 세트가 남아있을 때 수동으로 다음 질문 세트 생성
+  const handleGenerateNextSet = async () => {
+    if (isGeneratingNextSet || isLastSet) return;
     try {
-      console.log(`>>> [StepByStep] 다음 질문 세트 생성 요청 - 세트 ${currentSet + 2}/${totalInterviewSets}`);
-      
-      const response = await apiClient.post(
-        '/api/interview/generateQuestions',
-        { interviewUuid },
-        { 
-          withCredentials: true, 
-          timeout: 60000, 
-          headers: { 'Content-Type': 'application/json' } 
-        }
-      );
-      
-      console.log(`>>> [StepByStep] 다음 질문 세트 생성 완료:`, response.data);
-      return response.data;
-    } catch (error) {
-      console.error('>>> [StepByStep] 질문 생성 실패:', error);
-      throw error;
+      setIsGeneratingNextSet(true);
+      // 세션 페이지로 이동하여 다음 세트 생성 및 로드를 일괄 처리
+      if (interviewUuid) {
+        const params = new URLSearchParams();
+        params.set('type', interviewData?.interviewType || 'JOB');
+        params.set('interviewUuid', interviewUuid);
+        params.set('count', String(totalInterviewSets));
+        params.set('generateNext', '1');
+        navigate(`/interview/session?${params.toString()}`);
+      }
+    } finally {
+      setIsGeneratingNextSet(false);
     }
   };
 
@@ -229,6 +275,8 @@ export default function StepByStepFeedbackPage() {
     console.log('🔧 [피드백페이지] 초기 dynamicAnswerAttemptIds 설정:', answerAttemptIds);
     return answerAttemptIds;
   });
+  // 다음 세트 생성 중 여부
+  const [isGeneratingNextSet, setIsGeneratingNextSet] = useState(false);
 
   // 현재 단계에 해당하는 answerAttemptId (동적 배열 사용)
   const currentAnswerAttemptId = dynamicAnswerAttemptIds[currentStep] || null;
@@ -585,13 +633,24 @@ export default function StepByStepFeedbackPage() {
                   <RotateCcw className="w-4 h-4 mr-2" />
                   재시도하기
                 </Button>
-                <Button
-                  onClick={handleNext}
-                  className="flex items-center"
-                >
-                  {isAllQuestionsCompleted ? '목록으로 넘어가기' : '다음으로 넘어가기'}
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
+                {(isLastSet || isAllQuestionsCompleted) ? (
+                  <Button
+                    onClick={handleNext}
+                    className="flex items-center"
+                  >
+                    목록으로 이동
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleGenerateNextSet}
+                    disabled={isGeneratingNextSet}
+                    className="flex items-center"
+                  >
+                    {isGeneratingNextSet ? '생성 중...' : `다음 질문 생성 (${currentSet + 2}/${totalInterviewSets})`}
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                )}
               </>
             )}
           </div>
