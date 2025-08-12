@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
-import { createSession, createToken } from '@/pages/InterviewSession/api/interview';
+import { createSession, createToken } from '@/pages/InterviewSession/api/openvidu';
 
 export function useOpenVidu(mySessionId: string, myUserName: string) {
   console.log('Initial Session ID:', mySessionId);
