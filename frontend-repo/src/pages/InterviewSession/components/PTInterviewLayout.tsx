@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
-import { Video, Timer, FileText, Mic, PlayCircle, Hourglass } from 'lucide-react';
+import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, ChevronUp, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tldraw } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
@@ -20,11 +20,26 @@ const mockPTData = {
 };
 const MOCK_PT_RESULT_ID = 'pt-1';
 
+// SectionHeader 컴포넌트 정의
+const SectionHeader = ({ title, isVisible, onToggle, icon: Icon }) => (
+  <div className="flex items-center justify-between cursor-pointer" onClick={onToggle}>
+    <h3 className="flex items-center text-lg font-semibold text-gray-900">
+      <Icon className="w-5 h-5 mr-2" />
+      {title}
+    </h3>
+    {isVisible ? <ChevronUp className="w-5 h-5 text-gray-500" /> : <ChevronDown className="w-5 h-5 text-gray-500" />}
+  </div>
+);
+
+
 export default function PTInterviewLayout() {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<'preparing' | 'presenting'>('preparing');
   const [prepTime, setPrepTime] = useState(mockPTData.preparationTime);
   const [presTime, setPresTime] = useState(mockPTData.presentationTime);
+  
+  const [isCameraVisible, setIsCameraVisible] = useState(true);
+  const [isTimerVisible, setIsTimerVisible] = useState(true);
 
   const sessionId = useMemo(() => `pt-session-${crypto.randomUUID()}`, []);
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
@@ -76,12 +91,6 @@ export default function PTInterviewLayout() {
         {/* Left Side: Whiteboard */}
         <main className="flex-grow flex flex-col rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30 overflow-hidden">
           <div className="flex-grow bg-white">
-            {/* 
-              ✅ tldraw 화이트보드 통합 지점
-              1. `npm install @tldraw/tldraw` 또는 `pnpm add @tldraw/tldraw`
-              2. 상단에서 Tldraw 컴포넌트 임포트
-              3. 아래 div를 <Tldraw /> 컴포넌트로 교체
-            */}
             <div className="w-full h-full">
               <Tldraw />
             </div>
@@ -89,70 +98,106 @@ export default function PTInterviewLayout() {
         </main>
 
         {/* Right Side: Smart Control Deck */}
-        <aside className="w-96 flex flex-col">
+        <aside className="w-80 flex flex-col">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="flex-grow flex flex-col gap-6 p-6 rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30"
+            className="flex-grow flex flex-col gap-4 p-6 rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30"
           >
             {/* User Video */}
-            <div className="aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300">
-              {publisher ? (
-                <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <p className="text-gray-400">카메라 준비 중...</p>
-                </div>
-              )}
-            </div>
-            <div className="flex items-center justify-center -mt-3 space-x-4 text-sm font-semibold">
-              <div className="flex items-center text-green-600">
-                <Mic className="w-4 h-4" />
-                <span className="ml-1">마이크 입력 확인됨</span>
-              </div>
+            <div className="border-b border-gray-200 pb-4">
+              <SectionHeader 
+                title="내 모습" 
+                isVisible={isCameraVisible} 
+                onToggle={() => setIsCameraVisible(!isCameraVisible)}
+                icon={Video}
+              />
               <AnimatePresence>
-                {phase === 'presenting' && (
+                {isCameraVisible && (
                   <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center text-red-600"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className="overflow-hidden"
                   >
-                    <motion.div
-                      animate={{ scale: [1, 1.2, 1] }}
-                      transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                      className="w-3 h-3 bg-red-600 rounded-full mr-2"
-                    />
-                    <span>REC</span>
+                    <div className="mt-4 aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300">
+                      {publisher ? (
+                        <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <p className="text-gray-400">카메라 준비 중...</p>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-center mt-2 space-x-4 text-sm font-semibold">
+                      <div className="flex items-center text-green-600">
+                        <Mic className="w-4 h-4" />
+                        <span className="ml-1">마이크 입력 확인됨</span>
+                      </div>
+                      <AnimatePresence>
+                        {phase === 'presenting' && (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="flex items-center text-red-600"
+                          >
+                            <motion.div
+                              animate={{ scale: [1, 1.2, 1] }}
+                              transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+                              className="w-3 h-3 bg-red-600 rounded-full mr-2"
+                            />
+                            <span>REC</span>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
 
             {/* Timer */}
-            <div className="text-center">
-              <p className="text-lg font-semibold text-gray-700">{timerText}</p>
-              <div className="flex items-center justify-center text-4xl font-bold text-gray-800 font-mono tracking-widest mt-1">
-                {phase === 'preparing' ? <Hourglass className="w-8 h-8 mr-2 text-yellow-600" /> : <Timer className="w-8 h-8 mr-2 text-red-500" />}
-                <span>{minutes}:{seconds}</span>
-              </div>
+            <div className="border-b border-gray-200 pb-4">
+               <SectionHeader 
+                title={timerText}
+                isVisible={isTimerVisible}
+                onToggle={() => setIsTimerVisible(!isTimerVisible)}
+                icon={phase === 'preparing' ? Hourglass : Timer}
+              />
+              <AnimatePresence>
+                {isTimerVisible && (
+                   <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="flex items-center justify-center text-4xl font-bold text-gray-800 font-mono tracking-widest mt-4">
+                      <span>{minutes}:{seconds}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Problem Statement */}
-            <div className="flex-grow flex flex-col border-t border-gray-200 pt-4">
-              <h3 className="flex items-center text-lg font-semibold mb-2 text-gray-900">
-                <FileText className="w-5 h-5 mr-2" />
+            <div className="flex-grow flex flex-col pt-4 overflow-y-auto">
+              <h3 className="flex items-center text-xl font-semibold mb-3 text-gray-900">
+                <FileText className="w-6 h-6 mr-2" />
                 문제 설명
               </h3>
-              <div className="flex-grow space-y-2 text-gray-600 overflow-y-auto pr-2">
-                <p className="font-bold text-gray-800">{mockPTData.problemTitle}</p>
-                <p className="text-sm leading-relaxed">{mockPTData.problemDescription}</p>
+              <div className="flex-grow space-y-3 text-gray-700 overflow-y-auto pr-2">
+                <p className="font-bold text-lg text-gray-800">{mockPTData.problemTitle}</p>
+                <p className="text-base leading-relaxed">{mockPTData.problemDescription}</p>
               </div>
             </div>
 
             {/* Action Button */}
-            <div>
+            <div className="mt-auto">
               {phase === 'presenting' ? (
                 <Button onClick={handlePresentationFinish} size="lg" className="w-full bg-blue-600 hover:bg-blue-700">
                   <Video className="mr-2" /> 발표 완료 및 제출

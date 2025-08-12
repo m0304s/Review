@@ -188,7 +188,6 @@ export default function InterviewGuideContent() {
       };
 
       if (isPT) {
-        setCountdown(15);
         // 2-A) PT: start 응답에 초기 발표 질문 정보 동봉
         baseSession.ptInitial = {
           questionUuid: start?.result?.questionUuid ?? undefined,
@@ -203,9 +202,12 @@ export default function InterviewGuideContent() {
         sessionStorage.setItem(storageKey, JSON.stringify(baseSession));
         setLastStorageKey(storageKey);
         console.log('>>> [PT] 저장 완료: key =', storageKey);
+        
+        // 모든 정보 저장 후 카운트다운 시작
+        setCountdown(3);
+
       } else {
         // 2-B) 직무/인성: 첫 번째 질문 세트만 생성 (리트라이 기능을 위해)
-        setCountdown(15);
         console.log('>>> [Q] generateQuestions 첫 번째 세트 호출:', { interviewUuid });
         const qRes = await generateQuestionsWithRetry(interviewUuid);
         console.log('>>> [Q] 첫 번째 세트 응답:', qRes);
@@ -239,6 +241,9 @@ export default function InterviewGuideContent() {
         setLastStorageKey(storageKey);
 
         console.log('>>> [Q] 저장 완료: key =', storageKey);
+        
+        // 모든 정보 저장 후 카운트다운 시작
+        setCountdown(3);
       }
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
