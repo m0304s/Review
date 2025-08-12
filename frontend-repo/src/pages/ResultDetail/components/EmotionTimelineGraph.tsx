@@ -78,10 +78,11 @@ export default function EmotionTimelineGraph({
 
   // 데이터 처리 및 차트 데이터 생성
   useEffect(() => {
-    if (!expressions || expressions.length === 0) {
-      setChartData(null);
-      return;
-    }
+    try {
+      if (!expressions || expressions.length === 0) {
+        setChartData(null);
+        return;
+      }
 
     // 시간순으로 정렬
     const sortedExpressions = [...expressions].sort((a, b) => a.second - b.second);
@@ -90,14 +91,16 @@ export default function EmotionTimelineGraph({
     const dataPoints = [{ time: 0, score: 0 }]; // 시작점
     
     sortedExpressions.forEach(expr => {
-      dataPoints.push({
-        time: expr.second,
-        score: getEmotionScore(expr.expression)
-      });
+      if (typeof expr.second === 'number' && expr.expression) {
+        dataPoints.push({
+          time: expr.second,
+          score: getEmotionScore(expr.expression)
+        });
+      }
     });
 
     // 끝점 추가 (마지막 감정 유지)
-    const maxTime = Math.max(...sortedExpressions.map(e => e.second), currentTime + 5);
+    const maxTime = Math.max(...sortedExpressions.map(e => e.second), currentTime);
     if (dataPoints.length > 1) {
       dataPoints.push({
         time: maxTime,
@@ -105,15 +108,17 @@ export default function EmotionTimelineGraph({
       });
     }
 
-    const labels = dataPoints.map(point => `${Math.floor(point.time)}s`);
-    const data = dataPoints.map(point => point.score);
+    // X축을 실제 시간 값으로 설정
+    const chartPoints = dataPoints.map(point => ({
+      x: point.time,
+      y: point.score
+    }));
 
     setChartData({
-      labels,
       datasets: [
         {
           label: '감정 변화',
-          data,
+          data: chartPoints,
           borderColor: (context: any) => {
             const value = context.parsed?.y ?? 0;
             if (value > 0.3) return '#4f46e5'; // 긍정 - 인디고
@@ -137,7 +142,18 @@ export default function EmotionTimelineGraph({
         }
       ]
     });
-  }, [expressions, currentTime]);
+    } catch (error) {
+      console.error('EmotionTimelineGraph 데이터 처리 오류:', error);
+      setChartData(null);
+    }
+  }, [expressions]);
+  
+  // currentTime이 변경될 때마다 차트 업데이트
+  useEffect(() => {
+    if (chartRef.current && chartData) {
+      chartRef.current.update('none'); // 애니메이션 없이 업데이트
+    }
+  }, [currentTime, chartData]);
 
   // 차트 옵션
   const options = {
@@ -167,8 +183,8 @@ export default function EmotionTimelineGraph({
         annotations: {
           currentTime: {
             type: 'line' as const,
-            xMin: Math.floor(currentTime),
-            xMax: Math.floor(currentTime),
+            xMin: currentTime,
+            xMax: currentTime,
             borderColor: '#dc2626',
             borderWidth: 2,
             borderDash: [5, 5],
@@ -188,6 +204,17 @@ export default function EmotionTimelineGraph({
     },
     scales: {
       x: {
+        type: 'linear' as const,
+        position: 'bottom' as const,
+        min: 0,
+        max: (() => {
+          try {
+            const times = chartData?.datasets?.[0]?.data?.map((p: any) => p.x) || [1];
+            return Math.max(...times.filter((t: any) => typeof t === 'number'), currentTime, 1);
+          } catch {
+            return Math.max(currentTime, 1);
+          }
+        })(),
         title: {
           display: true,
           text: '시간',
@@ -204,6 +231,9 @@ export default function EmotionTimelineGraph({
           color: '#6b7280',
           font: {
             size: 11
+          },
+          callback: function(value: any) {
+            return `${Math.floor(Number(value))}s`;
           }
         }
       },
@@ -231,14 +261,27 @@ export default function EmotionTimelineGraph({
       }
     },
     onClick: (event: ChartEvent, _elements: ActiveElement[]) => {
-      if (onTimeClick && chartRef.current) {
-        const canvasPosition = (ChartJS as any).helpers.getRelativePosition(event, chartRef.current);
-        const dataX = chartRef.current.scales.x.getValueForPixel(canvasPosition.x);
-        
-        if (typeof dataX === 'number' && dataX >= 0) {
-          // 실제 시간 값으로 변환 (라벨이 "Xs" 형태이므로)
-          const timeValue = Math.max(0, dataX);
-          onTimeClick(timeValue);
+      if (onTimeClick && chartRef.current && event.native) {
+        try {
+          const chart = chartRef.current;
+          const canvasElement = chart.canvas;
+          const rect = canvasElement.getBoundingClientRect();
+          const x = (event.native as MouseEvent).clientX - rect.left;
+          
+          const dataX = chart.scales.x.getValueForPixel(x);
+          
+          if (typeof dataX === 'number' && dataX >= 0) {
+            try {
+              const times = chartData?.datasets?.[0]?.data?.map((p: any) => p.x) || [1];
+              const maxTime = Math.max(...times.filter((t: any) => typeof t === 'number'), 1);
+              const timeValue = Math.max(0, Math.min(dataX, maxTime));
+              onTimeClick(timeValue);
+            } catch {
+              onTimeClick(Math.max(0, dataX));
+            }
+          }
+        } catch (error) {
+          console.warn('그래프 클릭 이벤트 처리 중 오류:', error);
         }
       }
     },

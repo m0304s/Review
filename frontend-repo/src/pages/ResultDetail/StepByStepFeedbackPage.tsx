@@ -8,8 +8,7 @@ import { getResultDetailAPI, getFeedbackAPI } from '@/shared/api/results';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
-import Callout from '@/shared/components/Callout';
-import VideoSubtitle from '@/shared/components/VideoSubtitle';
+import StepByStepAnswerAnalysis from '@/pages/ResultDetail/components/StepByStepAnswerAnalysis';
 import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight } from 'lucide-react';
 import apiClient from '@/shared/api/client';
 
@@ -50,6 +49,7 @@ export default function StepByStepFeedbackPage() {
   const [availableFeedbacks, setAvailableFeedbacks] = useState<{[key: string]: FeedbackResponse}>({});
   const [nextFeedbackReady, setNextFeedbackReady] = useState(false);
   const [currentVideoTime, setCurrentVideoTime] = useState(0);
+  const [, setIsVideoPlaying] = useState(false);
   const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
   
   
@@ -505,72 +505,27 @@ export default function StepByStepFeedbackPage() {
             
               {/* PT 면접인 경우 상황 표시 */}
               {feedbackData.result.feedbackType === 'PT' && feedbackData.result.situation && (
-              <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">발표 상황</h4>
-                <p className="text-gray-700">{feedbackData.result.situation}</p>
-              </div>
-            )}
-
-              {/* 동영상 */}
-              {feedbackData.result.videoPath && (
-              <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 영상</h4>
-                <video 
-                  src={feedbackData.result.videoPath} 
-                  controls 
-                  className="w-full max-w-2xl rounded-lg"
-                  onTimeUpdate={(e) => setCurrentVideoTime(e.currentTarget.currentTime)}
-                >
-                  브라우저가 비디오를 지원하지 않습니다.
-                </video>
-              </div>
-            )}
-            
-              {/* 전사 내용 */}
-              {feedbackData.result.transcript && (
-                <Callout type="transcript" title="답변 전사" className="mb-6">
-                  <p className="font-mono break-words whitespace-pre-wrap">
-                    {feedbackData.result.transcript}
-                  </p>
-                </Callout>
-              )}
-              
-              {/* AI 예시 답안 */}
-              {feedbackData.result.modelAnswer && (
-                <Callout type="modelAnswer" title="AI 예시 답안" className="mb-6">
-                  <p className="break-words whitespace-pre-wrap leading-relaxed">
-                    {feedbackData.result.modelAnswer}
-                  </p>
-                </Callout>
-              )}
-            
-              {/* 표정 분석 */}
-              {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
-                <Callout type="expressions" title="표정 분석" className="mb-6">
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {feedbackData.result.expressions.map((expression, index) => (
-                      <div key={index} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200">
-                        <span className="text-sm text-gray-600 font-medium">{expression.second}초</span>
-                        <span className="text-gray-900 font-semibold">{expression.expression}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Callout>
-              )}
-            
-              {/* 실시간 답변 분석 (자막 형태) */}
-              {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
-                <div className="bg-white border border-gray-200 shadow-sm rounded-lg p-6 mb-6">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2 animate-pulse"></span>
-                    실시간 답변 분석
-                  </h4>
-                  <VideoSubtitle 
-                    segments={feedbackData.result.segment}
-                    currentTime={currentVideoTime}
-                  />
+                <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+                  <h4 className="text-lg font-semibold text-gray-800 mb-2">발표 상황</h4>
+                  <p className="text-gray-700">{feedbackData.result.situation}</p>
                 </div>
               )}
+
+              {/* 새로운 고급 분석 컴포넌트 */}
+              <StepByStepAnswerAnalysis
+                feedbackData={{
+                  videoPath: feedbackData.result.videoPath,
+                  intent: feedbackData.result.intent,
+                  expressions: feedbackData.result.expressions,
+                  transcript: feedbackData.result.transcript,
+                  segment: feedbackData.result.segment,
+                  modelAnswer: feedbackData.result.modelAnswer
+                }}
+                currentVideoTime={currentVideoTime}
+                onVideoTimeUpdate={setCurrentVideoTime}
+                onVideoPlay={() => setIsVideoPlaying(true)}
+                onVideoPause={() => setIsVideoPlaying(false)}
+              />
             </div>
           ) : (
             <div className="bg-white rounded-lg shadow-lg p-6">
