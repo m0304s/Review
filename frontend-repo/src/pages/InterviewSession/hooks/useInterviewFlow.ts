@@ -158,12 +158,12 @@ export function useInterviewFlow({ sessionId, initialAttemptIds = [] }: UseInter
     if (!isRetryMode || state.step === 'answering') return;
     (async () => {
       const feedbacks = await Promise.all(
-        initialAttemptIds.slice(0, 3).map(id => getFeedbackAPI(id).catch(() => null))
+        initialAttemptIds.slice(0, 3).map(id => getFeedbackAPI(id).catch(() => null) as Promise<any>)
       );
       const items = initialAttemptIds.slice(0, 3).map((id, idx) => ({
         id,
-        question: feedbacks[idx]?.question || `Question ${idx + 1} (Retry)`,
-        kind: idx === 0 ? 'main' : 'follow',
+        question: feedbacks[idx]?.result?.questionContent || `Question ${idx + 1} (Retry)`,
+        kind: (idx === 0 ? 'main' : 'follow') as 'main' | 'follow',
       }));
       dispatch({ type: 'LOAD_RETRY_QUESTIONS', payload: items });
     })();

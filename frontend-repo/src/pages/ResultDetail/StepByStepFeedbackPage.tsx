@@ -5,7 +5,6 @@ import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import { getResultDetailAPI, getFeedbackAPI } from '@/shared/api/results';
-import { useWebSocketStore } from '@/shared/store/websocketStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
 import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight } from 'lucide-react';
@@ -42,9 +41,8 @@ export default function StepByStepFeedbackPage() {
   const currentStep = parseInt(searchParams.get('step') || '0');
   
   // 실시간 피드백 관리
-  const [availableFeedbacks, setAvailableFeedbacks] = useState<{[key: string]: FeedbackResponse}>({});
+  const [availableFeedbacks] = useState<{[key: string]: FeedbackResponse}>({});
   const [nextFeedbackReady, setNextFeedbackReady] = useState(false);
-  const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
   
   
   // URL 파라미터에서 answerAttemptIds 배열 파싱
@@ -266,7 +264,7 @@ export default function StepByStepFeedbackPage() {
   };
 
   // answerAttemptIds 동적 확장을 위한 상태 (초기값만 설정, 이후 독립적으로 관리)
-  const [dynamicAnswerAttemptIds, setDynamicAnswerAttemptIds] = useState<string[]>(() => {
+  const [dynamicAnswerAttemptIds] = useState<string[]>(() => {
     console.log('🔧 [피드백페이지] 초기 dynamicAnswerAttemptIds 설정:', answerAttemptIds);
     return answerAttemptIds;
   });
@@ -306,89 +304,6 @@ export default function StepByStepFeedbackPage() {
     console.log(`🔄 [피드백페이지] 단계 변경: ${currentStep}, 다음 단계 준비됨: ${isReady}`);
     setNextFeedbackReady(isReady);
   }, [currentStep]); // currentStep 변경시만 실행
-
-  // WebSocket에서 실시간 피드백 받기
-  const handleRealtimeFeedback = async (answerAttemptId: string) => {
-    try {
-      console.log('🔄 [피드백페이지] 실시간 피드백 요청:', answerAttemptId);
-      console.log('🔄 [피드백페이지] 현재 상태:', {
-        currentStep,
-        originalAnswerAttemptIds: answerAttemptIds,
-        dynamicAnswerAttemptIds,
-        nextStepAttemptId: dynamicAnswerAttemptIds[currentStep + 1],
-        nextFeedbackReady
-      });
-      
-      const response = await getFeedbackAPI(answerAttemptId);
-      const feedbackData = response as unknown as FeedbackResponse;
-      
-      // 피드백을 저장
-      setAvailableFeedbacks(prev => ({
-        ...prev,
-        [answerAttemptId]: feedbackData
-      }));
-
-      console.log('✅ [피드백페이지] 피드백 저장 완료:', answerAttemptId);
-
-      // 새로운 answerAttemptId가 기존 배열에 없으면 추가 (중복 방지)
-      setDynamicAnswerAttemptIds(prev => {
-        if (!prev.includes(answerAttemptId)) {
-          const newIds = [...prev, answerAttemptId];
-          console.log('📝 [피드백페이지] answerAttemptIds 확장:', prev, '→', newIds);
-          return newIds;
-        }
-        console.log('📝 [피드백페이지] answerAttemptId 이미 존재:', answerAttemptId);
-        return prev;
-      });
-
-      // 피드백 저장 완료 후 다음 단계 버튼 상태 업데이트
-      setTimeout(() => { // 상태 업데이트 후 체크하기 위해 약간 지연
-        const updatedDynamicIds = dynamicAnswerAttemptIds.includes(answerAttemptId) 
-          ? dynamicAnswerAttemptIds 
-          : [...dynamicAnswerAttemptIds, answerAttemptId];
-          
-        const nextStepAttemptId = updatedDynamicIds[currentStep + 1];
-        if (answerAttemptId === nextStepAttemptId) {
-          console.log('🚀 [피드백페이지] 다음 피드백 준비 완료! 버튼 활성화');
-          setNextFeedbackReady(true);
-        }
-        
-        const feedbackStepIndex = updatedDynamicIds.indexOf(answerAttemptId);
-        if (feedbackStepIndex !== -1) {
-          console.log(`📊 [피드백페이지] ${getStepTitle(feedbackStepIndex)} 피드백 저장됨 (현재: ${getStepTitle(currentStep)})`);
-        } else {
-          console.log(`📊 [피드백페이지] 새로운 피드백 저장됨: ${answerAttemptId}`);
-        }
-      }, 10);
-    } catch (error) {
-      console.error('❌ [피드백페이지] 실시간 피드백 로드 실패:', error);
-    }
-  };
-
-  // WebSocket 연결 및 실시간 피드백 수신 (전역 연결 활용)
-  useEffect(() => {
-    console.log('🔌 피드백 페이지 - WebSocket 연결 상태 확인:');
-    console.log('  - answerAttemptIds.length:', answerAttemptIds.length);
-    console.log('  - answerAttemptIds:', answerAttemptIds);
-    
-    if (answerAttemptIds.length > 0) {
-      console.log('🔌 피드백 페이지 - 전역 WebSocket 연결 및 콜백 추가');
-      // 이미 연결되어 있다면 콜백만 추가, 없다면 연결 후 콜백 추가
-      connectWebSocket(handleRealtimeFeedback);
-    } else {
-      console.log('⚠️ 피드백 페이지 - answerAttemptIds가 비어있어 WebSocket 연결하지 않음');
-    }
-
-    // 컴포넌트 언마운트 시 콜백만 제거 (연결은 유지)
-    return () => {
-      console.log('🔌 피드백 페이지 - 콜백 제거 (연결 유지)');
-      removeCallback(handleRealtimeFeedback);
-    };
-  }, [answerAttemptIds.length, connectWebSocket, removeCallback]);
-
-
-
-
 
   // 로딩 및 에러 처리
   if (isInterviewLoading || isFeedbackLoading) {

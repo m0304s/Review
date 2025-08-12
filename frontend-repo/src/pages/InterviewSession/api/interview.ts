@@ -73,7 +73,7 @@ export const startRecording = async (interviewId: string): Promise<{ recordingId
     console.log('=== startRecording 성공 ===');
     // apiClient는 응답 데이터만 반환하므로 .data를 붙일 필요 없음
     console.log('응답:', response); 
-    return response;
+    return response as unknown as { recordingId: string; id: string };
   } catch (error) {
     console.error('=== startRecording 실패 ===');
     console.error('에러:', error);
@@ -108,7 +108,7 @@ export const stopRecording = async (recordingId: string): Promise<{ interviewUui
 
     console.log('=== stopRecording 성공 ===');
     console.log('응답:', response);
-    return response;
+    return response as unknown as { interviewUuid: string };
   } catch (error) {
     console.error('=== stopRecording 실패 ===');
     console.error('에러:', error);
