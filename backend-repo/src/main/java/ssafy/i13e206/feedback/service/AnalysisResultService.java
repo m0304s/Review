@@ -112,10 +112,14 @@ public class AnalysisResultService {
                 .build();
 
         List<FeedbackSource> feedbackSourceEntities = modelAnswerResult.getFeedbackSources().stream()
+                .peek(sourceDto ->
+                        log.debug("변환 중인 FeedbackSource DTO -> Type: [{}], CitedContent: [{}]",
+                                sourceDto.getSourceType(), sourceDto.getCitedContent())
+                )
                 .map(sourceDto -> FeedbackSource.builder()
                         .sourceType(sourceDto.getSourceType())
                         .citedContent(sourceDto.getCitedContent())
-                        .feedback(feedback)
+                        .feedback(feedback) // 부모 Feedback 엔티티와 연결
                         .build())
                 .toList();
 
