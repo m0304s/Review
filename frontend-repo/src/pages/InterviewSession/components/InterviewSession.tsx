@@ -10,13 +10,13 @@ import PTInterviewLayout from './PTInterviewLayout';
 import SetFeedbackModal from './SetFeedbackModal';
 
 import { motion } from 'framer-motion';
-import { Video, Loader, Timer, LogOut } from 'lucide-react';
+import { Video, Loader, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
-import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
+import { useAuthStore } from '@/shared/store/authStore';
 import apiClient from '@/shared/api/client';
 import { getFeedbackAPI } from '@/shared/api/results';
 
@@ -159,8 +159,8 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     connect: connectWebSocket, 
     startInterview, 
     completeQuestion,
-    endInterview 
   } = useWebSocketStore();
+  const { isLoggedIn } = useAuthStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -628,37 +628,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     }
   };
 
-  // ✅ 면접 종료 핸들러 수정
-  const confirmEndInterview = async () => {
-    console.log('면접을 종료합니다...');
-    
-    // 면접 강제 종료 시 WebSocket 연결도 종료
-    endInterview();
-    
-    if (currentRecordingId) {
-      const stopResult: any = await stopRecordingMutation.mutateAsync(currentRecordingId);
-      await leaveSession();
-      // 우선순위: 시작 시 받은 interviewUuid → 정지 응답에서 추출 → state.resultId → 목록
-      const uuidFromStart = interviewUuid || interviewUuidParam;
-      const uuidFromStop =
-        stopResult?.interviewUuid || stopResult?.result?.interviewUuid || stopResult?.data?.interviewUuid;
-      if (uuidFromStart) {
-        navigate(`/results/${uuidFromStart}`);
-        return;
-      }
-      if (uuidFromStop) {
-        navigate(`/results/${uuidFromStop}`);
-        return;
-      }
-    }
-    await leaveSession();
-    // resultId가 이미 설정되어 있다면 상세로 이동, 없으면 목록으로 이동
-    if (state.resultId) {
-      navigate(`/results/${state.resultId}`);
-    } else {
-      navigate('/results');
-    }
-  };
+  
 
   // ✅ 다음 질문으로 넘어가는 핸들러 수정
   const handleNextQuestion = () => {
@@ -710,7 +680,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     }
   };
 
-  if (interviewType === 'presentation') return <PTInterviewLayout />;
+  if (interviewType === 'presentation') return <PTInterviewLayout sessionId={interviewUuid || ''} isLoggedIn={isLoggedIn} />;
   if (step === 'complete') {
     console.log('🔍 InterviewSession - CompletionScreen으로 전달하는 데이터:');
     console.log('  - resultId:', resultId);
