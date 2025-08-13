@@ -9,7 +9,26 @@ export default function InterviewSessionPage() {
   const [searchParams] = useSearchParams();
   const interviewType = searchParams.get('type') || 'general';
   const interviewUuid = searchParams.get('interviewUuid') || '';
-  const sessionId = useMemo(() => (interviewUuid ? `OV_${interviewUuid}` : ''), [interviewUuid]);
+  const storeKey = searchParams.get('storeKey') || '';
+  const sessionId = useMemo(() => {
+    if (interviewType === 'presentation') {
+      if (!storeKey) return '';
+      try {
+        const raw = sessionStorage.getItem(storeKey);
+        if (!raw) return '';
+        const saved = JSON.parse(raw);
+        // 우선순위: ptInitial.questionUuid → questions[0].questionUuid → questions[0].id → questions[0].uuid
+        const qid = saved?.ptInitial?.questionUuid 
+          || saved?.questions?.[0]?.questionUuid 
+          || saved?.questions?.[0]?.id 
+          || saved?.questions?.[0]?.uuid;
+        return typeof qid === 'string' ? qid : '';
+      } catch {
+        return '';
+      }
+    }
+    return interviewUuid ? `OV_${interviewUuid}` : '';
+  }, [interviewType, storeKey, interviewUuid]);
   // 피드백 페이지에서 재시도로 넘어온 attemptIds와 count 유지
   const attemptIdsParam = searchParams.get('attemptIds');
   const initialAttemptIds = attemptIdsParam ? attemptIdsParam.split(',') : [];

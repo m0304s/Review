@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
-import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, Loader, AlertTriangle } from 'lucide-react';
+import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, Loader } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tldraw } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
@@ -13,16 +13,12 @@ import { useMutation } from '@tanstack/react-query';
 import { startRecording, stopRecording } from '@/pages/InterviewSession/api/interview';
 
 interface PTLayoutProps {
-  sessionId: string; // interviewUuid from URL
-  isLoggedIn: boolean;
-  ptData: any; // InterviewSession에서 전달받는 PT 질문 데이터
+  sessionId: string; // 이제 questionUuid를 받습니다
 }
 
 interface PTData {
-  interviewUuid: string;
-  questionUuid: string;
-  title: string;
-  situation: string;
+  problemTitle: string;
+  problemDescription: string;
   preparationTime: number;
   presentationTime: number;
   resultId: string;
@@ -30,12 +26,11 @@ interface PTData {
 
 // Reducer
 interface PTState {
-  phase: 'loading' | 'preparing' | 'presenting' | 'complete' | 'error';
+  phase: 'loading' | 'preparing' | 'presenting' | 'complete';
   ptData: PTData | null;
   prepTime: number;
   presTime: number;
   recordingId: string | null;
-  errorMessage: string | null;
 }
 
 type PTAction =
@@ -44,8 +39,7 @@ type PTAction =
   | { type: 'FINISH_PRESENTATION' }
   | { type: 'TICK_PREP' }
   | { type: 'TICK_PRES' }
-  | { type: 'SET_RECORDING_ID'; payload: string | null }
-  | { type: 'SET_ERROR'; payload: string };
+  | { type: 'SET_RECORDING_ID'; payload: string | null };
 
 const initialState: PTState = {
   phase: 'loading',
@@ -53,7 +47,6 @@ const initialState: PTState = {
   prepTime: 0,
   presTime: 0,
   recordingId: null,
-  errorMessage: null,
 };
 
 function ptReducer(state: PTState, action: PTAction): PTState {
@@ -62,8 +55,8 @@ function ptReducer(state: PTState, action: PTAction): PTState {
       return {
         ...state,
         ptData: action.payload,
-        prepTime: action.payload.preparationTime || 600,
-        presTime: action.payload.presentationTime || 300,
+        prepTime: action.payload.preparationTime,
+        presTime: action.payload.presentationTime,
         phase: 'preparing',
       };
     case 'START_PRESENTATION':
@@ -76,56 +69,68 @@ function ptReducer(state: PTState, action: PTAction): PTState {
       return { ...state, presTime: state.presTime > 0 ? state.presTime - 1 : 0 };
     case 'SET_RECORDING_ID':
       return { ...state, recordingId: action.payload };
-    case 'SET_ERROR':
-      return { ...state, phase: 'error', errorMessage: action.payload };
     default:
       return state;
   }
 }
 
-export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initialPtData }: PTLayoutProps) {
+export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
   const navigate = useNavigate();
   const [state, dispatch] = useReducer(ptReducer, initialState);
-  const { phase, ptData, prepTime, presTime, recordingId, errorMessage } = state;
+  const { phase, ptData, prepTime, presTime, recordingId } = state;
 
-  useEffect(() => {
-    if (initialPtData) {
-      const transformedData: PTData = {
-        interviewUuid: sessionId,
-        questionUuid: initialPtData.questionUuid,
-        title: initialPtData.title,
-        situation: initialPtData.situation,
-        preparationTime: 600, // 임시값
-        presentationTime: 300, // 임시값
-        resultId: sessionId,
-      };
-      dispatch({ type: 'SET_DATA', payload: transformedData });
-    } else {
-      dispatch({ type: 'SET_ERROR', payload: 'PT 면접 데이터를 전달받지 못했습니다.' });
-    }
-  }, [initialPtData, sessionId]);
-
-  const openViduSessionId = useMemo(() => 
-    ptData?.questionUuid ? `pt-session-${ptData.questionUuid}` : '', 
-    [ptData?.questionUuid]
-  );
+  // PT는 questionUuid를 세션 ID로 그대로 사용
+  const openViduSessionId = useMemo(() => sessionId, [sessionId]);
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
-  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName, !!openViduSessionId);
+  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
 
-  useEffect(() => {
-    if (phase === 'preparing' && openViduSessionId) {
-      joinSession(openViduSessionId);
+  // URL/store에서 interviewUuid 복원 (결과 페이지 이동 등 보조용)
+  const [searchParams] = useSearchParams();
+  const interviewUuid = useMemo(() => {
+    const fromUrl = searchParams.get('interviewUuid');
+    if (fromUrl) return fromUrl;
+    const storeKey = searchParams.get('storeKey');
+    if (!storeKey) return '';
+    try {
+      const raw = sessionStorage.getItem(storeKey);
+      if (!raw) return '';
+      const saved = JSON.parse(raw);
+      return saved?.interviewUuid || '';
+    } catch {
+      return '';
     }
-    return () => {
-      if (phase === 'preparing' || phase === 'presenting') {
-        leaveSession();
-      }
-    };
-  }, [phase, openViduSessionId, joinSession, leaveSession]);
+  }, [searchParams]);
+
+  // 시작 응답 저장 데이터에서 PT 상세(title/situation 등) 복원
+  useEffect(() => {
+    const storeKey = searchParams.get('storeKey');
+    if (!storeKey) return;
+    try {
+      const raw = sessionStorage.getItem(storeKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      // questions[0] 우선 사용, 없으면 ptInitial
+      const title = saved?.questions?.[0]?.title || saved?.ptInitial?.title || '';
+      const situation = saved?.questions?.[0]?.situation || saved?.ptInitial?.situation || '';
+      const preparationTime = saved?.ptInitial?.preparationTime || saved?.preparationTime || 60;
+      const presentationTime = saved?.ptInitial?.presentationTime || saved?.presentationTime || 300;
+      const resultId = saved?.resultId || '';
+      const data: PTData = {
+        problemTitle: title,
+        problemDescription: situation,
+        preparationTime,
+        presentationTime,
+        resultId,
+      };
+      dispatch({ type: 'SET_DATA', payload: data });
+    } catch (e) {
+      console.error('PT 데이터 로드 실패:', e);
+    }
+  }, [searchParams]);
 
   const startRecordingMutation = useMutation({
-    mutationFn: (variables: { interviewId: string }) => startRecording(variables.interviewId),
+    mutationFn: (interviewId: string) => startRecording(interviewId),
     onSuccess: (data: any) => {
       const newRecordingId = data?.recordingId || data?.id;
       if (newRecordingId) {
@@ -142,49 +147,58 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
     onError: (e) => console.error('🔥 PT 녹화 중지 실패', e),
   });
 
-  const handlePresentationFinish = useCallback(() => {
-    const finish = () => {
-      leaveSession();
-      dispatch({ type: 'FINISH_PRESENTATION' });
-      if (ptData) {
-        navigate(`/results/${ptData.interviewUuid}`);
-      }
-    };
-
-    if (recordingId) {
-      stopRecordingMutation.mutate(recordingId, {
-        onSuccess: finish,
-        onError: () => {
-          console.warn('녹화 중지 실패, 결과 페이지로 강제 이동');
-          finish();
-        },
-      });
-    } else {
-      finish();
+  // OpenVidu 세션은 questionUuid로 즉시 조인 (PT 데이터 로딩과 무관)
+  useEffect(() => {
+    if (openViduSessionId) {
+      joinSession(openViduSessionId);
     }
-  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData]);
+    return () => {
+      leaveSession();
+    };
+  }, [joinSession, leaveSession, openViduSessionId]);
 
+  const handlePresentationFinish = useCallback(async () => {
+    if (recordingId) {
+      await stopRecordingMutation.mutateAsync(recordingId);
+    }
+    await leaveSession();
+    dispatch({ type: 'FINISH_PRESENTATION' });
+    const target = ptData?.resultId || interviewUuid;
+    if (target) {
+      navigate(`/results/${target}`);
+    }
+  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData, interviewUuid]);
+
+  // 타이머 로직
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (phase === 'preparing' && prepTime <= 0) {
-      dispatch({ type: 'START_PRESENTATION' });
-    } else if (phase === 'presenting' && presTime <= 0) {
-      handlePresentationFinish();
-    } else if (phase === 'preparing') {
+    if (phase === 'preparing') {
+      if (prepTime <= 0) {
+        dispatch({ type: 'START_PRESENTATION' });
+        return;
+      }
       timer = setInterval(() => dispatch({ type: 'TICK_PREP' }), 1000);
     } else if (phase === 'presenting') {
+      if (presTime <= 0) {
+        handlePresentationFinish();
+        return;
+      }
       timer = setInterval(() => dispatch({ type: 'TICK_PRES' }), 1000);
     }
     return () => clearInterval(timer);
   }, [phase, prepTime, presTime, handlePresentationFinish]);
 
+  const handleStartPresentation = () => {
+    dispatch({ type: 'START_PRESENTATION' });
+  };
+
+  // 발표 시작 시 녹화 자동 시작
   useEffect(() => {
-    if (phase === 'presenting' && session && publisher && !recordingId && !startRecordingMutation.isPending && ptData?.questionUuid) {
-      if (session.sessionId) {
-        startRecordingMutation.mutate({ interviewId: session.sessionId });
-      }
+    if (phase === 'presenting' && session && publisher && !recordingId && !startRecordingMutation.isPending) {
+      console.log('🎥 PT 발표 시작, 녹화를 시작합니다.');
+      startRecordingMutation.mutate(session.sessionId);
     }
-  }, [phase, session, publisher, recordingId, startRecordingMutation, ptData?.questionUuid]);
+  }, [phase, session, publisher, recordingId, startRecordingMutation]);
 
   const remainingTime = phase === 'preparing' ? prepTime : presTime;
   const timerText = phase === 'preparing' ? '준비 시간' : '발표 시간';
@@ -202,21 +216,6 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
     );
   }
 
-  if (phase === 'error') {
-    return (
-      <div className="flex-grow flex items-center justify-center">
-        <div className="text-center text-red-500">
-          <AlertTriangle className="w-12 h-12 mx-auto mb-4" />
-          <p>데이터를 불러오는 데 실패했습니다.</p>
-          <p>{errorMessage}</p>
-          <Button onClick={() => navigate('/')} size="lg" className="mt-4">
-            홈으로 돌아가기
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  
   if (phase === 'complete' || !ptData) {
     return (
       <div className="flex-grow flex items-center justify-center">
@@ -230,6 +229,7 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
   
   return (
       <div className="flex-grow flex p-4 lg:p-6 gap-6">
+        {/* Left Side: Whiteboard */}
         <main className="flex-grow flex flex-col rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30 overflow-hidden">
           <div className="flex-grow bg-white">
             <div className="w-full h-full">
@@ -237,6 +237,8 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
             </div>
           </div>
         </main>
+
+        {/* Right Side: Smart Control Deck */}
         <aside className="w-96 flex flex-col">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -244,6 +246,7 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
             transition={{ duration: 0.5 }}
             className="flex-grow flex flex-col gap-6 p-6 rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30"
           >
+            {/* User Video */}
             <div className="aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300">
               {publisher ? (
                 <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
@@ -276,6 +279,8 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
                 )}
               </AnimatePresence>
             </div>
+
+            {/* Timer */}
             <div className="text-center">
               <p className="text-lg font-semibold text-gray-700">{timerText}</p>
               <div className="flex items-center justify-center text-4xl font-bold text-gray-800 font-mono tracking-widest mt-1">
@@ -283,23 +288,27 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initi
                 <span>{minutes}:{seconds}</span>
               </div>
             </div>
+
+            {/* Problem Statement */}
             <div className="flex-grow flex flex-col border-t border-gray-200 pt-4">
               <h3 className="flex items-center text-lg font-semibold mb-2 text-gray-900">
                 <FileText className="w-5 h-5 mr-2" />
                 문제 설명
               </h3>
               <div className="flex-grow space-y-2 text-gray-600 overflow-y-auto pr-2">
-                <p className="font-bold text-gray-800">{ptData.title}</p>
-                <p className="text-sm leading-relaxed">{ptData.situation}</p>
+                <p className="font-bold text-gray-800">{ptData.problemTitle}</p>
+                <p className="text-sm leading-relaxed">{ptData.problemDescription}</p>
               </div>
             </div>
+
+            {/* Action Button */}
             <div>
               {phase === 'presenting' ? (
                 <Button onClick={handlePresentationFinish} size="lg" className="w-full bg-blue-600 hover:bg-blue-700" disabled={stopRecordingMutation.isPending}>
                   <Video className="mr-2" /> 발표 완료 및 제출
                 </Button>
               ) : (
-                <Button onClick={() => dispatch({ type: 'START_PRESENTATION' })} size="lg" className="w-full bg-green-600 hover:bg-green-700" disabled={startRecordingMutation.isPending || !isLoggedIn}>
+                <Button onClick={handleStartPresentation} size="lg" className="w-full bg-green-600 hover:bg-green-700" disabled={startRecordingMutation.isPending}>
                   <PlayCircle className="mr-2" /> 발표 시작
                 </Button>
               )}
