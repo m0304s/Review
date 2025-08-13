@@ -1,15 +1,13 @@
-# analysis.py
-
 import asyncio
 import json
 import logging
 import cv2
-from aiokafka import AIOKafkaProducer
 import os
-import deepface  # DeepFace 임포트
+from aiokafka import AIOKafkaProducer
+import deepface
 
 from config import LABEL_MAP, TORCH_DEVICE, TRANSCRIPT_TOPIC, ANALYSIS_RESULT_TOPIC, ERROR_TOPIC
-from ml_models import whisper_model, tokenizer, kobert_model # expression_analyzer 제거
+from ml_models import whisper_model, tokenizer, kobert_model
 from video_processor import extract_frames_per_second
 
 logger = logging.getLogger(__name__)
@@ -17,7 +15,8 @@ logger = logging.getLogger(__name__)
 def transcribe_audio_ko(path: str) -> dict:
     """stable-whisper를 사용해 오디오를 텍스트로 변환하고 세그먼트를 반환합니다."""
     try:
-        result = whisper_model.transcribe(path, language="ko", vad=True)
+        # 'vad=True' 인수를 제거했습니다. stable-whisper는 VAD를 기본적으로 사용합니다.
+        result = whisper_model.transcribe(path, language="ko")
         result = result.regroup()
         return {"text": result.text, "segments": [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in result.segments]}
     except Exception as e:
@@ -66,16 +65,14 @@ async def process_analysis_request(request_data: dict, producer: AIOKafkaProduce
                     deepface.DeepFace.analyze,
                     img_path=frame_array,
                     actions=['emotion'],
-                    enforce_detection=False  # 얼굴 미감지 시 오류 대신 계속 진행
+                    enforce_detection=False
                 )
-                # DeepFace는 리스트 형태로 결과를 반환합니다.
                 sample = analysis_results[0]
                 dominant_emotion = sample.get("dominant_emotion", "감지 안됨")
                 score = sample.get("emotion", {}).get(dominant_emotion, 0.0)
 
                 expressions.append({"second": idx + 1, "expression": dominant_emotion, "score": float(score)})
             except Exception as e:
-                # 얼굴이 감지되지 않거나 다른 오류 발생 시
                 logger.warning(f"프레임 {idx + 1} 표정 분석 오류: {e}")
                 expressions.append({"second": idx + 1, "expression": "감지 안됨", "score": 0.0})
         logger.info(f"표정 분석 완료: {len(expressions)}개 프레임 ({vid})")
