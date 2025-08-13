@@ -153,6 +153,46 @@ public class InterviewService {
         return finalResponse;
     }
 
+    @Transactional
+    public InterviewStartResponseDto generatePtProblem(RequestQuestionDto request) {
+        Interview interview = interviewRepository.findById(request.getInterviewUuid())
+                .orElseThrow(() -> new IllegalArgumentException("생성된 인터뷰가 없습니다."));
+
+        if (interview.getInterviewType() != InterviewType.PT) {
+            throw new IllegalArgumentException("PT 면접이 아닙니다.");
+        }
+
+        // 이미 존재하면 그대로 반환
+        return ptInterviewRepository.findByInterview(interview)
+                .map(existing -> InterviewStartResponseDto.builder()
+                        .interviewUuid(interview.getInterviewUuid())
+                        .questionUuid(existing.getPtUuid())
+                        .title(existing.getTitle())
+                        .situation(existing.getSituation())
+                        .build())
+                .orElseGet(() -> {
+                    PTProblemDto ptProblem = gmsDirectService.generatePtProblem(interview.getInterviewSet()).block();
+                    if (ptProblem == null) {
+                        throw new RuntimeException("AI로부터 PT 문제를 생성하는 데 실패했습니다.");
+                    }
+
+                    PTInterview ptInterview = PTInterview.builder()
+                            .ptUuid(UUID.randomUUID().toString())
+                            .interview(interview)
+                            .title(ptProblem.getTitle())
+                            .situation(ptProblem.getSituation())
+                            .build();
+                    ptInterviewRepository.save(ptInterview);
+
+                    return InterviewStartResponseDto.builder()
+                            .interviewUuid(interview.getInterviewUuid())
+                            .questionUuid(ptInterview.getPtUuid())
+                            .title(ptInterview.getTitle())
+                            .situation(ptInterview.getSituation())
+                            .build();
+                });
+    }
+
     private InterviewQuestionResponseDto saveAndMapAiResponse(Interview interview, List<Question> previousQuestions, InterviewQuestionResponseDto dtoFromAI) {
         int currentMaxQuestionNumber = previousQuestions.stream()
                 .mapToInt(Question::getQuestionNumber)
@@ -291,5 +331,34 @@ public class InterviewService {
         log.info("PT 면접 UUID [{}]에 대한 질문 조회가 완료되었습니다. 소요 시간: {}ms", interviewUuid, responseDto.getProcessingTimeMs());
 
         return responseDto;
+    }
+
+    @Transactional
+    public InterviewStartResponseDto generatePtProblemByPtUuid(String ptUuid) {
+        PTInterview ptInterview = ptInterviewRepository.findById(ptUuid)
+                .orElseThrow(() -> new IllegalArgumentException("해당 PT 면접을 찾을 수 없습니다."));
+
+        Interview interview = ptInterview.getInterview();
+        if (interview.getInterviewType() != InterviewType.PT) {
+            throw new IllegalArgumentException("PT 면접이 아닙니다.");
+        }
+
+        // recruit/company 기반으로 PT 문제 생성
+        PTProblemDto ptProblem = gmsDirectService.generatePtProblem(interview.getInterviewSet()).block();
+        if (ptProblem == null) {
+            throw new RuntimeException("AI로부터 PT 문제를 생성하는 데 실패했습니다.");
+        }
+
+        // 저장
+        ptInterview.setTitle(ptProblem.getTitle());
+        ptInterview.setSituation(ptProblem.getSituation());
+        ptInterviewRepository.save(ptInterview);
+
+        return InterviewStartResponseDto.builder()
+                .interviewUuid(interview.getInterviewUuid())
+                .questionUuid(ptInterview.getPtUuid())
+                .title(ptInterview.getTitle())
+                .situation(ptInterview.getSituation())
+                .build();
     }
 }

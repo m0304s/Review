@@ -23,11 +23,8 @@ public class InterviewController {
             @RequestBody InterviewCreateRequestDto requestDto,
             @AuthenticationPrincipal UserDetails userDetails) {
 
-        // 1. 서비스의 통합된 createInterview 메서드를 호출합니다.
-        // 이 메서드 내부에서 interviewType에 따라 알아서 분기 처리됩니다.
         InterviewStartResponseDto responseDto = interviewService.createInterview(userDetails.getUsername(), requestDto);
 
-        // 2. 결과를 공통 응답 객체에 담아 반환합니다.
         ApiResponse<InterviewStartResponseDto> response = ApiResponse.success(
                 "면접이 시작되었습니다.",
                 responseDto
@@ -43,6 +40,14 @@ public class InterviewController {
                 "질문 생성이 완료되었습니다.",
                 resultDto
         );
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/pt/generateProblem")
+    public ResponseEntity<ApiResponse<InterviewStartResponseDto>> generatePtProblem(@RequestBody ssafy.i13e206.interview.dto.PTProblemGenerateRequestDto req,
+                                                                                    @AuthenticationPrincipal UserDetails userDetails) {
+        InterviewStartResponseDto dto = interviewService.generatePtProblemByPtUuid(req.getPtUuid());
+        ApiResponse<InterviewStartResponseDto> response = ApiResponse.success("PT 문제 생성이 완료되었습니다.", dto);
         return ResponseEntity.ok(response);
     }
 
