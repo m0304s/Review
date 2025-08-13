@@ -95,29 +95,8 @@ export default function ResultDetailPage() {
     setVideoStates({});
   }, []);
 
-  // PT 진행 세트 잔여 여부 체크 및 네비게이션 핸들러
-  const getPtProgress = useCallback(() => {
-    if (!interviewUuid) return { total: 0, attempt: 0 };
-    try {
-      const sessionKey = `REVIEW_SESSION_${interviewUuid}`;
-      const raw = sessionStorage.getItem(sessionKey);
-      const saved = raw ? JSON.parse(raw) : null;
-      // 총 세트 수는 사용자가 설정한 count (없으면 1)
-      const totalSetsParam = new URLSearchParams(window.location.search).get('count');
-      const totalSets = totalSetsParam ? parseInt(totalSetsParam, 10) : (
-        typeof saved?.totalInterviewSets === 'number' ? saved.totalInterviewSets : 1
-      );
-      const attemptKey = `REVIEW_PT_ATTEMPT_${interviewUuid}`;
-      const curAttempt = parseInt(sessionStorage.getItem(attemptKey) || '1', 10);
-      const attempt = Number.isNaN(curAttempt) ? 1 : curAttempt;
-      return { total: totalSets, attempt };
-    } catch {
-      return { total: 1, attempt: 1 };
-    }
-  }, [interviewUuid]);
-
-  // PT UUID(직전 문제의 uuid) 파생: URL → 세션 → 상세 데이터
-  const derivePtUuid = useCallback((): string => {
+  // PT UUID(직전 문제의 uuid) 파생: URL → 세션 → 상세 데이터 (함수 선언: 호이스팅으로 선사용 허용)
+  function derivePtUuidFn(): string {
     if (!interviewUuid) return '';
     // 1) URL 쿼리
     const params = new URLSearchParams(window.location.search);
@@ -178,7 +157,32 @@ export default function ResultDetailPage() {
     } catch {}
     console.warn('[PT] derivePtUuid failed: no source found');
     return '';
-  }, [interviewUuid, currentResult, interviewData]);
+  }
+
+  // PT 진행 세트 잔여 여부 체크 및 네비게이션 핸들러
+  const getPtProgress = useCallback(() => {
+    if (!interviewUuid) return { total: 0, attempt: 0 };
+    try {
+      const sessionKey = `REVIEW_SESSION_${interviewUuid}`;
+      const raw = sessionStorage.getItem(sessionKey);
+      const saved = raw ? JSON.parse(raw) : null;
+      // 총 세트 수는 사용자가 설정한 count (없으면 1)
+      const totalSetsParam = new URLSearchParams(window.location.search).get('count');
+      const totalSets = totalSetsParam ? parseInt(totalSetsParam, 10) : (
+        typeof saved?.totalInterviewSets === 'number' ? saved.totalInterviewSets : 1
+      );
+      // 현재 문제의 ptUuid를 파생하여 해당 문제의 attemptNumber를 사용
+      const curPtUuid = derivePtUuidFn();
+      const attemptKey = `REVIEW_PT_ATTEMPT_${curPtUuid}`;
+      const curAttempt = parseInt(sessionStorage.getItem(attemptKey) || '1', 10);
+      const attempt = Number.isNaN(curAttempt) ? 1 : curAttempt;
+      return { total: totalSets, attempt };
+    } catch {
+      return { total: 1, attempt: 1 };
+    }
+  }, [interviewUuid]);
+
+  // 기존 derivePtUuid는 함수 선언(derivePtUuidFn)으로 대체
 
   const handleProceedNextPT = useCallback(() => {
     if (!interviewUuid) return;
@@ -187,7 +191,7 @@ export default function ResultDetailPage() {
     if (attempt >= total) return;
     try {
       // PT UUID 파생(쿼리 → 세션 → 상세 데이터)
-      const ptUuid = derivePtUuid();
+      const ptUuid = derivePtUuidFn();
       if (!ptUuid) {
         console.warn('[PT] 다음 문제 생성 실패: ptUuid를 확인할 수 없습니다.');
         return;

@@ -175,18 +175,20 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     wsCompleteQuestion();
     await leaveSession();
     dispatch({ type: 'FINISH_PRESENTATION' });
-    // CompletionScreen으로 이동. 여기서 WebSocket으로 answerAttemptId(=리트라이 횟수)를 수신해 이동 처리
+    // CompletionScreen으로 이동. 여기서 WebSocket으로 answerAttemptId를 수신하고, attemptNumber는 ptUuid별로 관리
     const qs = new URLSearchParams();
     if (interviewUuid) qs.set('resultId', interviewUuid);
     qs.set('type', 'presentation');
-    // PT attemptNumber 추적: REVIEW_PT_ATTEMPT_<interviewUuid>
+    // PT attemptNumber 추적: REVIEW_PT_ATTEMPT_<ptUuid>
     try {
-      if (interviewUuid) {
-        const key = `REVIEW_PT_ATTEMPT_${interviewUuid}`;
+      const ptUuid = openViduSessionId; // 현재 문제의 questionUuid
+      if (ptUuid) {
+        const key = `REVIEW_PT_ATTEMPT_${ptUuid}`;
         const cur = parseInt(sessionStorage.getItem(key) || '0', 10);
         const nextAttempt = Number.isNaN(cur) ? 1 : cur + 1;
         sessionStorage.setItem(key, String(nextAttempt));
         qs.set('attempt', String(nextAttempt));
+        qs.set('attemptUuid', ptUuid);
       }
     } catch {}
     navigate(`/interview/completion?${qs.toString()}`);

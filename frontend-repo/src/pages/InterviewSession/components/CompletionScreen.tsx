@@ -57,16 +57,44 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     if (ptAttemptIds.length === 0) return;
     if (navigatedRef.current) return;
     navigatedRef.current = true;
-    // WS에서 받은 첫 attempt UUID
+    // WS에서 받은 첫 attempt UUID (형식: ptUuid~attemptNumber)
     const attemptUuid = ptAttemptIds[0];
-    // attemptNumber는 세션스토리지에서 관리
-    let attemptNumber = 1;
+    // attemptNumber는 웹소켓의 attemptUuid에서 추출
+    const attemptNumber = (() => {
+      if (typeof attemptUuid === 'string' && attemptUuid.includes('~')) {
+        const part = attemptUuid.split('~')[1];
+        const n = parseInt(part, 10);
+        return Number.isNaN(n) ? 1 : n + 1; // 빈 접미사: 1회, '~1': 2회
+      }
+      return 1;
+    })();
+    // 총 세트 수(sessionStorage 저장) 전달
+    let totalSets = 0;
     try {
-      const key = `REVIEW_PT_ATTEMPT_${resultId}`;
-      const cur = parseInt(sessionStorage.getItem(key) || '1', 10);
-      attemptNumber = Number.isNaN(cur) ? 1 : cur;
+      const raw = sessionStorage.getItem(`REVIEW_SESSION_${resultId}`);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+          totalSets = saved.totalInterviewSets;
+        }
+      }
     } catch {}
-    navigate(`/results/${resultId}/pt-feedback?attemptUuid=${encodeURIComponent(attemptUuid)}&attempt=${attemptNumber}`);
+    // 현재 세트 인덱스(세션 저장), 기본 1
+    let currentSet = 1;
+    try {
+      const v = sessionStorage.getItem(`REVIEW_PT_SET_INDEX_${resultId}`);
+      const n = v ? parseInt(v, 10) : 1;
+      currentSet = Number.isNaN(n) ? 1 : n;
+    } catch {}
+
+    const qs = new URLSearchParams();
+    qs.set('attemptUuid', attemptUuid);
+    qs.set('attempt', String(attemptNumber));
+    if (totalSets > 0) qs.set('count', String(totalSets));
+    qs.set('set', String(currentSet));
+
+    // 마지막 세트라도 리트라이를 위해 pt-steps로 이동
+    navigate(`/results/${resultId}/pt-steps?${qs.toString()}`);
   }, [interviewType, resultId, ptAttemptIds, navigate]);
 
   const interviewTypeMap: Record<string, string> = {
@@ -88,13 +116,40 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
       const attemptIdsParam = mergedIds.join(',');
       if (interviewType === 'presentation') {
         const attemptUuid = mergedIds[0];
-        let attemptNumber = 1;
+        const attemptNumber = (() => {
+          if (typeof attemptUuid === 'string' && attemptUuid.includes('~')) {
+            const part = attemptUuid.split('~')[1];
+            const n = parseInt(part, 10);
+            return Number.isNaN(n) ? 1 : n + 1; // 빈 접미사: 1회, '~1': 2회
+          }
+          return 1;
+        })();
+        let totalSets = 0;
         try {
-          const key = `REVIEW_PT_ATTEMPT_${resultId}`;
-          const cur = parseInt(sessionStorage.getItem(key) || '1', 10);
-          attemptNumber = Number.isNaN(cur) ? 1 : cur;
+          const raw = sessionStorage.getItem(`REVIEW_SESSION_${resultId}`);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+              totalSets = saved.totalInterviewSets;
+            }
+          }
         } catch {}
-        navigate(`/results/${resultId}/pt-feedback?attemptUuid=${encodeURIComponent(attemptUuid)}&attempt=${attemptNumber}`);
+        // 현재 세트 인덱스(세션 저장), 기본 1
+        let currentSet = 1;
+        try {
+          const v = sessionStorage.getItem(`REVIEW_PT_SET_INDEX_${resultId}`);
+          const n = v ? parseInt(v, 10) : 1;
+          currentSet = Number.isNaN(n) ? 1 : n;
+        } catch {}
+
+        const qs = new URLSearchParams();
+        qs.set('attemptUuid', attemptUuid);
+        qs.set('attempt', String(attemptNumber));
+        if (totalSets > 0) qs.set('count', String(totalSets));
+        qs.set('set', String(currentSet));
+
+        // 마지막 세트라도 리트라이를 위해 pt-steps로 이동
+        navigate(`/results/${resultId}/pt-steps?${qs.toString()}`);
       } else {
         // 질문 세트 수는 세션에서 저장한 totalInterviewSets를 우선 사용 (없으면 추정)
         let totalSets = 0;

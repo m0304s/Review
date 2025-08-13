@@ -19,6 +19,7 @@ import StepByStepFeedbackPage from "@/pages/ResultDetail/StepByStepFeedbackPage"
 import PTFeedbackWaitingPage from "@/pages/ResultDetail/PTFeedbackWaitingPage";
 import InterviewCompletionPage from "@/pages/InterviewSession/InterviewCompletionPage";
 import PTFeedbackPage from "@/pages/ResultDetail/PTFeedbackPage";
+import PTStepByStepPage from "@/pages/ResultDetail/PTStepByStepPage";
 //  404 NotFound 페이지 import
 import NotFoundPage from "@/pages/NotFound/NotFoundPage";
 
@@ -55,6 +56,7 @@ function App() {
         <Route path="/results/:id" element={<ResultDetailPage />} />
         <Route path="/results/:id/feedback" element={<StepByStepFeedbackPage />} />
         <Route path="/results/:id/pt-feedback" element={<PTFeedbackPage />} />
+        <Route path="/results/:id/pt-steps" element={<PTStepByStepPage />} />
         <Route path="/results/:id/pt-wait" element={<PTFeedbackWaitingPage />} />
         <Route path="/interview/completion" element={<InterviewCompletionPage />} />
 
