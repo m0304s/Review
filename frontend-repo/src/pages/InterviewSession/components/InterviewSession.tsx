@@ -177,7 +177,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     connect: connectWebSocket, 
     startInterview, 
     completeQuestion,
-    endInterview 
+    // endInterview 
   } = useWebSocketStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
@@ -655,32 +655,32 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const confirmEndInterview = async () => {
     console.log('면접을 종료합니다...');
     
-    // 면접 강제 종료 시 WebSocket 연결도 종료
-    endInterview();
-    
+    // 현재 녹화 중지 및 세션 정리
     if (currentRecordingId) {
-      const stopResult: any = await stopRecordingMutation.mutateAsync(currentRecordingId);
-      await leaveSession();
-      // 우선순위: 시작 시 받은 interviewUuid → 정지 응답에서 추출 → state.resultId → 목록
-      const uuidFromStart = interviewUuid || interviewUuidParam;
-      const uuidFromStop =
-        stopResult?.interviewUuid || stopResult?.result?.interviewUuid || stopResult?.data?.interviewUuid;
-      if (uuidFromStart) {
-        navigate(`/results/${uuidFromStart}`);
-        return;
-      }
-      if (uuidFromStop) {
-        navigate(`/results/${uuidFromStop}`);
-        return;
+      try {
+        const stopResult: any = await stopRecordingMutation.mutateAsync(currentRecordingId);
+        // 녹화 중지 결과에서 interviewUuid 추출하여 resultId로 설정
+        const uuidFromStop =
+          stopResult?.interviewUuid || stopResult?.result?.interviewUuid || stopResult?.data?.interviewUuid;
+        if (uuidFromStop && !resultId) {
+          dispatch({ type: 'SET_RESULT_ID', payload: uuidFromStop });
+        }
+      } catch (error) {
+        console.error('녹화 중지 실패:', error);
       }
     }
+    
+    // OpenVidu 세션 종료
     await leaveSession();
-    // resultId가 이미 설정되어 있다면 상세로 이동, 없으면 목록으로 이동
-    if (state.resultId) {
-      navigate(`/results/${state.resultId}`);
-    } else {
-      navigate('/results');
-    }
+    
+    // CompletionScreen으로 이동 (WebSocket 연결은 유지)
+    dispatch({ type: 'COMPLETE' });
+    
+    // 면접 강제 종료 시에도 WebSocket은 유지하여 분석 결과를 받을 수 있도록 함
+    // endInterview()는 호출하지 않음
+    
+    // 확인 모달 닫기
+    setIsConfirming(false);
   };
 
   // ✅ 다음 질문으로 넘어가는 핸들러 수정

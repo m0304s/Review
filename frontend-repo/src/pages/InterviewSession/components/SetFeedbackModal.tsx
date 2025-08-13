@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Play, Volume2, Star, Clock, ArrowRight, RotateCcw } from 'lucide-react';
+import { X, ArrowRight, RotateCcw } from 'lucide-react';
 import Button from '@/shared/components/Button';
+import Callout from '@/shared/components/Callout';
+import VideoSubtitle from '@/shared/components/VideoSubtitle';
 import { getFeedbackAPI } from '@/shared/api/results';
 
 // 피드백 응답 타입 정의
@@ -115,7 +117,7 @@ export default function SetFeedbackModal({
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
-            className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-xl max-w-6xl w-full max-h-[90vh] overflow-y-auto"
           >
             {/* 헤더 */}
             <div className="flex items-center justify-between p-6 border-b">
@@ -151,64 +153,82 @@ export default function SetFeedbackModal({
               )}
 
               {feedbackData && (
-                <div className="space-y-6">
-                  {/* 질문 */}
-                  {feedbackData.result.question && (
-                    <div className="bg-blue-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-blue-900 mb-2">질문</h3>
-                      <p className="text-blue-800">{feedbackData.result.question}</p>
-                    </div>
-                  )}
-
-                  {/* 비디오 */}
-                  {feedbackData.result.videoPath && (
-                    <div className="bg-gray-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-gray-900 mb-2 flex items-center">
-                        <Play className="w-5 h-5 mr-2" />
-                        답변 영상
-                      </h3>
-                      <video
-                        controls
-                        className="w-full max-w-md mx-auto rounded-lg"
-                        src={feedbackData.result.videoPath}
-                      >
-                        영상을 재생할 수 없습니다.
-                      </video>
-                    </div>
-                  )}
-
-                  {/* 전사 텍스트 */}
-                  {feedbackData.result.transcript && (
-                    <div className="bg-gray-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-gray-900 mb-2 flex items-center">
-                        <Volume2 className="w-5 h-5 mr-2" />
-                        답변 전사
-                      </h3>
-                      <p className="text-gray-700 leading-relaxed">
-                        {feedbackData.result.transcript}
+                <div className="bg-white rounded-lg shadow-lg">
+                  {/* 토글 헤더 */}
+                  <div className="px-6 py-4 border-b border-gray-200">
+                    <h3 className="text-xl font-bold text-gray-900 mb-2">
+                      {feedbackData.result.question || feedbackData.result.title || '질문'}
+                    </h3>
+                    {/* 평가의도 표시 (segment의 첫 번째 intent 사용) */}
+                    {feedbackData.result.segment && feedbackData.result.segment[0]?.intent && (
+                      <p className="text-sm text-gray-600 leading-relaxed">
+                        {feedbackData.result.segment[0].intent}
                       </p>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
-                  {/* 표정 분석 */}
-                  {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
-                    <div className="bg-green-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-green-900 mb-2 flex items-center">
-                        <Star className="w-5 h-5 mr-2" />
-                        표정 분석
-                      </h3>
-                      <div className="space-y-2">
-                        {feedbackData.result.expressions.slice(0, 5).map((expr, index) => (
-                          <div key={index} className="flex items-center text-sm">
-                            <Clock className="w-4 h-4 mr-2 text-green-600" />
-                            <span className="text-green-800">
-                              {Math.floor(expr.second)}초: {expr.expression}
-                            </span>
+                  {/* 토글 콘텐츠 */}
+                  <div className="px-6 pb-6">
+                    <div className="space-y-6 mt-6">
+                      {/* PT 면접인 경우 상황 표시 */}
+                      {feedbackData.result.feedbackType === 'PT' && feedbackData.result.situation && (
+                        <Callout type="info" title="발표 상황">
+                          <p>{feedbackData.result.situation}</p>
+                        </Callout>
+                      )}
+
+                      {/* 비디오 */}
+                      {feedbackData.result.videoPath && (
+                        <div>
+                          <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 영상</h4>
+                          <video
+                            controls
+                            className="w-full max-w-2xl rounded-lg"
+                            src={feedbackData.result.videoPath}
+                          >
+                            브라우저가 비디오를 지원하지 않습니다.
+                          </video>
+                        </div>
+                      )}
+
+                      {/* 전사 내용 */}
+                      {feedbackData.result.transcript && (
+                        <Callout type="transcript" title="답변 전사">
+                          <p className="font-mono break-words whitespace-pre-wrap">
+                            {feedbackData.result.transcript}
+                          </p>
+                        </Callout>
+                      )}
+
+                      {/* 표정 분석 */}
+                      {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
+                        <Callout type="expressions" title="표정 분석">
+                          <div className="space-y-2 max-h-64 overflow-y-auto">
+                            {feedbackData.result.expressions.map((expression, index) => (
+                              <div key={index} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200">
+                                <span className="text-sm text-gray-600 font-medium">{expression.second}초</span>
+                                <span className="text-gray-900 font-semibold">{expression.expression}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
+                        </Callout>
+                      )}
+
+                      {/* 실시간 답변 분석 (자막 형태) */}
+                      {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
+                        <div className="bg-white border border-gray-200 shadow-sm rounded-lg p-6">
+                          <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                            <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2 animate-pulse"></span>
+                            실시간 답변 분석
+                          </h4>
+                          <VideoSubtitle 
+                            segments={feedbackData.result.segment}
+                            currentTime={0}
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
             </div>
