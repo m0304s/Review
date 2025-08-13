@@ -4,11 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
+import EmotionTimelineGraph from '@/pages/ResultDetail/components/EmotionTimelineGraph';
 import { getResultDetailAPI, getFeedbackAPI } from '@/shared/api/results';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
+import { useAuthStore } from '@/shared/store/authStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
-import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb } from 'lucide-react';
 
 // task.md의 API 응답 타입 정의
 interface FeedbackResponse {
@@ -32,6 +34,7 @@ interface FeedbackResponse {
     title?: string; // PT 면접에만 있음
     situation?: string; // PT 면접에만 있음
     whiteboard?: string; // PT 면접에만 있음
+    modelAnswer?: string; // AI 예시 답안
   };
 }
 
@@ -45,6 +48,13 @@ export default function StepByStepFeedbackPage() {
   const [availableFeedbacks, setAvailableFeedbacks] = useState<{[key: string]: FeedbackResponse}>({});
   const [nextFeedbackReady, setNextFeedbackReady] = useState(false);
   const { connect: connectWebSocket, removeCallback } = useWebSocketStore();
+  
+  // 탭 상태 및 비디오 상태 관리 (ResultDetailPage와 동일)
+  // const [selectedAttempt, setSelectedAttempt] = useState(0);
+  const [selectedTab, setSelectedTab] = useState<'attitude' | 'content'>('attitude');
+  const [videoStates, setVideoStates] = useState<{[key: string]: {time: number, playing: boolean}}>({});
+  const [animateEmotions, setAnimateEmotions] = useState(false);
+  const { username } = useAuthStore();
   
   
   // URL 파라미터에서 answerAttemptIds 배열 파싱
@@ -129,6 +139,31 @@ export default function StepByStepFeedbackPage() {
       default:
         return '';
     }
+  };
+
+  // 비디오 이벤트 핸들러들 (ResultDetailPage와 동일)
+  const handleVideoTimeUpdate = (event: React.SyntheticEvent<HTMLVideoElement>, videoId: string) => {
+    const video = event.currentTarget;
+    const newTime = video.currentTime;
+    
+    setVideoStates(prev => ({
+      ...prev,
+      [videoId]: { ...prev[videoId], time: newTime }
+    }));
+  };
+
+  const handleVideoPlay = (videoId: string) => {
+    setVideoStates(prev => ({
+      ...prev,
+      [videoId]: { ...prev[videoId], playing: true }
+    }));
+  };
+
+  const handleVideoPause = (videoId: string) => {
+    setVideoStates(prev => ({
+      ...prev,
+      [videoId]: { ...prev[videoId], playing: false }
+    }));
   };
 
   // 네비게이션 함수들
@@ -306,6 +341,15 @@ export default function StepByStepFeedbackPage() {
     console.log(`🔄 [피드백페이지] 단계 변경: ${currentStep}, 다음 단계 준비됨: ${isReady}`);
     setNextFeedbackReady(isReady);
   }, [currentStep]); // currentStep 변경시만 실행
+
+  // 애니메이션 트리거 (ResultDetailPage와 동일)
+  useEffect(() => {
+    setAnimateEmotions(false);
+    const timer = setTimeout(() => {
+      setAnimateEmotions(true);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [currentStep]);
 
   // WebSocket에서 실시간 피드백 받기
   const handleRealtimeFeedback = async (answerAttemptId: string) => {
@@ -502,7 +546,7 @@ export default function StepByStepFeedbackPage() {
           </div>
         </div>
 
-        {/* 현재 단계의 질문 피드백 */}
+        {/* 현재 단계의 질문 피드백 - ResultDetailPage의 토글 구조와 완전히 동일 */}
         <div className="space-y-6 mb-8">
           <div className="bg-blue-50 rounded-lg p-4 mb-6">
             <h3 className="text-lg font-semibold text-blue-800 mb-2">
@@ -521,79 +565,274 @@ export default function StepByStepFeedbackPage() {
             </p>
           </div>
 
-          {/* 질문 표시 */}
+          {/* ResultDetailPage의 MainQuestionToggle과 동일한 구조 */}
           {feedbackData ? (
-            <div className="bg-white rounded-lg shadow-lg p-6">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">
-                {feedbackData.result.question || feedbackData.result.title || '질문'}
-              </h3>
-            
-              {/* PT 면접인 경우 상황 표시 */}
-              {feedbackData.result.feedbackType === 'PT' && feedbackData.result.situation && (
-              <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">발표 상황</h4>
-                <p className="text-gray-700">{feedbackData.result.situation}</p>
+            <div className="bg-white rounded-lg shadow-lg mb-4">
+              {/* 토글 버튼 */}
+              <div className="w-full flex items-center justify-between px-6 py-4 text-left">
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-gray-900 mb-2">
+                    {feedbackData.result.question || feedbackData.result.title || '질문'}
+                  </h3>
+                </div>
               </div>
-            )}
 
-              {/* 동영상 */}
-              {feedbackData.result.videoPath && (
-              <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 영상</h4>
-                <video 
-                  src={feedbackData.result.videoPath} 
-                  controls 
-                  className="w-full max-w-2xl rounded-lg"
-                >
-                  브라우저가 비디오를 지원하지 않습니다.
-                </video>
-              </div>
-            )}
-            
-              {/* 전사 내용 */}
-              {feedbackData.result.transcript && (
-              <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 전사</h4>
-                <p className="text-gray-700 bg-gray-50 p-4 rounded-lg font-mono">{feedbackData.result.transcript}</p>
-              </div>
-            )}
-            
-              {/* 표정 분석 */}
-              {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
-              <div className="mb-6">
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">표정 분석</h4>
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {feedbackData.result.expressions.map((expression, index) => (
-                    <div key={index} className="flex items-center justify-between bg-purple-50 p-3 rounded-lg">
-                      <span className="text-sm text-gray-600">{expression.second}초</span>
-                      <span className="text-purple-800 font-medium">{expression.expression}</span>
+              {/* 토글 콘텐츠 - AnswerAttemptToggle과 동일한 구조 */}
+              <div className="px-6 pb-6">
+                <div className="space-y-6">
+                  {/* 답변 시도 탭 (최상단) - 1회차만 표시 */}
+                  <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
+                    <button
+                      className="px-4 py-2 text-sm font-medium rounded-md bg-white text-indigo-600 shadow-sm"
+                    >
+                      1회차
+                    </button>
+                  </div>
+
+                  {/* 감정 요약 - 탭 위로 이동 */}
+                  {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
+                    <div className="bg-white border border-gray-200 shadow-sm rounded-lg p-6">
+                      <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center pb-2 border-b-2 border-indigo-200">
+                        {username || '지원자'} 님은
+                      </h4>
+                      {(() => {
+                        // 감정 분석
+                        const expressions = feedbackData.result.expressions || [];
+                        const emotionCounts: { [key: string]: number } = {};
+                        
+                        expressions.forEach(expr => {
+                          const emotion = expr.expression.toLowerCase();
+                          if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident'].includes(emotion)) {
+                            emotionCounts['긍정'] = (emotionCounts['긍정'] || 0) + 1;
+                          } else if (['sad', '슬픔', 'angry', '화남', 'fear', '두려움', '긴장', 'disgust', '혐오', 'worried', 'anxious'].includes(emotion)) {
+                            emotionCounts['부정'] = (emotionCounts['부정'] || 0) + 1;
+                          } else {
+                            emotionCounts['중립'] = (emotionCounts['중립'] || 0) + 1;
+                          }
+                        });
+
+                        // 가장 많이 나온 감정
+                        const mostFrequentEmotion = Object.entries(emotionCounts).reduce((a, b) => 
+                          emotionCounts[a[0]] > emotionCounts[b[0]] ? a : b
+                        )?.[0] || '중립';
+
+                        // intent 분석
+                        const intentCounts: { [key: string]: number } = {};
+                        feedbackData.result.segment.forEach(segment => {
+                          const intent = segment.intent;
+                          intentCounts[intent] = (intentCounts[intent] || 0) + 1;
+                        });
+
+                        // 가장 많이 나온 intent
+                        const mostFrequentIntent = Object.entries(intentCounts).reduce((a, b) => 
+                          intentCounts[a[0]] > intentCounts[b[0]] ? a : b
+                        )?.[0] || '중립';
+
+                        return (
+                          <div className="text-gray-700 space-y-3">
+                            <div className="flex items-start">
+                              <span className="text-indigo-600 font-bold mr-2">•</span>
+                              <span>주로 <span className="font-semibold text-indigo-600">{mostFrequentEmotion}적인 태도</span>로 답변했어요</span>
+                            </div>
+                            <div className="flex items-start">
+                              <span className="text-indigo-600 font-bold mr-2">•</span>
+                              <span><span className="font-semibold text-indigo-600">{mostFrequentIntent}</span> 중심으로 답변했어요</span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            
-              {/* 세그먼트 분석 */}
-              {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
-              <div>
-                <h4 className="text-lg font-semibold text-gray-800 mb-2">답변 내용 분석</h4>
-                <div className="space-y-2">
-                  {feedbackData.result.segment.map((segment, index) => (
-                    <div key={index} className="border-l-4 border-green-500 pl-4 py-2">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-sm text-gray-600">
-                          {Math.floor(segment.start)}초 - {Math.floor(segment.end)}초
-                        </span>
-                        <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                          {segment.intent}
-                        </span>
+                  )}
+
+                  {/* 답변분석/AI답변 탭 */}
+                  <div className="flex space-x-2 bg-indigo-50 p-1 rounded-lg">
+                    <button
+                      onClick={() => setSelectedTab('attitude')}
+                      className={`flex-1 px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+                        selectedTab === 'attitude'
+                          ? 'bg-white text-indigo-600 shadow-sm'
+                          : 'text-indigo-700 hover:text-indigo-800'
+                      }`}
+                    >
+                      답변 분석
+                    </button>
+                    <button
+                      onClick={() => setSelectedTab('content')}
+                      className={`flex-1 px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+                        selectedTab === 'content'
+                          ? 'bg-white text-indigo-600 shadow-sm'
+                          : 'text-indigo-700 hover:text-indigo-800'
+                      }`}
+                    >
+                      AI 답변
+                    </button>
+                  </div>
+
+                  {/* 탭 콘텐츠 */}
+                  <div className="space-y-6 pb-8">
+                    {selectedTab === 'attitude' ? (
+                      // 태도분석 탭 콘텐츠
+                      <div className="space-y-6">
+                        {/* 영상과 감정 분석을 나란히 배치 */}
+                        {(feedbackData.result.videoPath || (feedbackData.result.expressions && feedbackData.result.expressions.length > 0)) && (
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {/* 왼쪽: 동영상 */}
+                            {feedbackData.result.videoPath && (
+                              <div>
+                                <h4 className="text-lg font-semibold text-gray-800 mb-3">답변 영상</h4>
+                                <video 
+                                  src={feedbackData.result.videoPath} 
+                                  controls 
+                                  className="w-full rounded-lg shadow-md"
+                                  onTimeUpdate={(e) => handleVideoTimeUpdate(e, `step-${currentStep}`)}
+                                  onPlay={() => handleVideoPlay(`step-${currentStep}`)}
+                                  onPause={() => handleVideoPause(`step-${currentStep}`)}
+                                  onSeeked={(e) => handleVideoTimeUpdate(e, `step-${currentStep}`)}
+                                  onLoadedMetadata={(e) => {
+                                    console.log(`비디오 step-${currentStep} 메타데이터 로드됨:`, e.currentTarget.duration);
+                                  }}
+                                  onError={(e) => {
+                                    console.error(`비디오 step-${currentStep} 로드 오류:`, e);
+                                  }}
+                                >
+                                  브라우저가 비디오를 지원하지 않습니다.
+                                </video>
+                              </div>
+                            )}
+                          
+                            {/* 오른쪽: 감정 타임라인 그래프 */}
+                            {feedbackData.result.expressions && feedbackData.result.expressions.length > 0 && (
+                              <div>
+                                <EmotionTimelineGraph
+                                  expressions={feedbackData.result.expressions}
+                                  currentTime={videoStates[`step-${currentStep}`]?.time || 0}
+                                  isPlaying={videoStates[`step-${currentStep}`]?.playing || false}
+                                  animateEmotions={animateEmotions}
+                                  onTimeClick={(time) => {
+                                    // 비디오를 특정 시간으로 이동
+                                    const video = document.querySelector(`video[src="${feedbackData.result.videoPath}"]`) as HTMLVideoElement;
+                                    if (video) {
+                                      video.currentTime = time;
+                                    }
+                                  }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        
+                        {/* 지원자 답변 (전사 + 분석) - 답변 분석 탭에 추가 */}
+                        {feedbackData.result.transcript && (
+                          <div className="bg-blue-50 border border-blue-200 shadow-sm rounded-lg p-6">
+                            <div className="flex items-start space-x-3">
+                              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                                <FileText className="w-4 h-4 text-blue-700" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-blue-300">
+                                  지원자 답변
+                                </h4>
+                                <div className="text-gray-700">
+                                  {/* 분석된 텍스트 (segments가 있으면 사용, 없으면 일반 전사) */}
+                                  {feedbackData.result.segment && feedbackData.result.segment.length > 0 ? (
+                                    <div className="leading-relaxed">
+                                      {feedbackData.result.segment.map((segment, index) => {
+                                        const intent = segment.intent.toLowerCase();
+                                        const getIntentColor = () => {
+                                          switch (intent) {
+                                            case 'positive': return '#dcfce7';
+                                            case 'negative': return '#fecaca';
+                                            case 'neutral': return '#f3f4f6';
+                                            case 'confident': return '#dbeafe';
+                                            case 'uncertain': return '#fef3c7';
+                                            case 'professional': return '#e9d5ff';
+                                            case 'emotional': return '#fce7f3';
+                                            case 'technical': return '#e0e7ff';
+                                            case 'example': return '#fed7aa';
+                                            case 'question': return '#ccfbf1';
+                                            default: return '#f9fafb';
+                                          }
+                                        };
+
+                                        return (
+                                          <span 
+                                            key={index}
+                                            className="relative group inline-block px-1 py-0.5 rounded mr-1 mb-1 cursor-pointer transition-all duration-200 hover:scale-105 hover:!bg-indigo-500 hover:!text-white"
+                                            style={{
+                                              backgroundColor: getIntentColor()
+                                            }}
+                                          >
+                                            {segment.text}
+                                            {/* 툴팁 */}
+                                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10 pointer-events-none">
+                                              분석: {segment.intent}
+                                              <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-800 rotate-45"></div>
+                                            </div>
+                                          </span>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <p className="font-mono break-words whitespace-pre-wrap">
+                                      {feedbackData.result.transcript}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        
                       </div>
-                      <p className="text-gray-700">{segment.text}</p>
-                    </div>
-                  ))}
+                    ) : (
+                      // AI 답변 탭 콘텐츠
+                      <div className="space-y-6">
+                        {/* AI 예시 답안 */}
+                        <div className="bg-amber-50 border border-amber-200 shadow-sm rounded-lg p-6">
+                          <div className="flex items-start space-x-3">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center">
+                              <Lightbulb className="w-4 h-4 text-amber-700" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-amber-300">
+                                AI 예시 답안
+                              </h4>
+                              <div className="text-gray-700">
+                                <p className="break-words whitespace-pre-wrap leading-relaxed">
+                                  {/* API에서 제공되는 modelAnswer가 있으면 사용, 없으면 기본 안내 */}
+                                  {feedbackData.result.modelAnswer || (() => {
+                                    // modelAnswer가 없는 경우 기본 예시 답안 구성
+                                    const questionText = feedbackData.result.question || feedbackData.result.title || '이 질문';
+                                    const intent = feedbackData.result.segment?.[0]?.intent || '역량과 경험';
+                                    
+                                    return `${questionText}에 대한 효과적인 답변 예시입니다.
+
+이 질문은 ${intent}을 평가하기 위한 질문으로, 다음과 같은 구조로 답변하시면 좋습니다:
+
+1. 상황 설명 (Situation)
+구체적인 상황이나 배경을 명확하게 설명합니다.
+
+2. 과제 설명 (Task)  
+그 상황에서 본인이 해결해야 했던 과제나 목표를 제시합니다.
+
+3. 행동 설명 (Action)
+문제 해결을 위해 본인이 취한 구체적인 행동과 노력을 상세히 설명합니다.
+
+4. 결과 및 성과 (Result)
+본인의 행동으로 인해 얻어진 결과와 배운 점을 제시합니다.
+
+답변 시에는 구체적인 수치나 사례를 포함하여 설득력을 높이고, 해당 경험을 통해 지원하는 직무에 어떻게 기여할 수 있는지 연결지어 마무리하는 것이 효과적입니다.`;
+                                  })()}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                </div>
-              )}
+              </div>
             </div>
           ) : (
             <div className="bg-white rounded-lg shadow-lg p-6">

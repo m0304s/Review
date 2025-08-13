@@ -135,7 +135,7 @@ export default function AnswerAttemptToggle({
                 </div>
                 <div className="flex items-start">
                   <span className="text-indigo-600 font-bold mr-2">•</span>
-                  <span><span className="font-semibold text-indigo-600">{mostFrequentIntent}</span>를 중심으로 답변했어요</span>
+                  <span><span className="font-semibold text-indigo-600">{mostFrequentIntent}</span> 중심으로 답변했어요</span>
                 </div>
               </div>
             );
@@ -312,14 +312,39 @@ export default function AnswerAttemptToggle({
                       </div>
                     </div>
                     <div className="text-gray-700 leading-relaxed">
-                      {Object.entries(feedback.feedbackSources).map(([index, source]) => (
-                        <div key={index} className="mb-4 last:mb-0">
-                          <p className="font-medium text-gray-900 mb-1">• {source.sourceType}:</p>
-                          <div className="pl-3 mb-2 whitespace-pre-line break-words">
-                            {source.citedContent.replace(/\\n/g, '\n').replace(/\\/g, '')}
+                      {(() => {
+                        // sourceType별로 그룹화
+                        const groupedSources: { [key: string]: { citedContent: string; sourceType: string }[] } = {};
+                        
+                        Object.entries(feedback.feedbackSources).forEach(([index, source]) => {
+                          // sourceType 변환: resume -> 지원서, portfolio -> 포트폴리오
+                          const displayType = source.sourceType === 'resume' ? '지원서' : 
+                                            source.sourceType === 'portfolio' ? '포트폴리오' : 
+                                            source.sourceType;
+                          
+                          if (!groupedSources[displayType]) {
+                            groupedSources[displayType] = [];
+                          }
+                          groupedSources[displayType].push(source);
+                        });
+                        
+                        return Object.entries(groupedSources).map(([displayType, sources]) => (
+                          <div key={displayType} className="mb-6 last:mb-0">
+                            <h5 className="font-semibold text-gray-900 mb-3 pb-1 border-b border-gray-200">
+                              {displayType}에서 활용 가능한 경험
+                            </h5>
+                            {sources.map((source, index) => (
+                              <div key={index} className="mb-3 last:mb-0 pl-3">
+                                <div className="bg-gray-50 p-3 rounded-lg border-l-4 border-emerald-400">
+                                  <div className="whitespace-pre-line break-words text-gray-700 leading-relaxed">
+                                    {source.citedContent.replace(/\\n/g, '\n').replace(/\\/g, '')}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        </div>
-                      ))}
+                        ));
+                      })()}
                     </div>
                   </div>
                 </div>

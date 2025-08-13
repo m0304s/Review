@@ -177,7 +177,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     connect: connectWebSocket, 
     startInterview, 
     completeQuestion,
-    endInterview 
+    // endInterview 
   } = useWebSocketStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
