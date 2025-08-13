@@ -316,7 +316,7 @@ export default function AnswerAttemptToggle({
                         // sourceType별로 그룹화
                         const groupedSources: { [key: string]: { citedContent: string; sourceType: string }[] } = {};
                         
-                        Object.entries(feedback.feedbackSources).forEach(([index, source]) => {
+                        Object.entries(feedback.feedbackSources).forEach(([_, source]) => {
                           // sourceType 변환: resume -> 지원서, portfolio -> 포트폴리오
                           const displayType = source.sourceType === 'resume' ? '지원서' : 
                                             source.sourceType === 'portfolio' ? '포트폴리오' : 
