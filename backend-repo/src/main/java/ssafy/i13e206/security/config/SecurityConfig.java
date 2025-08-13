@@ -13,6 +13,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.session.web.http.CookieSerializer;
+import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -61,6 +63,8 @@ public class SecurityConfig {
 
                 // 요청 경로별 권한 설정
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/ws-stomp/**").permitAll()
+                        .requestMatchers("/api/recordings/**").permitAll()
                         // CORS preflight (OPTIONS)
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         // 회원가입 엔드포인트 허용
@@ -68,10 +72,15 @@ public class SecurityConfig {
                         // 녹화 조회 등 API 허용
                         .requestMatchers("/api/recordings/**").permitAll()
                         .requestMatchers("/openvidu-webhook/**").permitAll()
+                        // RAG API 허용
+                        .requestMatchers("/api/rag/**").permitAll()
+                        // 테스트 API 허용
+                        .requestMatchers("/api/test/**").permitAll()
                         // Swagger UI, OpenAPI 스펙
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/swagger-ui.html").permitAll()
                         // 인가/토큰, 비밀번호 찾기, OAuth2
-                        .requestMatchers("/api/user/signup/**", "/api/auth/**", "/api/user/password/verify", "/api/user/password/code", "/api/oauth2/**").permitAll()
+                        .requestMatchers("/api/user/signup/**", "/api/auth/**", "/api/oauth2/**").permitAll()
+                        .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
@@ -113,5 +122,13 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    @Bean
+    public CookieSerializer cookieSerializer() {
+        DefaultCookieSerializer serializer = new DefaultCookieSerializer();
+        serializer.setSameSite("None");
+        serializer.setUseSecureCookie(true); // HTTPS 환경에서는 이 설정을 활성화하는 것이 좋습니다.
+        return serializer;
     }
 }
