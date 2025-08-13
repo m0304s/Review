@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "pt_interviews")
@@ -17,8 +18,8 @@ public class PTInterview {
     @Column(name = "pt_uuid", length = 36)
     private String ptUuid;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "interview_uuid", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "interview_uuid", nullable = false)
     private Interview interview;
 
     @Column(name = "title", nullable = false)
@@ -30,4 +31,7 @@ public class PTInterview {
 
     @OneToMany(mappedBy = "ptInterview", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PTAnswerAttempt> ptAnswerAttempts;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
 }

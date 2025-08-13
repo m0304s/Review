@@ -51,6 +51,14 @@ public class InterviewController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/pt/generateQuestions")
+    public ResponseEntity<ApiResponse<InterviewStartResponseDto>> generatePtQuestions(@RequestBody ssafy.i13e206.interview.dto.PTProblemGenerateRequestDto req,
+                                                                                      @AuthenticationPrincipal UserDetails userDetails) {
+        InterviewStartResponseDto dto = interviewService.generatePtQuestionsByPtUuid(req.getPtUuid());
+        ApiResponse<InterviewStartResponseDto> response = ApiResponse.success("PT 문제가 생성/갱신되었습니다.", dto);
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/competency/retry/{questionUuid}")
     public ResponseEntity<ApiResponse<RetryQuestionResponseDto>> getRetryQuestion(@PathVariable String questionUuid) {
         try {

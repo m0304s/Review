@@ -14,4 +14,7 @@ public interface PTInterviewRepository extends JpaRepository<PTInterview, String
     Optional<PTInterview> findByInterview(Interview interview);
 
     Optional<PTInterview> findByInterview_InterviewUuid(String interviewUuid);
+
+    List<PTInterview> findAllByInterview_InterviewUuidOrderByCreatedAtDesc(String interviewUuid);
+    Optional<PTInterview> findTopByInterviewOrderByCreatedAtDesc(Interview interview);
 }
