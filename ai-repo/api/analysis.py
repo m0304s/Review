@@ -4,7 +4,7 @@ import logging
 import cv2
 import os
 from aiokafka import AIOKafkaProducer
-import deepface
+from deepface import DeepFace  # <<< 1. DeepFace import 방식을 수정합니다.
 
 from config import LABEL_MAP, TORCH_DEVICE, TRANSCRIPT_TOPIC, ANALYSIS_RESULT_TOPIC, ERROR_TOPIC
 from ml_models import whisper_model, tokenizer, kobert_model
@@ -15,10 +15,24 @@ logger = logging.getLogger(__name__)
 def transcribe_audio_ko(path: str) -> dict:
     """stable-whisper를 사용해 오디오를 텍스트로 변환하고 세그먼트를 반환합니다."""
     try:
-        # 'vad=True' 인수를 제거했습니다. stable-whisper는 VAD를 기본적으로 사용합니다.
+        # 2. .regroup() 오류를 방지하기 위해 로직을 수정합니다.
         result = whisper_model.transcribe(path, language="ko")
-        result = result.regroup()
-        return {"text": result.text, "segments": [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in result.segments]}
+
+        # transcribe 결과가 regroup 메소드를 지원하는 객체일 경우에만 호출합니다.
+        if hasattr(result, 'regroup'):
+            result = result.regroup()
+            # 객체에서 필요한 정보를 dict로 변환합니다.
+            return {"text": result.text, "segments": [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in result.segments]}
+        
+        # 만약 결과가 이미 dict 형태라면 그대로 반환합니다.
+        elif isinstance(result, dict):
+            return result
+        
+        # 예상치 못한 타입일 경우 에러 로그를 남깁니다.
+        else:
+            logger.error(f"Whisper가 예상치 못한 타입의 결과를 반환했습니다: {type(result)}")
+            return {"text": "", "segments": []}
+
     except Exception as e:
         logger.error(f"음성 인식 중 오류 발생: {e}", exc_info=True)
         return {"text": "", "segments": []}
@@ -60,9 +74,9 @@ async def process_analysis_request(request_data: dict, producer: AIOKafkaProduce
         frames = await extract_frames_per_second(path)
         for idx, frame_array in enumerate(frames):
             try:
-                # DeepFace.analyze는 BGR 포맷의 NumPy 배열을 직접 처리할 수 있습니다.
+                # 수정된 import 덕분에 이제 DeepFace.analyze 호출이 정상적으로 작동합니다.
                 analysis_results = await asyncio.to_thread(
-                    deepface.DeepFace.analyze,
+                    DeepFace.analyze,
                     img_path=frame_array,
                     actions=['emotion'],
                     enforce_detection=False
