@@ -4,10 +4,10 @@ import { useInView } from 'react-intersection-observer';
 
 const useScrollSpy = (sectionIds: string[], options: { threshold: number }) => {
   const [activeSection, setActiveSection] = useState(sectionIds[0]);
-  const refs = sectionIds.map(id => useInView(options));
+  const refs = sectionIds.map(() => useInView(options));
 
   useEffect(() => {
-    const currentSection = sectionIds.find((id, index) => refs[index].inView);
+    const currentSection = sectionIds.find((_, index) => refs[index].inView);
     if (currentSection) {
       setActiveSection(currentSection);
     }

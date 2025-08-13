@@ -1,87 +1,218 @@
 'use client';
 
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useReducer, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
-import { Video, Timer, FileText, Mic, PlayCircle, Hourglass } from 'lucide-react';
+import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, Loader } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tldraw } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { startRecording, stopRecording } from '@/pages/InterviewSession/api/interview';
+import apiClient from '@/shared/api/client';
 
-// --- 임시 데이터 ---
-const mockPTData = {
-  problemTitle: '신규 서비스 아키텍처 설계',
-  problemDescription:
-    '월 100만 사용자를 예상하는 신규 소셜 미디어 서비스의 확장 가능한 백엔드 아키텍처를 설계하고, 주요 기술 선택의 이유를 설명해주세요. 고려사항: 비용, 성능, 확장성. 추가적으로, 데이터베이스 선택과 캐싱 전략에 대해 상세히 설명하고, 예상되는 주요 병목 현상과 해결 방안을 제시해주세요.',
-  preparationTime: 300, // 5분
-  presentationTime: 600, // 10분
+interface PTLayoutProps {
+  sessionId: string;
+}
+
+interface PTData {
+  problemTitle: string;
+  problemDescription: string;
+  preparationTime: number;
+  presentationTime: number;
+  resultId: string;
+}
+
+// Reducer
+interface PTState {
+  phase: 'loading' | 'preparing' | 'presenting' | 'complete';
+  ptData: PTData | null;
+  prepTime: number;
+  presTime: number;
+  recordingId: string | null;
+}
+
+type PTAction =
+  | { type: 'SET_DATA'; payload: PTData }
+  | { type: 'START_PRESENTATION' }
+  | { type: 'FINISH_PRESENTATION' }
+  | { type: 'TICK_PREP' }
+  | { type: 'TICK_PRES' }
+  | { type: 'SET_RECORDING_ID'; payload: string | null };
+
+const initialState: PTState = {
+  phase: 'loading',
+  ptData: null,
+  prepTime: 0,
+  presTime: 0,
+  recordingId: null,
 };
-const MOCK_PT_RESULT_ID = 'pt-1';
 
-export default function PTInterviewLayout() {
+function ptReducer(state: PTState, action: PTAction): PTState {
+  switch (action.type) {
+    case 'SET_DATA':
+      return {
+        ...state,
+        ptData: action.payload,
+        prepTime: action.payload.preparationTime,
+        presTime: action.payload.presentationTime,
+        phase: 'preparing',
+      };
+    case 'START_PRESENTATION':
+      return { ...state, phase: 'presenting' };
+    case 'FINISH_PRESENTATION':
+      return { ...state, phase: 'complete' };
+    case 'TICK_PREP':
+      return { ...state, prepTime: state.prepTime > 0 ? state.prepTime - 1 : 0 };
+    case 'TICK_PRES':
+      return { ...state, presTime: state.presTime > 0 ? state.presTime - 1 : 0 };
+    case 'SET_RECORDING_ID':
+      return { ...state, recordingId: action.payload };
+    default:
+      return state;
+  }
+}
+
+export default function PTInterviewLayout({ sessionId: interviewUuid }: PTLayoutProps) {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<'preparing' | 'presenting'>('preparing');
-  const [prepTime, setPrepTime] = useState(mockPTData.preparationTime);
-  const [presTime, setPresTime] = useState(mockPTData.presentationTime);
+  const [state, dispatch] = useReducer(ptReducer, initialState);
+  const { phase, ptData, prepTime, presTime, recordingId } = state;
 
-  const sessionId = useMemo(() => `pt-session-${crypto.randomUUID()}`, []);
+  const openViduSessionId = useMemo(() => `pt-session-${interviewUuid}`, [interviewUuid]);
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
-  const { publisher, joinSession, leaveSession } = useOpenVidu(sessionId, userName);
+  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
+
+  // 데이터 로딩
+  const { isLoading, error, data: queryData, isSuccess } = useQuery<PTData>({
+    queryKey: ['ptData', interviewUuid],
+    queryFn: async () => {
+      const response = await apiClient.get(`/api/interview/pt/${interviewUuid}`);
+      return response.data;
+    },
+    enabled: !!interviewUuid,
+  });
 
   useEffect(() => {
-    joinSession(sessionId);
-    return () => leaveSession();
-  }, [joinSession, leaveSession, sessionId]);
+    if (isSuccess && queryData) {
+      dispatch({ type: 'SET_DATA', payload: queryData });
+    }
+  }, [isSuccess, queryData]);
 
-  const handlePresentationFinish = useCallback(() => {
-    leaveSession();
-    // TODO: 녹화 중지 API 호출 지점
-    navigate(`/results/${MOCK_PT_RESULT_ID}`);
-  }, [leaveSession, navigate]);
+  const startRecordingMutation = useMutation({
+    mutationFn: (interviewId: string) => startRecording(interviewId),
+    onSuccess: (data: any) => {
+      const newRecordingId = data?.recordingId || data?.id;
+      if (newRecordingId) {
+        dispatch({ type: 'SET_RECORDING_ID', payload: newRecordingId });
+        console.log('✅ PT 녹화 시작 성공:', newRecordingId);
+      }
+    },
+    onError: (e) => console.error('🔥 PT 녹화 시작 실패', e),
+  });
+
+  const stopRecordingMutation = useMutation({
+    mutationFn: (recId: string) => stopRecording(recId),
+    onSuccess: () => console.log('✅ PT 녹화 중지 성공'),
+    onError: (e) => console.error('🔥 PT 녹화 중지 실패', e),
+  });
+
+  useEffect(() => {
+    if (ptData) {
+      joinSession(openViduSessionId);
+    }
+    return () => {
+      leaveSession();
+    };
+  }, [ptData, joinSession, leaveSession, openViduSessionId]);
+
+  const handlePresentationFinish = useCallback(async () => {
+    if (recordingId) {
+      await stopRecordingMutation.mutateAsync(recordingId);
+    }
+    await leaveSession();
+    dispatch({ type: 'FINISH_PRESENTATION' });
+    if (ptData) {
+      navigate(`/results/${ptData.resultId}`);
+    }
+  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData]);
 
   // 타이머 로직
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (phase === 'preparing') {
       if (prepTime <= 0) {
-        setPhase('presenting');
+        dispatch({ type: 'START_PRESENTATION' });
         return;
       }
-      timer = setInterval(() => setPrepTime((p) => p - 1), 1000);
+      timer = setInterval(() => dispatch({ type: 'TICK_PREP' }), 1000);
     } else if (phase === 'presenting') {
       if (presTime <= 0) {
         handlePresentationFinish();
         return;
       }
-      timer = setInterval(() => setPresTime((p) => p - 1), 1000);
+      timer = setInterval(() => dispatch({ type: 'TICK_PRES' }), 1000);
     }
     return () => clearInterval(timer);
   }, [phase, prepTime, presTime, handlePresentationFinish]);
 
   const handleStartPresentation = () => {
-    setPhase('presenting');
-    // TODO: 녹화 시작 API 호출 지점
+    dispatch({ type: 'START_PRESENTATION' });
   };
+
+  // 발표 시작 시 녹화 자동 시작
+  useEffect(() => {
+    if (phase === 'presenting' && session && publisher && !recordingId && !startRecordingMutation.isPending) {
+      console.log('🎥 PT 발표 시작, 녹화를 시작합니다.');
+      startRecordingMutation.mutate(session.sessionId);
+    }
+  }, [phase, session, publisher, recordingId, startRecordingMutation]);
 
   const remainingTime = phase === 'preparing' ? prepTime : presTime;
   const timerText = phase === 'preparing' ? '준비 시간' : '발표 시간';
   const minutes = Math.floor(remainingTime / 60).toString().padStart(2, '0');
   const seconds = (remainingTime % 60).toString().padStart(2, '0');
 
+  if (isLoading || phase === 'loading') {
+    return (
+      <div className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          <p className="text-lg mb-2">PT 면접 데이터 로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex-grow flex items-center justify-center">
+        <div className="text-center text-red-500">
+          <p>데이터를 불러오는 데 실패했습니다.</p>
+          <p>{(error as Error).message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'complete' || !ptData) {
+    return (
+      <div className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold">발표가 종료되었습니다.</h2>
+          <p>결과 페이지로 이동합니다...</p>
+        </div>
+      </div>
+    );
+  }
+  
   return (
       <div className="flex-grow flex p-4 lg:p-6 gap-6">
         {/* Left Side: Whiteboard */}
         <main className="flex-grow flex flex-col rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30 overflow-hidden">
           <div className="flex-grow bg-white">
-            {/* 
-              ✅ tldraw 화이트보드 통합 지점
-              1. `npm install @tldraw/tldraw` 또는 `pnpm add @tldraw/tldraw`
-              2. 상단에서 Tldraw 컴포넌트 임포트
-              3. 아래 div를 <Tldraw /> 컴포넌트로 교체
-            */}
             <div className="w-full h-full">
               <Tldraw />
             </div>
@@ -146,19 +277,19 @@ export default function PTInterviewLayout() {
                 문제 설명
               </h3>
               <div className="flex-grow space-y-2 text-gray-600 overflow-y-auto pr-2">
-                <p className="font-bold text-gray-800">{mockPTData.problemTitle}</p>
-                <p className="text-sm leading-relaxed">{mockPTData.problemDescription}</p>
+                <p className="font-bold text-gray-800">{ptData.problemTitle}</p>
+                <p className="text-sm leading-relaxed">{ptData.problemDescription}</p>
               </div>
             </div>
 
             {/* Action Button */}
             <div>
               {phase === 'presenting' ? (
-                <Button onClick={handlePresentationFinish} size="lg" className="w-full bg-blue-600 hover:bg-blue-700">
+                <Button onClick={handlePresentationFinish} size="lg" className="w-full bg-blue-600 hover:bg-blue-700" disabled={stopRecordingMutation.isPending}>
                   <Video className="mr-2" /> 발표 완료 및 제출
                 </Button>
               ) : (
-                <Button onClick={handleStartPresentation} size="lg" className="w-full bg-green-600 hover:bg-green-700">
+                <Button onClick={handleStartPresentation} size="lg" className="w-full bg-green-600 hover:bg-green-700" disabled={startRecordingMutation.isPending}>
                   <PlayCircle className="mr-2" /> 발표 시작
                 </Button>
               )}

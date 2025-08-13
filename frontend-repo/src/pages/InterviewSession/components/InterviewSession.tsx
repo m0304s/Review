@@ -10,7 +10,7 @@ import PTInterviewLayout from './PTInterviewLayout';
 import SetFeedbackModal from './SetFeedbackModal';
 
 import { motion } from 'framer-motion';
-import { Video, Loader, Timer, LogOut } from 'lucide-react';
+import { Video, Loader, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
@@ -158,8 +158,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const { 
     connect: connectWebSocket, 
     startInterview, 
-    completeQuestion,
-    endInterview 
+    completeQuestion
   } = useWebSocketStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
