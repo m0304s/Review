@@ -207,44 +207,43 @@ export default function InterviewGuideContent() {
         // 모든 정보 저장 후 카운트다운 시작
         setCountdown(3);
 
-      } else {
-        // 2-B) 직무/인성: 첫 번째 질문 세트만 생성 (리트라이 기능을 위해)
-        console.log('>>> [Q] generateQuestions 첫 번째 세트 호출:', { interviewUuid });
-        const qRes = await generateQuestionsWithRetry(interviewUuid);
-        console.log('>>> [Q] 첫 번째 세트 응답:', qRes);
+      // 모든 면접 유형에 대해 질문을 생성하는 로직을 통일합니다.
+      // PT 면접이든 아니든, generateQuestionsWithRetry를 호출하여 질문을 가져옵니다.
+      console.log('>>> [Q] generateQuestions 첫 번째 세트 호출:', { interviewUuid });
+      const qRes = await generateQuestionsWithRetry(interviewUuid);
+      console.log('>>> [Q] 첫 번째 세트 응답:', qRes);
 
-        const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
-        const questions: any[] = qRes?.result?.questions ?? [];
-        const processingTimeMs: number | undefined = qRes?.result?.processingTimeMs;
+      const interviewSetUuid: string | undefined = qRes?.result?.interviewSetUuid;
+      const questions: any[] = qRes?.result?.questions ?? [];
+      const processingTimeMs: number | undefined = qRes?.result?.processingTimeMs;
 
-        // 저장 객체 보강
-        baseSession.interviewSetUuid = interviewSetUuid;
-        baseSession.questions = Array.isArray(questions) ? questions : [questions];
-        baseSession.processingTimeMs = processingTimeMs;
-        baseSession.totalInterviewSets = parseInt(count as string, 10) || 1;
+      // 저장 객체 보강
+      baseSession.interviewSetUuid = interviewSetUuid;
+      baseSession.questions = Array.isArray(questions) ? questions : [questions];
+      baseSession.processingTimeMs = processingTimeMs;
+      baseSession.totalInterviewSets = parseInt(count as string, 10) || 1; // count는 URL에서 가져온 questionCount
 
-        // 첫 질문/후속 질문 콘솔 출력
-        const first = baseSession.questions[0];
-        const firstId = first?.id ?? first?.questionUuid;
-        const f1 = first?.followUps?.[0]?.id ?? first?.followUps?.[0]?.questionUuid;
-        const f2 = first?.followUps?.[1]?.id ?? first?.followUps?.[1]?.questionUuid;
+      // 첫 질문/후속 질문 콘솔 출력 (기존 직무/인성 로직과 동일)
+      const first = baseSession.questions[0];
+      const firstId = first?.id ?? first?.questionUuid;
+      const f1 = first?.followUps?.[0]?.id ?? first?.followUps?.[0]?.questionUuid;
+      const f2 = first?.followUps?.[1]?.id ?? first?.followUps?.[1]?.questionUuid;
 
-        console.log('>>> [Q] 첫 번째 세트 정보:');
-        console.log('>>> [Q] interviewSetUuid:', interviewSetUuid);
-        console.log('>>> [Q] 질문 수:', baseSession.questions.length);
-        console.log('>>> [Q] 첫 질문 ID:', firstId);
-        console.log('>>> [Q] 후속1:', f1, ' / 후속2:', f2);
-        console.log(`>>> [Q] count=${count} - 추가 세트는 StepByStep에서 생성됨`);
+      console.log('>>> [Q] 첫 번째 세트 정보:');
+      console.log('>>> [Q] interviewSetUuid:', interviewSetUuid);
+      console.log('>>> [Q] 질문 수:', baseSession.questions.length);
+      console.log('>>> [Q] 첫 질문 ID:', firstId);
+      console.log('>>> [Q] 후속1:', f1, ' / 후속2:', f2);
+      console.log(`>>> [Q] count=${count} - 추가 세트는 StepByStep에서 생성됨`);
 
-        // sessionStorage 저장
-        const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;
-        sessionStorage.setItem(storageKey, JSON.stringify(baseSession));
-        setLastStorageKey(storageKey);
-
-        console.log('>>> [Q] 저장 완료: key =', storageKey);
-        
-        // 모든 정보 저장 후 카운트다운 시작
-        setCountdown(3);
+      // PT 면접의 경우 ptInitial 필드도 채워줍니다.
+      if (isPT && baseSession.questions.length > 0) {
+        const ptQuestion = baseSession.questions[0];
+        baseSession.ptInitial = {
+          questionUuid: ptQuestion.questionUuid || ptQuestion.id,
+          title: ptQuestion.question, // 'question' 필드가 제목을 포함한다고 가정
+          situation: ptQuestion.situation || null, // 'situation' 필드가 존재하거나 null이라고 가정
+        };
       }
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
