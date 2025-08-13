@@ -10,11 +10,7 @@ import PTInterviewLayout from './PTInterviewLayout';
 import SetFeedbackModal from './SetFeedbackModal';
 
 import { motion } from 'framer-motion';
-<<<<<<< HEAD
-import { Video, Loader, LogOut, PlayCircle, ArrowRight } from 'lucide-react';
-=======
 import { Video, Loader, Timer, LogOut } from 'lucide-react';
->>>>>>> origin/develop-fe
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
@@ -142,14 +138,9 @@ const initialState: InterviewState = {
   currentRecordingId: null, // ✅ 초기 상태 추가
 };
 
-<<<<<<< HEAD
-// 이 컴포넌트는 더 이상 사용되지 않지만, 참조를 위해 남겨둡니다.
-const InterviewerPanel = ({ parentQuestion, question, time }: { parentQuestion?: string; question: string; time: number }) => {
-=======
 const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
   const minutes = Math.floor(time / 60);
   const seconds = time % 60;
->>>>>>> origin/develop-fe
   return (
     <div className="w-full h-full bg-white rounded-2xl p-8 flex flex-col justify-center items-center text-center shadow-lg border border-gray-200">
       <div className="mb-8">
@@ -180,9 +171,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   // 세트별 answerAttemptId 관리
   const [setAnswerAttempts, setSetAnswerAttempts] = useState<{[setIndex: number]: string[]}>({});
   const [showSetFeedback, setShowSetFeedback] = useState<number | null>(null); // 피드백을 보여줄 세트 인덱스
-
-  // UI 흐름 제어를 위한 상태 추가
-  const [isAnsweringStarted, setIsAnsweringStarted] = useState(false);
 
   const { session, publisher, subscribers, joinSession, leaveSession } = useOpenVidu(mySessionId, myUserName);
   const { 
@@ -539,10 +527,11 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     }
   }, [session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId]);
 
-  // 타이머: isAnsweringStarted가 true일 때만 동작하도록 수정
+  // 타이머
   useEffect(() => {
-    if (step !== 'answering' || !isAnsweringStarted) return;
+    if (step !== 'answering') return;
     const timerId = setInterval(() => {
+        // ✅ 시간이 다 되면 자동으로 다음 질문으로 넘어가는 로직 수정
         if (remainingTime <= 1) {
             handleNextQuestion();
         } else {
@@ -550,7 +539,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         }
     }, 1000);
     return () => clearInterval(timerId);
-  }, [step, remainingTime, isAnsweringStarted]);
+  }, [step, remainingTime]);
 
   const handleEndInterviewClick = () => {
     setIsConfirming(true);
@@ -585,9 +574,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     // 해당 세트의 첫 번째 질문으로 이동
     const targetQuestionIndex = setIndex * 3;
     dispatch({ type: 'SET_QUESTION_INDEX', payload: targetQuestionIndex });
-    
-    // 답변 시작 상태 초기화
-    setIsAnsweringStarted(false);
     
     // 모달 닫기
     setShowSetFeedback(null);
@@ -653,9 +639,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         const nextQuestionIndex = nextSetIndex * 3;
         dispatch({ type: 'SET_QUESTION_INDEX', payload: nextQuestionIndex });
         
-        // 답변 시작 상태 초기화
-        setIsAnsweringStarted(false);
-        
         console.log(`>>> [Modal] 세트 ${nextSetIndex + 1} 질문 ${nextQuestionIndex + 1}로 이동 완료`);
         
       } catch (error) {
@@ -705,9 +688,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     if (stopRecordingMutation.isPending) return; // 중복 클릭 방지
 
     const processNextQuestion = () => {
-      // 답변 시작 상태 초기화
-      setIsAnsweringStarted(false);
-
       // 현재 세트 계산 (0부터 시작)
       const currentSet = Math.floor(currentQuestionIndex / 3);
       const isLastQuestionInSet = (currentQuestionIndex + 1) % 3 === 0;
@@ -778,93 +758,57 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
     const cur = questions[currentQuestionIndex];
 
-    // 답변 시작 전: 질문 확인 화면
-    if (!isAnsweringStarted) {
-      return (
-        <div className="w-full max-w-3xl mx-auto text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30 rounded-2xl p-8 md:p-12"
-          >
-            {parentQuestion && (
-              <div className="mb-4 p-2 bg-gray-100 rounded-md">
-                <p className="text-sm text-gray-500">다음은 관련 꼬리질문입니다.</p>
-                <p className="text-base text-gray-700">{parentQuestion}</p>
+    return (
+      <div className="w-full h-full grid md:grid-cols-2 gap-8">
+        <div className="flex flex-col">
+          <div className="flex-grow">
+            <div className="mb-4">
+              <h3 className="text-sm text-gray-400 mb-2">내 카메라</h3>
+              {publisher ? (
+                <div className="relative w-full h-64 rounded-lg overflow-hidden shadow-lg border border-white/20 bg-gray-800">
+                  <UserVideo streamManager={publisher} className="w-full h-full" />
+                </div>
+              ) : (
+                <div className="relative w-full h-64 rounded-lg overflow-hidden shadow-lg border border-white/20 bg-gray-800 flex items-center justify-center">
+                  <div className="text-center text-gray-400">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-2"></div>
+                    <p>카메라 초기화 중...</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            {subscribers.map((sub) => (
+              <div key={sub.stream.streamId} className="hidden">
+                <UserVideo streamManager={sub} />
               </div>
-            )}
-            <p className="text-lg text-gray-600 mb-3">
-              {cur.kind === 'main' ? '이번 질문은 다음과 같습니다.' : `꼬리질문 ${cur.followIndex}`}
-            </p>
-            <h2 className="text-3xl font-bold text-gray-800 mb-8">{cur.question}</h2>
-            <Button onClick={() => setIsAnsweringStarted(true)} size="lg">
-              답변 시작하기 <ArrowRight className="ml-2" />
-            </Button>
+            ))}
+          </div>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 grid grid-cols-2 gap-4">
+            {/* ✅ 다음 질문 버튼 핸들러 교체 */}
+            <button
+              onClick={handleNextQuestion}
+              disabled={stopRecordingMutation.isPending}
+              className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center disabled:bg-gray-500"
+            >
+              {stopRecordingMutation.isPending ? <Loader className="animate-spin mr-2" /> : <Video className="mr-2" />}
+              다음 질문으로
+            </button>
+            <button
+              onClick={handleEndInterviewClick}
+              className="w-full bg-red-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-red-700 transition-colors flex items-center justify-center"
+            >
+              <LogOut className="mr-2" /> 면접 종료
+            </button>
           </motion.div>
         </div>
-      );
-    }
-
-    // 답변 시작 후: 카메라 + 질문 + 타이머 화면
-    return (
-      <div className="w-full h-full flex flex-col gap-4">
-        {/* Top: Question */}
-        <header className="flex-shrink-0 bg-white/70 backdrop-blur-lg shadow-lg border border-white/30 rounded-2xl p-4">
-          <div className="flex items-center">
-            {cur.kind === 'follow' && (
-              <span className="text-xs px-2 py-1 rounded bg-yellow-500/30 text-yellow-800 font-semibold mr-3">
-                꼬리질문 {cur.followIndex}
-              </span>
-            )}
-            <p className="text-lg font-semibold text-gray-800 truncate">{cur.question}</p>
-          </div>
-        </header>
-
-        {/* Middle: Camera */}
-        <main className="flex-grow relative rounded-2xl overflow-hidden bg-gray-900 border-2 border-gray-300 shadow-inner">
-          {publisher ? (
-            <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <div className="text-center text-gray-400">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-2"></div>
-                <p>카메라 준비 중...</p>
-              </div>
-            </div>
+        <div className="relative">
+          {cur.kind === 'follow' && (
+            <span className="absolute -top-3 left-0 text-xs px-2 py-1 rounded bg-yellow-600/20 text-yellow-300">
+              꼬리질문 {cur.followIndex}
+            </span>
           )}
-          <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-            <div className="w-2/3 h-4/5 relative">
-              <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-white/50 rounded-tl-lg"></div>
-              <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-white/50 rounded-tr-lg"></div>
-              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-white/50 rounded-bl-lg"></div>
-              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-white/50 rounded-br-lg"></div>
-            </div>
-          </div>
-        </main>
-
-        {/* Bottom: Controls */}
-        <footer className="flex-shrink-0 flex items-center justify-between gap-4">
-          <div className="flex-grow">
-            {currentQuestionIndex === questions.length - 1 ? (
-              <Button onClick={handleEndInterviewClick} size="lg" className="w-full" variant="success">
-                <LogOut className="mr-2" /> 면접 종료
-              </Button>
-            ) : (
-              <Button
-                onClick={handleNextQuestion}
-                disabled={stopRecordingMutation.isPending}
-                size="lg"
-                className="w-full"
-              >
-                {stopRecordingMutation.isPending ? <Loader className="animate-spin mr-2" /> : <Video className="mr-2" />}
-                다음 질문으로
-              </Button>
-            )}
-          </div>
-          <div className="flex-shrink-0">
-            <CircularTimer remainingTime={remainingTime} totalTime={TOTAL_ANSWER_TIME} />
-          </div>
-        </footer>
+          <InterviewerPanel question={cur.question} time={remainingTime} />
+        </div>
       </div>
     );
   };
