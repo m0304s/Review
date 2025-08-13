@@ -188,14 +188,15 @@ export default function InterviewGuideContent() {
       };
 
       if (isPT) {
-        // 2-A) PT: start 응답에 초기 발표 질문 정보 동봉
-        baseSession.ptInitial = {
-          questionUuid: start?.result?.questionUuid ?? undefined,
-          title: start?.result?.title ?? null,
-          situation: start?.result?.situation ?? null,
+        // 2-A) PT: start 응답을 questions 배열 형식으로 변환하여 저장
+        const ptQuestion = {
+          questionUuid: start?.result?.questionUuid,
+          title: start?.result?.title,
+          situation: start?.result?.situation,
         };
+        baseSession.questions = [ptQuestion]; // 배열 형식으로 통일
 
-        console.log('>>> [PT] 저장 데이터:', baseSession);
+        console.log('>>> [PT] 저장 데이터 (배열 형식으로 변환):', baseSession);
 
         // sessionStorage 저장
         const storageKey = `${SESSION_STORE_PREFIX}${interviewUuid}`;

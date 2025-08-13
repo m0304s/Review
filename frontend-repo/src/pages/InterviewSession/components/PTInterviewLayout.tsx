@@ -15,6 +15,7 @@ import { startRecording, stopRecording } from '@/pages/InterviewSession/api/inte
 interface PTLayoutProps {
   sessionId: string; // interviewUuid from URL
   isLoggedIn: boolean;
+  ptData: any; // InterviewSession에서 전달받는 PT 질문 데이터
 }
 
 interface PTData {
@@ -82,63 +83,46 @@ function ptReducer(state: PTState, action: PTAction): PTState {
   }
 }
 
-export default function PTInterviewLayout({ sessionId, isLoggedIn }: PTLayoutProps) {
+export default function PTInterviewLayout({ sessionId, isLoggedIn, ptData: initialPtData }: PTLayoutProps) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const [state, dispatch] = useReducer(ptReducer, initialState);
   const { phase, ptData, prepTime, presTime, recordingId, errorMessage } = state;
 
   useEffect(() => {
-    const storeKey = searchParams.get('storeKey');
-    if (!storeKey) {
-      dispatch({ type: 'SET_ERROR', payload: '세션 정보를 찾을 수 없습니다.' });
-      return;
-    }
-
-    const raw = sessionStorage.getItem(storeKey);
-    if (raw) {
-      try {
-        const saved = JSON.parse(raw);
-        // 'ptInitial' 객체에서 데이터를 추출하도록 수정
-        const ptInitial = saved.ptInitial;
-        if (ptInitial && ptInitial.questionUuid) {
-            const transformedData: PTData = {
-                interviewUuid: saved.interviewUuid,
-                questionUuid: ptInitial.questionUuid,
-                title: ptInitial.title,
-                situation: ptInitial.situation,
-                preparationTime: 600, // 임시값
-                presentationTime: 300, // 임시값
-                resultId: saved.interviewUuid,
-            };
-            dispatch({ type: 'SET_DATA', payload: transformedData });
-        } else {
-            throw new Error('저장된 세션 데이터에 ptInitial 정보가 없습니다.');
-        }
-      } catch (error) {
-        console.error('세션스토리지 파싱 에러:', error);
-        const message = error instanceof Error ? error.message : '세션 데이터를 불러오는 데 실패했습니다.';
-        dispatch({ type: 'SET_ERROR', payload: message });
-      }
+    if (initialPtData) {
+      const transformedData: PTData = {
+        interviewUuid: sessionId,
+        questionUuid: initialPtData.questionUuid,
+        title: initialPtData.title,
+        situation: initialPtData.situation,
+        preparationTime: 600, // 임시값
+        presentationTime: 300, // 임시값
+        resultId: sessionId,
+      };
+      dispatch({ type: 'SET_DATA', payload: transformedData });
     } else {
-        dispatch({ type: 'SET_ERROR', payload: '저장된 세션 데이터가 없습니다.' });
+      dispatch({ type: 'SET_ERROR', payload: 'PT 면접 데이터를 전달받지 못했습니다.' });
     }
-  }, [searchParams, dispatch]);
+  }, [initialPtData, sessionId]);
 
+  const openViduSessionId = useMemo(() => 
+    ptData?.questionUuid ? `pt-session-${ptData.questionUuid}` : '', 
+    [ptData?.questionUuid]
+  );
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
-  const { publisher, joinSession, leaveSession, session } = useOpenVidu(sessionId, userName, !!sessionId);
+  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName, !!openViduSessionId);
 
   useEffect(() => {
-    if (phase === 'preparing' && sessionId) {
-      joinSession(sessionId);
+    if (phase === 'preparing' && openViduSessionId) {
+      joinSession(openViduSessionId);
     }
     return () => {
       if (phase === 'preparing' || phase === 'presenting') {
         leaveSession();
       }
     };
-  }, [phase, sessionId, joinSession, leaveSession]);
+  }, [phase, openViduSessionId, joinSession, leaveSession]);
 
   const startRecordingMutation = useMutation({
     mutationFn: (variables: { interviewId: string }) => startRecording(variables.interviewId),
@@ -158,14 +142,25 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn }: PTLayoutPro
     onError: (e) => console.error('🔥 PT 녹화 중지 실패', e),
   });
 
-  const handlePresentationFinish = useCallback(async () => {
+  const handlePresentationFinish = useCallback(() => {
+    const finish = () => {
+      leaveSession();
+      dispatch({ type: 'FINISH_PRESENTATION' });
+      if (ptData) {
+        navigate(`/results/${ptData.interviewUuid}`);
+      }
+    };
+
     if (recordingId) {
-      await stopRecordingMutation.mutateAsync(recordingId);
-    }
-    await leaveSession();
-    dispatch({ type: 'FINISH_PRESENTATION' });
-    if (ptData) {
-      navigate(`/results/${ptData.interviewUuid}`);
+      stopRecordingMutation.mutate(recordingId, {
+        onSuccess: finish,
+        onError: () => {
+          console.warn('녹화 중지 실패, 결과 페이지로 강제 이동');
+          finish();
+        },
+      });
+    } else {
+      finish();
     }
   }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData]);
 
@@ -185,10 +180,11 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn }: PTLayoutPro
 
   useEffect(() => {
     if (phase === 'presenting' && session && publisher && !recordingId && !startRecordingMutation.isPending && ptData?.questionUuid) {
-      console.log('🎥 PT 발표 시작, 녹화를 시작합니다. interviewId:', sessionId);
-      startRecordingMutation.mutate({ interviewId: sessionId });
+      if (session.sessionId) {
+        startRecordingMutation.mutate({ interviewId: session.sessionId });
+      }
     }
-  }, [phase, session, publisher, recordingId, startRecordingMutation, ptData?.questionUuid, sessionId]);
+  }, [phase, session, publisher, recordingId, startRecordingMutation, ptData?.questionUuid]);
 
   const remainingTime = phase === 'preparing' ? prepTime : presTime;
   const timerText = phase === 'preparing' ? '준비 시간' : '발표 시간';

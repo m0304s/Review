@@ -680,7 +680,20 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     }
   };
 
-  if (interviewType === 'presentation') return <PTInterviewLayout sessionId={interviewUuid || ''} isLoggedIn={isLoggedIn} />;
+  if (interviewType === 'presentation') {
+    // PT 면접의 경우, questions 배열의 첫 번째 항목을 PT 데이터로 사용
+    const ptData = questions.length > 0 ? questions[0] : null;
+    if (!ptData) {
+      return (
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          <p className="text-lg mb-2">PT 면접 데이터 로딩 중...</p>
+        </div>
+      );
+    }
+    return <PTInterviewLayout sessionId={interviewUuid || ''} isLoggedIn={isLoggedIn} ptData={ptData} />;
+  }
+
   if (step === 'complete') {
     console.log('🔍 InterviewSession - CompletionScreen으로 전달하는 데이터:');
     console.log('  - resultId:', resultId);
