@@ -3,7 +3,7 @@ import json
 import logging
 import cv2
 import os
-import torch  # <<< This line has been added.
+import torch
 from aiokafka import AIOKafkaProducer
 from deepface import DeepFace
 
@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 def transcribe_audio_ko(path: str) -> dict:
     """Uses stable-whisper to convert audio to text and return segments."""
     try:
-        # Use the standard dictionary output from Whisper directly.
-        result_dict = whisper_model.transcribe(path, language="ko")
+        # <<< Add the fp16=False option here to ensure numerical stability.
+        result_dict = whisper_model.transcribe(path, language="ko", fp16=False)
         return result_dict
     except Exception as e:
         logger.error(f"An error occurred during voice recognition: {e}", exc_info=True)
