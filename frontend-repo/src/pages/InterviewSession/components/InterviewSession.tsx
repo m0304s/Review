@@ -436,7 +436,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     });
   }, [totalSets]);
 
-  // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지
+  // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지 (PT 포함)
   useEffect(() => {
     // 질문이 있고 면접이 시작 상태일 때 WebSocket 연결 및 면접 시작
     if (questions.length > 0 && step === 'answering') {

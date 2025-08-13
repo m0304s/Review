@@ -195,6 +195,8 @@ export default function InterviewGuideContent() {
           situation: start?.result?.situation,
         };
         baseSession.questions = [ptQuestion]; // 배열 형식으로 통일
+        // PT도 전체 세트 수(count) 저장
+        baseSession.totalInterviewSets = parseInt(count as string, 10) || 1;
 
         console.log('>>> [PT] 저장 데이터 (배열 형식으로 변환):', baseSession);
 

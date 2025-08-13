@@ -84,3 +84,43 @@ export const getFeedbackAPI = async (answerAttemptId: string) => {
   
   return response;
 };
+
+/**
+ * PT 피드백 조회 API
+ * body: { ptAnswerAttemptUuid: string; attemptNumber: number }
+ */
+export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumber = 1) => {
+  const url = '/api/feedback/pt';
+  const body = { ptAnswerAttemptUuid, attemptNumber };
+  console.log('🚀 [PT] Axios Request', {
+    method: 'POST',
+    url,
+    body,
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  const response = await apiClient.post(url, body, {
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  console.log('📥 [PT] Axios Response:', response);
+  return response;
+};
+
+/**
+ * 다음 PT 문제 생성 API
+ * body: { ptUuid: string }
+ */
+export const generateNextPTProblemAPI = async (ptUuid: string) => {
+  const url = '/api/interview/pt/generateProblem';
+  const body = { ptUuid };
+  console.log('🚀 [PT] Generate Problem Axios Request', {
+    method: 'POST', url, body,
+  });
+  const response = await apiClient.post(url, body, {
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  console.log('📥 [PT] Generate Problem Axios Response:', response);
+  return response;
+};

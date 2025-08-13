@@ -11,7 +11,7 @@ import ResultActions from '@/pages/ResultDetail/components/ResultActions';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import MainQuestionToggle from '@/pages/ResultDetail/components/MainQuestionToggle';
 import IndividualFollowUpQuestion from '@/pages/ResultDetail/components/IndividualFollowUpQuestion';
-import { getResultDetailAPI } from '@/shared/api/results';
+import { getResultDetailAPI, generateNextPTProblemAPI } from '@/shared/api/results';
 import { useNavigate } from 'react-router-dom';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 
@@ -94,6 +94,132 @@ export default function ResultDetailPage() {
     // 모든 비디오 상태 초기화
     setVideoStates({});
   }, []);
+
+  // PT 진행 세트 잔여 여부 체크 및 네비게이션 핸들러
+  const getPtProgress = useCallback(() => {
+    if (!interviewUuid) return { total: 0, attempt: 0 };
+    try {
+      const sessionKey = `REVIEW_SESSION_${interviewUuid}`;
+      const raw = sessionStorage.getItem(sessionKey);
+      const saved = raw ? JSON.parse(raw) : null;
+      // 총 세트 수는 사용자가 설정한 count (없으면 1)
+      const totalSetsParam = new URLSearchParams(window.location.search).get('count');
+      const totalSets = totalSetsParam ? parseInt(totalSetsParam, 10) : (
+        typeof saved?.totalInterviewSets === 'number' ? saved.totalInterviewSets : 1
+      );
+      const attemptKey = `REVIEW_PT_ATTEMPT_${interviewUuid}`;
+      const curAttempt = parseInt(sessionStorage.getItem(attemptKey) || '1', 10);
+      const attempt = Number.isNaN(curAttempt) ? 1 : curAttempt;
+      return { total: totalSets, attempt };
+    } catch {
+      return { total: 1, attempt: 1 };
+    }
+  }, [interviewUuid]);
+
+  // PT UUID(직전 문제의 uuid) 파생: URL → 세션 → 상세 데이터
+  const derivePtUuid = useCallback((): string => {
+    if (!interviewUuid) return '';
+    // 1) URL 쿼리
+    const params = new URLSearchParams(window.location.search);
+    const attemptUuidParam = params.get('attemptUuid') || '';
+    const attemptIdsParam = params.get('attemptIds') || '';
+    const rawFromUrl = attemptUuidParam || attemptIdsParam || '';
+    const fromUrl = rawFromUrl.includes('-') ? rawFromUrl.split('-')[0] : rawFromUrl;
+    if (fromUrl) {
+      console.log('[PT] derivePtUuid from URL:', fromUrl);
+      return fromUrl;
+    }
+
+    // 2) 세션 저장값
+    const saved = sessionStorage.getItem(`REVIEW_PT_LAST_PTUUUID_${interviewUuid}`) || '';
+    if (saved) {
+      console.log('[PT] derivePtUuid from session key REVIEW_PT_LAST_PTUUUID:', saved);
+      return saved;
+    }
+
+    // 2-b) 세션 저장의 시작 payload에서 questions[0].questionUuid 사용
+    try {
+      const sessionKey = `REVIEW_SESSION_${interviewUuid}`;
+      const rawSaved = sessionStorage.getItem(sessionKey);
+      if (rawSaved) {
+        const payload = JSON.parse(rawSaved);
+        const q = Array.isArray(payload?.questions) ? payload.questions[0] : null;
+        const qid = q?.questionUuid || q?.id || q?.uuid;
+        if (typeof qid === 'string' && qid) {
+          console.log('[PT] derivePtUuid from session payload questions:', qid);
+          return qid;
+        }
+      }
+    } catch {}
+
+    // 3) 상세 데이터에서 추정
+    try {
+      // ptFeedBack에 answerAttemptUuid가 있으면 그 앞부분 사용
+      const fb = (currentResult as any)?.result?.ptFeedBack || (interviewData as any)?.ptFeedBack;
+      if (Array.isArray(fb) && fb.length > 0) {
+        const cand = fb[fb.length - 1]?.answerAttemptUuid || fb[0]?.answerAttemptUuid;
+        if (typeof cand === 'string' && cand) {
+          const parsed = cand.includes('-') ? cand.split('-')[0] : cand;
+          console.log('[PT] derivePtUuid from result ptFeedBack:', parsed);
+          return parsed;
+        }
+      }
+      // questions 배열에서 questionUuid 시도
+      const qs = (currentResult as any)?.result?.questions || (interviewData as any)?.questions;
+      if (Array.isArray(qs) && qs.length > 0) {
+        const q = qs[qs.length - 1] || qs[0];
+        const cand = q?.questionUuid || q?.id || q?.uuid;
+        if (typeof cand === 'string') {
+          console.log('[PT] derivePtUuid from result questions:', cand);
+          return cand;
+        }
+      }
+    } catch {}
+    console.warn('[PT] derivePtUuid failed: no source found');
+    return '';
+  }, [interviewUuid, currentResult, interviewData]);
+
+  const handleProceedNextPT = useCallback(() => {
+    if (!interviewUuid) return;
+    // attempt가 total에 도달했다면 이동하지 않음(가드)
+    const { total, attempt } = getPtProgress();
+    if (attempt >= total) return;
+    try {
+      // PT UUID 파생(쿼리 → 세션 → 상세 데이터)
+      const ptUuid = derivePtUuid();
+      if (!ptUuid) {
+        console.warn('[PT] 다음 문제 생성 실패: ptUuid를 확인할 수 없습니다.');
+        return;
+      }
+      console.log('[PT] 다음 문제 생성 요청 ptUuid:', ptUuid);
+      generateNextPTProblemAPI(ptUuid).then((res: any) => {
+        const r = res?.result || res?.data?.result || res;
+        const nextQuestionUuid = r?.questionUuid;
+        const title = r?.title;
+        const situation = r?.situation;
+        if (!nextQuestionUuid) {
+          console.warn('[PT] 다음 문제 응답에 questionUuid 없음');
+          return;
+        }
+        // sessionStorage 갱신 (다음 세션 진입 시 사용)
+        const sessionKey = `REVIEW_SESSION_${interviewUuid}`;
+        try {
+          const rawSaved = sessionStorage.getItem(sessionKey);
+          const saved = rawSaved ? JSON.parse(rawSaved) : {};
+          saved.questions = [{ questionUuid: nextQuestionUuid, title, situation }];
+          sessionStorage.setItem(sessionKey, JSON.stringify(saved));
+        } catch {}
+        // PT 세션 진입
+        const qs = new URLSearchParams();
+        qs.set('type', 'presentation');
+        qs.set('storeKey', sessionKey);
+        qs.set('interviewUuid', interviewUuid);
+        navigate(`/interview/session?${qs.toString()}`);
+      });
+    } catch (e) {
+      console.error('[PT] 다음 문제 생성 중 오류:', e);
+    }
+  }, [navigate, interviewUuid, getPtProgress]);
 
   // 비디오 이벤트 핸들러들 (비디오별 분리)
   const handleVideoTimeUpdate = (event: React.SyntheticEvent<HTMLVideoElement>, videoId: string) => {
@@ -219,6 +345,37 @@ export default function ResultDetailPage() {
       <main className="max-w-4xl mx-auto px-4 py-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">면접 결과 상세 분석</h1>
         <p className="text-gray-600 mb-8">AI가 분석한 상세 결과표입니다.</p>
+        {interviewData.interviewType === 'PT' && (
+          <div className="mb-6 p-4 bg-indigo-50 border border-indigo-200 rounded-lg flex items-center justify-between">
+            {(() => {
+              const { total, attempt } = getPtProgress();
+              const remaining = Math.max(0, total - attempt);
+              return (
+                <>
+                  <span className="text-indigo-700 font-medium">
+                    PT 진행 상태: {attempt}/{total} 세트 완료
+                    {remaining > 0 ? ` (남은 세트 ${remaining})` : ' (모두 완료)'}
+                  </span>
+                  {remaining > 0 ? (
+                    <button
+                      className="ml-4 px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+                      onClick={handleProceedNextPT}
+                    >
+                      다음 PT 진행
+                    </button>
+                  ) : (
+                    <button
+                      className="ml-4 px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                      onClick={() => navigate('/results')}
+                    >
+                      결과 목록으로 가기
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        )}
         
         {/* 면접 기본 정보 */}
         <div className="bg-white rounded-lg shadow-lg p-6 mb-8">

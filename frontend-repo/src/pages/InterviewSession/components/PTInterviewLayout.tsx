@@ -11,6 +11,7 @@ import { Tldraw } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
 import { useMutation } from '@tanstack/react-query';
 import { startRecording, stopRecording } from '@/pages/InterviewSession/api/interview';
+import { useWebSocketStore } from '@/shared/store/websocketStore';
 
 interface PTLayoutProps {
   sessionId: string; // 이제 questionUuid를 받습니다
@@ -76,6 +77,7 @@ function ptReducer(state: PTState, action: PTAction): PTState {
 
 export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [state, dispatch] = useReducer(ptReducer, initialState);
   const { phase, ptData, prepTime, presTime, recordingId } = state;
 
@@ -84,9 +86,9 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
   const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
+  const { connect: connectWebSocket, startInterview: wsStartInterview, completeQuestion: wsCompleteQuestion } = useWebSocketStore();
 
   // URL/store에서 interviewUuid 복원 (결과 페이지 이동 등 보조용)
-  const [searchParams] = useSearchParams();
   const interviewUuid = useMemo(() => {
     const fromUrl = searchParams.get('interviewUuid');
     if (fromUrl) return fromUrl;
@@ -157,17 +159,38 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     };
   }, [joinSession, leaveSession, openViduSessionId]);
 
+  // PT 진행 동안 WebSocket을 지속 연결: 발표 시작 시 연결 및 진행 상태 설정(총 1문항)
+  useEffect(() => {
+    if (phase === 'presenting') {
+      wsStartInterview(1);
+      connectWebSocket();
+    }
+  }, [phase, wsStartInterview, connectWebSocket]);
+
   const handlePresentationFinish = useCallback(async () => {
     if (recordingId) {
       await stopRecordingMutation.mutateAsync(recordingId);
     }
+    // WebSocket 진행 상태: 질문 완료 처리
+    wsCompleteQuestion();
     await leaveSession();
     dispatch({ type: 'FINISH_PRESENTATION' });
-    const target = ptData?.resultId || interviewUuid;
-    if (target) {
-      navigate(`/results/${target}`);
-    }
-  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData, interviewUuid]);
+    // CompletionScreen으로 이동. 여기서 WebSocket으로 answerAttemptId(=리트라이 횟수)를 수신해 이동 처리
+    const qs = new URLSearchParams();
+    if (interviewUuid) qs.set('resultId', interviewUuid);
+    qs.set('type', 'presentation');
+    // PT attemptNumber 추적: REVIEW_PT_ATTEMPT_<interviewUuid>
+    try {
+      if (interviewUuid) {
+        const key = `REVIEW_PT_ATTEMPT_${interviewUuid}`;
+        const cur = parseInt(sessionStorage.getItem(key) || '0', 10);
+        const nextAttempt = Number.isNaN(cur) ? 1 : cur + 1;
+        sessionStorage.setItem(key, String(nextAttempt));
+        qs.set('attempt', String(nextAttempt));
+      }
+    } catch {}
+    navigate(`/interview/completion?${qs.toString()}`);
+  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData, interviewUuid, wsCompleteQuestion]);
 
   // 타이머 로직
   useEffect(() => {
