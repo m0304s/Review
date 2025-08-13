@@ -331,8 +331,15 @@ export default function PTStepByStepPage() {
             if (isLastSet) {
               return (
                 <Button onClick={() => {
+                  // PT 면접 완료 후 최종 결과 페이지로 이동
                   const targetId = data?.interviewUuid || interviewUuid;
-                  if (targetId) navigate(`/results/${targetId}`);
+                  if (targetId) {
+                    // PT 면접 완료 표시를 위한 세션 저장
+                    try {
+                      sessionStorage.setItem(`PT_INTERVIEW_COMPLETED_${targetId}`, 'true');
+                    } catch {}
+                    navigate(`/results/${targetId}`);
+                  }
                 }} className="flex items-center">
                   결과 확인
                   <ArrowRight className="w-4 h-4 ml-2" />

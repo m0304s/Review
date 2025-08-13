@@ -31,7 +31,31 @@ export default function ResultDetailPage() {
     queryKey: ['resultDetail', interviewUuid],
     queryFn: async () => {
       const response = await getResultDetailAPI(interviewUuid!);
-      return (response as { result?: UnifiedInterviewDetail })?.result || response;
+      const result = (response as { result?: UnifiedInterviewDetail })?.result || response;
+      
+      // PT 면접 데이터 변환: ptInterviews -> ptFeedBack 형태로 매핑
+      if (result && result.interviewType === 'PT' && result.ptInterviews && result.ptInterviews.length > 0) {
+        const ptInterview = result.ptInterviews[0]; // 첫 번째 PT 면접 데이터 사용
+        
+        // PT 제목과 상황 설정
+        result.ptTitle = ptInterview.title;
+        result.ptSituation = ptInterview.situation;
+        
+        // retry 데이터를 ptFeedBack 형태로 변환
+        if (ptInterview.retry && ptInterview.retry.length > 0) {
+          result.ptFeedBack = ptInterview.retry.map(retry => ({
+            videoUrl: retry.videoUrl,
+            intent: retry.intent,
+            expressions: retry.expressions,
+            transcript: retry.transcript,
+            segments: retry.segments,
+            modelAnswer: retry.modelAnswer,
+            feedbackSources: retry.feedbackSources
+          }));
+        }
+      }
+      
+      return result;
     },
     enabled: !!interviewUuid,
   });
@@ -353,6 +377,25 @@ export default function ResultDetailPage() {
         {interviewData.interviewType === 'PT' && (
           <div className="mb-6 p-4 bg-indigo-50 border border-indigo-200 rounded-lg flex items-center justify-between">
             {(() => {
+              // PT 면접 완료 여부 확인
+              const isCompleted = sessionStorage.getItem(`PT_INTERVIEW_COMPLETED_${interviewUuid}`) === 'true';
+              
+              if (isCompleted) {
+                return (
+                  <>
+                    <span className="text-green-700 font-medium">
+                      ✅ PT 면접이 모두 완료되었습니다.
+                    </span>
+                    <button
+                      className="ml-4 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                      onClick={() => navigate('/results')}
+                    >
+                      결과 목록으로 가기
+                    </button>
+                  </>
+                );
+              }
+              
               const { total, attempt } = getPtProgress();
               const remaining = Math.max(0, total - attempt);
               return (
