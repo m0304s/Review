@@ -5,6 +5,7 @@ import json
 import logging
 import cv2
 from aiokafka import AIOKafkaProducer
+import os
 import deepface  # DeepFace 임포트
 
 from config import LABEL_MAP, TORCH_DEVICE, TRANSCRIPT_TOPIC, ANALYSIS_RESULT_TOPIC, ERROR_TOPIC
