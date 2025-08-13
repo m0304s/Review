@@ -101,6 +101,11 @@ export interface Segment {
   intent: string;
 }
 
+export interface FeedbackSource {
+  citedContent: string;
+  sourceType: string;
+}
+
 export interface Feedback {
   videoUrl: string;
   intent: string;
@@ -108,6 +113,7 @@ export interface Feedback {
   transcript: string;
   segments: Segment[];
   modelAnswer?: string;
+  feedbackSources?: { [key: string]: FeedbackSource };
 }
 
 export interface UnifiedQuestion {

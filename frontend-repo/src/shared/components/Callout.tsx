@@ -1,8 +1,8 @@
 import React from 'react';
-import { FileText, Target, Eye, BarChart3, Lightbulb } from 'lucide-react';
+import { FileText, Target, Eye, BarChart3, Lightbulb, Info } from 'lucide-react';
 
 interface CalloutProps {
-  type: 'intent' | 'transcript' | 'expressions' | 'analysis' | 'modelAnswer';
+  type: 'intent' | 'transcript' | 'expressions' | 'analysis' | 'modelAnswer' | 'info';
   title: string;
   children: React.ReactNode;
   className?: string;
@@ -14,6 +14,7 @@ const iconMap = {
   expressions: Eye,
   analysis: BarChart3,
   modelAnswer: Lightbulb,
+  info: Info,
 };
 
 const colorMap = {
@@ -41,6 +42,11 @@ const colorMap = {
     container: 'bg-indigo-50 border border-indigo-200 shadow-sm',
     icon: 'text-indigo-600 bg-indigo-100',
     title: 'text-indigo-900',
+  },
+  info: {
+    container: 'bg-blue-50 border border-blue-200 shadow-sm',
+    icon: 'text-blue-600 bg-blue-100',
+    title: 'text-blue-900',
   },
 };
 

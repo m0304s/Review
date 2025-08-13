@@ -10,13 +10,16 @@ import PTInterviewLayout from './PTInterviewLayout';
 import SetFeedbackModal from './SetFeedbackModal';
 
 import { motion } from 'framer-motion';
+<<<<<<< HEAD
 import { Video, Loader, LogOut, PlayCircle, ArrowRight } from 'lucide-react';
+=======
+import { Video, Loader, Timer, LogOut } from 'lucide-react';
+>>>>>>> origin/develop-fe
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
-import CircularTimer from './CircularTimer';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import apiClient from '@/shared/api/client';
 import { getFeedbackAPI } from '@/shared/api/results';
@@ -70,7 +73,7 @@ interface InterviewSessionProps {
 
 // ② 상태/리듀서
 interface InterviewState {
-  step: 'loading' | 'ready' | 'answering' | 'complete';
+  step: 'loading' | 'answering' | 'complete';
   questions: ExpandedQ[]; // 전개된 질문 배열
   currentQuestionIndex: number;
   remainingTime: number;
@@ -79,8 +82,7 @@ interface InterviewState {
 }
 
 type InterviewAction =
-  | { type: 'SET_QUESTIONS'; payload: ExpandedQ[] }
-  | { type: 'START_INTERVIEW' }
+  | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
   | { type: 'COMPLETE' }
@@ -95,10 +97,8 @@ const TOTAL_ANSWER_TIME = 60;
 
 function interviewReducer(state: InterviewState, action: InterviewAction): InterviewState {
   switch (action.type) {
-    case 'SET_QUESTIONS':
-      return { ...state, questions: action.payload, step: 'ready' };
     case 'START_INTERVIEW':
-      return { ...state, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+      return { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
     case 'NEXT_QUESTION':
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
@@ -142,22 +142,26 @@ const initialState: InterviewState = {
   currentRecordingId: null, // ✅ 초기 상태 추가
 };
 
+<<<<<<< HEAD
 // 이 컴포넌트는 더 이상 사용되지 않지만, 참조를 위해 남겨둡니다.
 const InterviewerPanel = ({ parentQuestion, question, time }: { parentQuestion?: string; question: string; time: number }) => {
+=======
+const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
+  const minutes = Math.floor(time / 60);
+  const seconds = time % 60;
+>>>>>>> origin/develop-fe
   return (
-    <div className="w-full h-full flex flex-col justify-center items-center text-center p-8">
-      {parentQuestion && (
-        <div className="mb-4 p-2 bg-gray-100 rounded-md">
-          <p className="text-sm text-gray-500">관련 질문</p>
-          <p className="text-base text-gray-700">{parentQuestion}</p>
-        </div>
-      )}
-      <div className="flex-grow flex flex-col justify-center items-center">
+    <div className="w-full h-full bg-white rounded-2xl p-8 flex flex-col justify-center items-center text-center shadow-lg border border-gray-200">
+      <div className="mb-8">
         <p className="text-lg text-gray-600 mb-2">현재 질문</p>
-        <p className="text-3xl font-bold text-gray-800">{question}</p>
+        <p className="text-3xl font-semibold text-gray-800">{question}</p>
       </div>
-      <div className="mt-auto">
-        <CircularTimer remainingTime={time} totalTime={TOTAL_ANSWER_TIME} />
+      <div>
+        <Timer className="w-16 h-16 mx-auto text-blue-500 mb-4" />
+        <p className="text-5xl font-bold tracking-tighter text-gray-800">
+          {`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
+        </p>
+        <p className="text-sm text-gray-500">남은 답변 시간</p>
       </div>
     </div>
   );
@@ -292,7 +296,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         }
         if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
           const expanded = expandQuestions(toFullQs(saved.questions));
-          dispatch({ type: 'SET_QUESTIONS', payload: expanded });
+          dispatch({ type: 'LOAD_QUESTIONS', payload: expanded });
         }
       } catch (error) {
         console.error('세션스토리지 파싱 에러:', error);
@@ -763,42 +767,16 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const isLastSet = showSetFeedback !== null && showSetFeedback >= totalSets - 1;
 
   const renderContent = () => {
-    if (step === 'loading' || (step === 'ready' && questions.length === 0)) {
+    if (step === 'loading' || questions.length === 0) {
       return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
-          <Loader className="w-12 h-12 animate-spin mx-auto mb-4 text-blue-500" />
-          <p className="text-lg font-semibold text-gray-700 mb-2">면접 준비 중...</p>
-          <p className="text-gray-500">잠시만 기다려주세요...</p>
-        </div>
-      );
-    }
-
-    if (step === 'ready') {
-      const totalSets = Math.ceil(questions.length / 3);
-      return (
-        <div className="w-full max-w-2xl mx-auto">
-          <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
-            <div className="bg-white/60 backdrop-blur-xl rounded-xl p-8 md:p-12 text-center">
-              <h1 className="text-3xl font-bold text-gray-800 mb-4">면접 안내</h1>
-              <p className="text-gray-600 mb-8">
-                면접을 시작할 준비가 되셨나요? <br />
-                총 {totalSets}개의 질문 세트로 구성되어 있으며, 각 질문에 대한 답변 시간은 {TOTAL_ANSWER_TIME}초입니다.
-              </p>
-              <Button onClick={() => dispatch({ type: 'START_INTERVIEW' })} size="lg">
-                <PlayCircle className="mr-2" />
-                면접 시작하기
-              </Button>
-            </div>
-          </div>
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          <p className="text-lg mb-2">면접 준비 중...</p>
         </div>
       );
     }
 
     const cur = questions[currentQuestionIndex];
-    const parentQuestion =
-      cur.kind === 'follow' && cur.parentId
-        ? questions.find((q) => q.id === cur.parentId)?.question
-        : undefined;
 
     // 답변 시작 전: 질문 확인 화면
     if (!isAnsweringStarted) {
@@ -893,9 +871,9 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   return (
     <>
-      <div className="w-full h-[calc(100vh-4rem)] p-8 flex flex-col">
+      <div className="w-full h-screen bg-gray-100 text-gray-800 p-8 flex flex-col">
         <header className="w-full max-w-7xl mx-auto">
-          <ProgressBar currentQuestionIndex={currentQuestionIndex} totalQuestions={questions.length} />
+          <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={questions.length || 1} />
         </header>
         <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">{renderContent()}</main>
       </div>
