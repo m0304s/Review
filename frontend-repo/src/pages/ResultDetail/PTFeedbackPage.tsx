@@ -25,7 +25,8 @@ export default function PTFeedbackPage() {
       try {
         if (!interviewUuid) return;
         // ptUuid 파생: answerAttemptId가 'uuid-...' 형태이면 앞부분(uuid)만 추출
-        const ptUuid = attemptUuid && attemptUuid.includes('-') ? attemptUuid.split('-')[0] : (attemptUuid || interviewUuid);
+        // 구분자는 '~' 기준으로 자름. 없으면 전체 사용
+        const ptUuid = attemptUuid && attemptUuid.includes('~') ? attemptUuid.split('~')[0] : (attemptUuid || interviewUuid);
         try {
           // 다음 세트 진행 시 사용하기 위해 보관
           sessionStorage.setItem(`REVIEW_PT_LAST_PTUUUID_${interviewUuid}`, ptUuid);

@@ -124,7 +124,8 @@ export default function ResultDetailPage() {
     const attemptUuidParam = params.get('attemptUuid') || '';
     const attemptIdsParam = params.get('attemptIds') || '';
     const rawFromUrl = attemptUuidParam || attemptIdsParam || '';
-    const fromUrl = rawFromUrl.includes('-') ? rawFromUrl.split('-')[0] : rawFromUrl;
+    // 구분자는 '~' 기준으로 자름. 없으면 전체 사용
+    const fromUrl = rawFromUrl.includes('~') ? rawFromUrl.split('~')[0] : rawFromUrl;
     if (fromUrl) {
       console.log('[PT] derivePtUuid from URL:', fromUrl);
       return fromUrl;
@@ -159,7 +160,7 @@ export default function ResultDetailPage() {
       if (Array.isArray(fb) && fb.length > 0) {
         const cand = fb[fb.length - 1]?.answerAttemptUuid || fb[0]?.answerAttemptUuid;
         if (typeof cand === 'string' && cand) {
-          const parsed = cand.includes('-') ? cand.split('-')[0] : cand;
+          const parsed = cand.includes('~') ? cand.split('~')[0] : cand;
           console.log('[PT] derivePtUuid from result ptFeedBack:', parsed);
           return parsed;
         }
