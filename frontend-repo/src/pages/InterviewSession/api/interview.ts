@@ -119,6 +119,26 @@ export const getInterviewQuestionsAPI = async (
   return response.data;
 };
 
+
+/**
+ * PT 면접 시작 API
+ */
+export const startPTInterview = async (interviewUuid: string) => {
+  console.log('=== startPTInterview 함수 호출 ===');
+  console.log('전달된 interviewUuid:', interviewUuid);
+  
+  try {
+    const response = await apiClient.post(`/api/interview/start`, { interviewUuid });
+    console.log('=== startPTInterview 성공 ===');
+    console.log('응답:', response);
+    return response;
+  } catch (error) {
+    console.error('=== startPTInterview 실패 ===');
+    console.error('에러:', error);
+    throw error;
+  }
+};
+
 /**
  * 녹화 시작 API
  */
