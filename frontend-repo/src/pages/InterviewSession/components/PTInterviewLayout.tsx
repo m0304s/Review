@@ -141,7 +141,7 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn }: PTLayoutPro
   }, [phase, sessionId, joinSession, leaveSession]);
 
   const startRecordingMutation = useMutation({
-    mutationFn: (recInterviewId: string) => startRecording(recInterviewId),
+    mutationFn: (variables: { interviewId: string }) => startRecording(variables.interviewId),
     onSuccess: (data: any) => {
       const newRecordingId = data?.recordingId || data?.id;
       if (newRecordingId) {
@@ -185,16 +185,8 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn }: PTLayoutPro
 
   useEffect(() => {
     if (phase === 'presenting' && session && publisher && !recordingId && !startRecordingMutation.isPending && ptData?.questionUuid) {
-      const interviewIdForRecording = sessionId;
-      console.log('--- PTInterviewLayout 녹화 시작 useEffect ---');
-      console.log('녹화 시작 조건 충족 (phase, session, publisher 등)');
-      console.log('전달할 interviewId:', interviewIdForRecording);
-      
-      if (interviewIdForRecording) {
-        startRecordingMutation.mutate({ interviewId: interviewIdForRecording });
-      } else {
-        console.error('🔥 녹화 시작 실패: interviewId (sessionId prop)가 유효하지 않습니다.');
-      }
+      console.log('🎥 PT 발표 시작, 녹화를 시작합니다. interviewId:', sessionId);
+      startRecordingMutation.mutate({ interviewId: sessionId });
     }
   }, [phase, session, publisher, recordingId, startRecordingMutation, ptData?.questionUuid, sessionId]);
 
