@@ -135,36 +135,11 @@ export const startPTInterview = async (interviewUuid: string): Promise<any> => {
  * 녹화 시작 API
  */
 export const startRecording = async (interviewId: string): Promise<any> => {
-  console.log('=== startRecording 함수 호출 ===');
-  console.log('전달된 interviewId:', interviewId);
-  
   try {
-    console.log('=== API 요청 정보 ===');
-    const url = '/api/recordings/start'; // apiClient는 baseURL을 포함하므로 경로만 명시
-    console.log('URL:', url);
-    console.log('데이터:', { interviewId });
-    
-    // axios 대신 apiClient 사용
-    const response = await apiClient.post(
-      url,
-      { interviewId }, // interviewId만 전송
-      {
-        withCredentials: true,
-        headers: {
-          // apiClient 인터셉터가 자동으로 헤더를 추가하므로 여기서 설정할 필요 없음
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }
-      }
-    );
-    
-    console.log('=== startRecording 성공 ===');
-    // apiClient는 응답 데이터만 반환하므로 .data를 붙일 필요 없음
-    console.log('응답:', response); 
+    const response = await apiClient.post('/api/recordings/start', { interviewId });
     return response;
   } catch (error) {
-    console.error('=== startRecording 실패 ===');
-    console.error('에러:', error);
+    console.error('🔥 startRecording 실패:', error);
     throw error;
   }
 };

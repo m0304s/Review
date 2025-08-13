@@ -127,10 +127,10 @@ export default function PTInterviewLayout({ sessionId, isLoggedIn }: PTLayoutPro
 
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
-  const { publisher, joinSession, leaveSession, session } = useOpenVidu(sessionId, userName);
+  const { publisher, joinSession, leaveSession, session } = useOpenVidu(sessionId, userName, !!sessionId);
 
   useEffect(() => {
-    if (phase === 'preparing') {
+    if (phase === 'preparing' && sessionId) {
       joinSession(sessionId);
     }
     return () => {
