@@ -173,9 +173,23 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     }
     // WebSocket 진행 상태: 질문 완료 처리
     wsCompleteQuestion();
-    await leaveSession();
+    leaveSession();
     dispatch({ type: 'FINISH_PRESENTATION' });
-    // CompletionScreen으로 이동. 여기서 WebSocket으로 answerAttemptId(=리트라이 횟수)를 수신해 이동 처리
+    
+    // PT 완료 시 즉시 결과 페이지로 이동 (피드백 API 건너뛰기)
+    try {
+      if (interviewUuid) {
+        console.log('🚀 PT 완료 - 즉시 결과 페이지로 이동');
+        console.log('  - interviewUuid:', interviewUuid);
+        
+        navigate(`/results/${interviewUuid}`);
+        return;
+      }
+    } catch (error) {
+      console.error('❌ PT 결과 페이지 이동 실패:', error);
+    }
+    
+    // Fallback: 기존 완료 페이지 이동
     const qs = new URLSearchParams();
     if (interviewUuid) qs.set('resultId', interviewUuid);
     qs.set('type', 'presentation');
@@ -190,7 +204,7 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
       }
     } catch {}
     navigate(`/interview/completion?${qs.toString()}`);
-  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData, interviewUuid, wsCompleteQuestion]);
+  }, [leaveSession, navigate, recordingId, stopRecordingMutation, interviewUuid, wsCompleteQuestion]);
 
   // 타이머 로직
   useEffect(() => {
