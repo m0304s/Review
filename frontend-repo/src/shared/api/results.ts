@@ -112,7 +112,7 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
  * body: { ptUuid: string }
  */
 export const generateNextPTProblemAPI = async (ptUuid: string) => {
-  const url = '/api/interview/pt/generateProblem';
+  const url = '/api/interview/pt/generateQuestions';
   const body = { ptUuid };
   console.log('🚀 [PT] Generate Problem Axios Request', {
     method: 'POST', url, body,
