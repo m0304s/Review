@@ -87,14 +87,13 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
       currentSet = Number.isNaN(n) ? 1 : n;
     } catch {}
 
-    const qs = new URLSearchParams();
-    qs.set('attemptUuid', attemptUuid);
-    qs.set('attempt', String(attemptNumber));
-    if (totalSets > 0) qs.set('count', String(totalSets));
-    qs.set('set', String(currentSet));
-
-    // 마지막 세트라도 리트라이를 위해 pt-steps로 이동
-    navigate(`/results/${resultId}/pt-steps?${qs.toString()}`);
+    // PT 면접도 StepByStepFeedbackPage로 이동하도록 수정
+    const targetUrl = `/results/${resultId}/feedback?step=0&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}&attempt=${attemptNumber}`;
+    if (totalSets > 0) {
+      navigate(`${targetUrl}&count=${totalSets}&set=${currentSet}`);
+    } else {
+      navigate(targetUrl);
+    }
   }, [interviewType, resultId, ptAttemptIds, navigate]);
 
   const interviewTypeMap: Record<string, string> = {
@@ -142,14 +141,13 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
           currentSet = Number.isNaN(n) ? 1 : n;
         } catch {}
 
-        const qs = new URLSearchParams();
-        qs.set('attemptUuid', attemptUuid);
-        qs.set('attempt', String(attemptNumber));
-        if (totalSets > 0) qs.set('count', String(totalSets));
-        qs.set('set', String(currentSet));
-
-        // 마지막 세트라도 리트라이를 위해 pt-steps로 이동
-        navigate(`/results/${resultId}/pt-steps?${qs.toString()}`);
+        // PT 면접도 StepByStepFeedbackPage로 이동하도록 수정
+        const targetUrl = `/results/${resultId}/feedback?step=0&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}&attempt=${attemptNumber}`;
+        if (totalSets > 0) {
+          navigate(`${targetUrl}&count=${totalSets}&set=${currentSet}`);
+        } else {
+          navigate(targetUrl);
+        }
       } else {
         // 질문 세트 수는 세션에서 저장한 totalInterviewSets를 우선 사용 (없으면 추정)
         let totalSets = 0;
@@ -164,10 +162,19 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
           }
         } catch (e) {}
         const setCount = totalSets > 0 ? totalSets : Math.ceil(answerAttemptIds.length / 3);
-        const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
-        console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
-        console.log('  → 질문 세트 수:', setCount, '총 질문 수:', answerAttemptIds.length);
-        navigate(targetUrl);
+        
+        // PT 면접인 경우 pt 관련 파라미터 추가
+        if (interviewType === 'presentation' && mergedIds.length > 0) {
+          const attemptUuid = mergedIds[0];
+          const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}`;
+          console.log('  → PT StepByStepFeedbackPage로 이동:', targetUrl);
+          navigate(targetUrl);
+        } else {
+          const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
+          console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
+          console.log('  → 질문 세트 수:', setCount, '총 질문 수:', answerAttemptIds.length);
+          navigate(targetUrl);
+        }
       }
     } else if (resultId) {
       console.log('  → 기본 결과 상세 페이지로 이동:', `/results/${resultId}`);
