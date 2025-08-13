@@ -167,6 +167,34 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     }
   }, [phase, wsStartInterview, connectWebSocket]);
 
+  // 페이지 이탈 시 녹화 종료 (컴포넌트 언마운트, 브라우저 뒤로가기, 새로고침 등)
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (recordingId) {
+        e.preventDefault();
+        e.returnValue = '녹화가 진행 중입니다. 페이지를 나가시면 녹화가 종료됩니다.';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (recordingId) {
+        console.log('🛑 페이지 이탈 감지 - 녹화 중지 시작');
+        console.log('📹 중지할 녹화 ID:', recordingId);
+        stopRecording(recordingId)
+          .then(() => {
+            console.log('✅ 페이지 이탈로 인한 녹화 중지 성공:', recordingId);
+          })
+          .catch((e) => {
+            console.error('❌ 페이지 이탈 시 녹화 중지 실패:', e);
+            console.error('실패한 녹화 ID:', recordingId);
+          });
+      }
+    };
+  }, [recordingId]);
+
   const handlePresentationFinish = useCallback(async () => {
     if (recordingId) {
       await stopRecordingMutation.mutateAsync(recordingId);
