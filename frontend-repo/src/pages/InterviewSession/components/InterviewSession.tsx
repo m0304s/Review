@@ -10,13 +10,12 @@ import PTInterviewLayout from './PTInterviewLayout';
 import SetFeedbackModal from './SetFeedbackModal';
 
 import { motion } from 'framer-motion';
-import { Video, Loader, LogOut, PlayCircle } from 'lucide-react';
+import { Video, Loader, Timer, LogOut } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
-import CircularTimer from './CircularTimer';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import apiClient from '@/shared/api/client';
 import { getFeedbackAPI } from '@/shared/api/results';
@@ -70,7 +69,7 @@ interface InterviewSessionProps {
 
 // ② 상태/리듀서
 interface InterviewState {
-  step: 'loading' | 'ready' | 'answering' | 'complete';
+  step: 'loading' | 'answering' | 'complete';
   questions: ExpandedQ[]; // 전개된 질문 배열
   currentQuestionIndex: number;
   remainingTime: number;
@@ -79,8 +78,7 @@ interface InterviewState {
 }
 
 type InterviewAction =
-  | { type: 'SET_QUESTIONS'; payload: ExpandedQ[] }
-  | { type: 'START_INTERVIEW' }
+  | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
   | { type: 'COMPLETE' }
@@ -95,10 +93,8 @@ const TOTAL_ANSWER_TIME = 60;
 
 function interviewReducer(state: InterviewState, action: InterviewAction): InterviewState {
   switch (action.type) {
-    case 'SET_QUESTIONS':
-      return { ...state, questions: action.payload, step: 'ready' };
     case 'START_INTERVIEW':
-      return { ...state, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+      return { ...state, questions: action.payload, step: 'answering', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
     case 'NEXT_QUESTION':
       if (state.currentQuestionIndex < state.questions.length - 1) {
         return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
@@ -142,21 +138,21 @@ const initialState: InterviewState = {
   currentRecordingId: null, // ✅ 초기 상태 추가
 };
 
-const InterviewerPanel = ({ parentQuestion, question, time }: { parentQuestion?: string; question: string; time: number }) => {
+const InterviewerPanel = ({ question, time }: { question: string; time: number }) => {
+  const minutes = Math.floor(time / 60);
+  const seconds = time % 60;
   return (
-    <div className="w-full h-full flex flex-col justify-center items-center text-center p-8">
-      {parentQuestion && (
-        <div className="mb-4 p-2 bg-gray-100 rounded-md">
-          <p className="text-sm text-gray-500">관련 질문</p>
-          <p className="text-base text-gray-700">{parentQuestion}</p>
-        </div>
-      )}
-      <div className="flex-grow flex flex-col justify-center items-center">
+    <div className="w-full h-full bg-white rounded-2xl p-8 flex flex-col justify-center items-center text-center shadow-lg border border-gray-200">
+      <div className="mb-8">
         <p className="text-lg text-gray-600 mb-2">현재 질문</p>
-        <p className="text-3xl font-bold text-gray-800">{question}</p>
+        <p className="text-3xl font-semibold text-gray-800">{question}</p>
       </div>
-      <div className="mt-auto">
-        <CircularTimer remainingTime={time} totalTime={TOTAL_ANSWER_TIME} />
+      <div>
+        <Timer className="w-16 h-16 mx-auto text-blue-500 mb-4" />
+        <p className="text-5xl font-bold tracking-tighter text-gray-800">
+          {`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
+        </p>
+        <p className="text-sm text-gray-500">남은 답변 시간</p>
       </div>
     </div>
   );
@@ -288,7 +284,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         }
         if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
           const expanded = expandQuestions(toFullQs(saved.questions));
-          dispatch({ type: 'SET_QUESTIONS', payload: expanded });
+          dispatch({ type: 'LOAD_QUESTIONS', payload: expanded });
         }
       } catch (error) {
         console.error('세션스토리지 파싱 에러:', error);
@@ -751,117 +747,77 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const isLastSet = showSetFeedback !== null && showSetFeedback >= totalSets - 1;
 
   const renderContent = () => {
-    if (step === 'loading' || (step === 'ready' && questions.length === 0)) {
+    if (step === 'loading' || questions.length === 0) {
       return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
-          <Loader className="w-12 h-12 animate-spin mx-auto mb-4 text-blue-500" />
-          <p className="text-lg font-semibold text-gray-700 mb-2">면접 준비 중...</p>
-          <p className="text-gray-500">잠시만 기다려주세요...</p>
-        </div>
-      );
-    }
-
-    if (step === 'ready') {
-      const totalSets = Math.ceil(questions.length / 3);
-      return (
-        <div className="w-full max-w-2xl mx-auto">
-          <div className="relative rounded-2xl shadow-2xl border border-white/30 p-1 bg-gradient-to-br from-white/50 to-white/20">
-            <div className="bg-white/60 backdrop-blur-xl rounded-xl p-8 md:p-12 text-center">
-              <h1 className="text-3xl font-bold text-gray-800 mb-4">면접 안내</h1>
-              <p className="text-gray-600 mb-8">
-                면접을 시작할 준비가 되셨나요? <br />
-                총 {totalSets}개의 질문 세트로 구성되어 있으며, 각 질문에 대한 답변 시간은 {TOTAL_ANSWER_TIME}초입니다.
-              </p>
-              <Button onClick={() => dispatch({ type: 'START_INTERVIEW' })} size="lg">
-                <PlayCircle className="mr-2" />
-                면접 시작하기
-              </Button>
-            </div>
-          </div>
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          <p className="text-lg mb-2">면접 준비 중...</p>
         </div>
       );
     }
 
     const cur = questions[currentQuestionIndex];
-    const parentQuestion =
-      cur.kind === 'follow' && cur.parentId
-        ? questions.find((q) => q.id === cur.parentId)?.question
-        : undefined;
 
     return (
-      <div className="w-full h-full grid md:grid-cols-2 gap-6">
-        {/* Left Side: Control Deck */}
-        <aside className="flex flex-col p-6 rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30">
-          <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300 mb-4">
-            {publisher ? (
-              <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <div className="text-center text-gray-400">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-2"></div>
-                  <p>카메라 준비 중...</p>
+      <div className="w-full h-full grid md:grid-cols-2 gap-8">
+        <div className="flex flex-col">
+          <div className="flex-grow">
+            <div className="mb-4">
+              <h3 className="text-sm text-gray-400 mb-2">내 카메라</h3>
+              {publisher ? (
+                <div className="relative w-full h-64 rounded-lg overflow-hidden shadow-lg border border-white/20 bg-gray-800">
+                  <UserVideo streamManager={publisher} className="w-full h-full" />
                 </div>
+              ) : (
+                <div className="relative w-full h-64 rounded-lg overflow-hidden shadow-lg border border-white/20 bg-gray-800 flex items-center justify-center">
+                  <div className="text-center text-gray-400">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-2"></div>
+                    <p>카메라 초기화 중...</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            {subscribers.map((sub) => (
+              <div key={sub.stream.streamId} className="hidden">
+                <UserVideo streamManager={sub} />
               </div>
-            )}
-            {/* Face Alignment Guideline - Corner Brackets */}
-            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                <div className="w-2/3 h-4/5 relative">
-                    {/* Top-left corner */}
-                    <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-white/50 rounded-tl-lg"></div>
-                    {/* Top-right corner */}
-                    <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-white/50 rounded-tr-lg"></div>
-                    {/* Bottom-left corner */}
-                    <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-white/50 rounded-bl-lg"></div>
-                    {/* Bottom-right corner */}
-                    <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-white/50 rounded-br-lg"></div>
-                </div>
-            </div>
+            ))}
           </div>
-          {subscribers.map((sub) => (
-            <div key={sub.stream.streamId} className="hidden">
-              <UserVideo streamManager={sub} />
-            </div>
-          ))}
-          <div className="flex-grow" />
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-4">
-            {currentQuestionIndex === questions.length - 1 ? (
-              <button
-                onClick={handleEndInterviewClick}
-                className="w-full bg-green-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-green-700 transition-colors flex items-center justify-center"
-              >
-                <LogOut className="mr-2" /> 면접 종료
-              </button>
-            ) : (
-              <button
-                onClick={handleNextQuestion}
-                disabled={stopRecordingMutation.isPending}
-                className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center disabled:bg-gray-500"
-              >
-                {stopRecordingMutation.isPending ? <Loader className="animate-spin mr-2" /> : <Video className="mr-2" />}
-                다음 질문으로
-              </button>
-            )}
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 grid grid-cols-2 gap-4">
+            {/* ✅ 다음 질문 버튼 핸들러 교체 */}
+            <button
+              onClick={handleNextQuestion}
+              disabled={stopRecordingMutation.isPending}
+              className="w-full bg-blue-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center disabled:bg-gray-500"
+            >
+              {stopRecordingMutation.isPending ? <Loader className="animate-spin mr-2" /> : <Video className="mr-2" />}
+              다음 질문으로
+            </button>
+            <button
+              onClick={handleEndInterviewClick}
+              className="w-full bg-red-600 text-white h-14 rounded-lg text-lg font-semibold hover:bg-red-700 transition-colors flex items-center justify-center"
+            >
+              <LogOut className="mr-2" /> 면접 종료
+            </button>
           </motion.div>
-        </aside>
-
-        {/* Right Side: Interviewer Panel */}
-        <main className="relative flex flex-col rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30 overflow-hidden">
+        </div>
+        <div className="relative">
           {cur.kind === 'follow' && (
-            <span className="absolute top-4 left-4 text-xs px-2 py-1 rounded bg-yellow-500/30 text-yellow-800 font-semibold z-10">
+            <span className="absolute -top-3 left-0 text-xs px-2 py-1 rounded bg-yellow-600/20 text-yellow-300">
               꼬리질문 {cur.followIndex}
             </span>
           )}
-          <InterviewerPanel parentQuestion={parentQuestion} question={cur.question} time={remainingTime} />
-        </main>
+          <InterviewerPanel question={cur.question} time={remainingTime} />
+        </div>
       </div>
     );
   };
 
   return (
     <>
-      <div className="w-full h-[calc(100vh-4rem)] p-8 flex flex-col">
+      <div className="w-full h-screen bg-gray-100 text-gray-800 p-8 flex flex-col">
         <header className="w-full max-w-7xl mx-auto">
-          <ProgressBar currentQuestionIndex={currentQuestionIndex} totalQuestions={questions.length} />
+          <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={questions.length || 1} />
         </header>
         <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">{renderContent()}</main>
       </div>
