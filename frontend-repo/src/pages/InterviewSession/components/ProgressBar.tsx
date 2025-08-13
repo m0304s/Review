@@ -12,10 +12,10 @@ export default function ProgressBar({ currentStep, totalSteps }: ProgressBarProp
   return (
     <div className="w-full mb-6">
       <div className="flex justify-between items-end mb-2">
-        <span className="text-lg font-bold text-white">
+        <span className="text-lg font-bold text-blue-500">
           질문 {currentStep} / {totalSteps}
         </span>
-        <span className="text-sm text-gray-400">
+        <span className="text-sm text-blue-400">
           {Math.round(progressPercentage)}%
         </span>
       </div>

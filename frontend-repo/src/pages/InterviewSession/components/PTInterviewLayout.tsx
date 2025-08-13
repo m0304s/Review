@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
@@ -36,6 +36,12 @@ export default function PTInterviewLayout() {
     return () => leaveSession();
   }, [joinSession, leaveSession, sessionId]);
 
+  const handlePresentationFinish = useCallback(() => {
+    leaveSession();
+    // TODO: 녹화 중지 API 호출 지점
+    navigate(`/results/${MOCK_PT_RESULT_ID}`);
+  }, [leaveSession, navigate]);
+
   // 타이머 로직
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -53,17 +59,11 @@ export default function PTInterviewLayout() {
       timer = setInterval(() => setPresTime((p) => p - 1), 1000);
     }
     return () => clearInterval(timer);
-  }, [phase, prepTime, presTime]);
+  }, [phase, prepTime, presTime, handlePresentationFinish]);
 
   const handleStartPresentation = () => {
     setPhase('presenting');
     // TODO: 녹화 시작 API 호출 지점
-  };
-
-  const handlePresentationFinish = () => {
-    leaveSession();
-    // TODO: 녹화 중지 API 호출 지점
-    navigate(`/results/${MOCK_PT_RESULT_ID}`);
   };
 
   const remainingTime = phase === 'preparing' ? prepTime : presTime;
