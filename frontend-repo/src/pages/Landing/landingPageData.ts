@@ -123,3 +123,31 @@ export const testimonialsData = [
     avatar: "https://randomuser.me/api/portraits/men/75.jpg"
   }
 ];
+
+export const heroSlidesData = [
+  {
+    title: 'AI 면접, 합격의 지름길',
+    subtitle: 'AI 기반 개인 맞춤형 코칭으로 완벽한 면접 준비',
+    imageUrl: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?q=80&w=2069&auto=format&fit=crop',
+  },
+  {
+    title: '실전처럼 연습하고, 전문가처럼 분석받으세요',
+    subtitle: '실시간 표정, 목소리, 제스처 분석으로 개선점을 찾아보세요',
+    imageUrl: 'https://images.unsplash.com/photo-1556742212-5b321f3c261b?q=80&w=2070&auto=format&fit=crop',
+  },
+  {
+    title: '당신의 잠재력을 깨우는 시간',
+    subtitle: '체계적인 질문과 답변 관리로 면접 자신감을 높여보세요',
+    imageUrl: 'https://images.unsplash.com/photo-1573496130407-57329f01f769?q=80&w=2069&auto=format&fit=crop',
+  },
+];
+
+export const sectionDetails = [
+    { id: 'hero', label: '소개' },
+    { id: 'features', label: '주요 기능' },
+    { id: 'how-to', label: '사용 방법' },
+    { id: 'testimonials', label: '사용자 후기' },
+    { id: 'cta-section', label: '시작하기' },
+];
+
+export const interviewTags = ['#기술면접', '#인성면접', '#신입', '#경력', '#외국계', '#IT/개발'];
