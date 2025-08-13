@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useEffect } from "react";
 import { useAuthStore } from "@/shared/store/authStore";
-import LandingPage from "@/pages/Landing/LandingPage";
+import LandingPageSwiper from "@/pages/Landing/LandingPageSwiper";
 import ProfilePage from "@/pages/Profile/ProfilePage";
 // 인증 관련 페이지 import
 import LoginPage from "@/pages/Login/LoginPage";
@@ -36,7 +36,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* 메인 및 프로필 */}
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<LandingPageSwiper />} />
         <Route path="/profile" element={<ProfilePage />} />
 
         {/* 인증(회원가입/로그인/비번찾기 등) */}

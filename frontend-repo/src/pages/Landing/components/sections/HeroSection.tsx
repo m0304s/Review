@@ -1,5 +1,5 @@
 // src/pages/Landing/components/sections/HeroSection.tsx
-import { memo, forwardRef, useState, useRef, useCallback } from 'react';
+import { memo, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import type { Swiper as SwiperInstance } from 'swiper';
@@ -10,7 +10,7 @@ import { heroSlidesData } from '../../landingPageData';
 import 'swiper/css';
 import 'swiper/css/effect-fade';
 
-const HeroSection = memo(forwardRef<HTMLElement>((_, ref) => {
+const HeroSection = memo(() => {
   const [activeIndex, setActiveIndex] = useState(0);
   const swiperRef = useRef<SwiperInstance | null>(null);
 
@@ -30,7 +30,7 @@ const HeroSection = memo(forwardRef<HTMLElement>((_, ref) => {
   };
 
   return (
-    <section ref={ref} id="hero" className="relative h-screen w-full snap-start">
+    <section id="hero" className="relative h-screen w-full">
       <Swiper
         modules={[Autoplay, EffectFade]}
         onSwiper={(swiper) => { swiperRef.current = swiper; }}
@@ -44,8 +44,15 @@ const HeroSection = memo(forwardRef<HTMLElement>((_, ref) => {
       >
         {heroSlidesData.map((slide, index) => (
           <SwiperSlide key={index}>
-            <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url('${slide.imageUrl}')` }} />
-            <div className="absolute inset-0 bg-black opacity-50"></div>
+            <div className="relative h-full w-full">
+              <img 
+                src={slide.imageUrl} 
+                alt={slide.title}
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
+              <div className="absolute inset-0 bg-black opacity-50"></div>
+            </div>
           </SwiperSlide>
         ))}
       </Swiper>
@@ -78,6 +85,6 @@ const HeroSection = memo(forwardRef<HTMLElement>((_, ref) => {
       <ScrollDownIndicator />
     </section>
   );
-}));
+});
 
 export default HeroSection;
