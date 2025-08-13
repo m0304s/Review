@@ -5,8 +5,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
-import Callout from '@/shared/components/Callout';
-import VideoSubtitle from '@/shared/components/VideoSubtitle';
+
 import ResultActions from '@/pages/ResultDetail/components/ResultActions';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import MainQuestionToggle from '@/pages/ResultDetail/components/MainQuestionToggle';
@@ -23,57 +22,57 @@ export default function ResultDetailPage() {
   const [videoStates, setVideoStates] = useState<{[key: string]: {time: number, playing: boolean}}>({});
 
   const { 
-    data: currentResult, 
+
+    data: interviewData, 
     isLoading, 
     isError,
     error 
-  } = useQuery({
+  } = useQuery<UnifiedInterviewDetail, Error, UnifiedInterviewDetail>({
     queryKey: ['resultDetail', interviewUuid],
-    queryFn: async () => {
+    queryFn: async (): Promise<UnifiedInterviewDetail> => {
       const response = await getResultDetailAPI(interviewUuid!);
-      const result = (response as { result?: UnifiedInterviewDetail })?.result || response;
-      
-      // PT 면접 데이터 변환: ptInterviews -> ptFeedBack 형태로 매핑
-      if (result && result.interviewType === 'PT' && result.ptInterviews && result.ptInterviews.length > 0) {
-        const ptInterview = result.ptInterviews[0]; // 첫 번째 PT 면접 데이터 사용
-        
-        // PT 제목과 상황 설정
-        result.ptTitle = ptInterview.title;
-        result.ptSituation = ptInterview.situation;
-        
-        // retry 데이터를 ptFeedBack 형태로 변환
-        if (ptInterview.retry && ptInterview.retry.length > 0) {
-          result.ptFeedBack = ptInterview.retry.map(retry => ({
+      return ((response as any).result || response) as UnifiedInterviewDetail;
+    },
+    enabled: !!interviewUuid,
+    select: (data) => {
+      const newData = { ...data };
+      if (newData && newData.interviewType === 'PT' && newData.ptInterviews && newData.ptInterviews.length > 0) {
+        const ptInterview = newData.ptInterviews[0];
+        const questions = (ptInterview.retry || []).map((retry: any, index: number) => ({
+          questionNumber: index + 1,
+          question: index === 0 ? (ptInterview.title || 'PT 발표') : `PT 발표 ${index + 1}회차`,
+          feedback: [{
             videoUrl: retry.videoUrl,
             intent: retry.intent,
             expressions: retry.expressions,
             transcript: retry.transcript,
             segments: retry.segments,
             modelAnswer: retry.modelAnswer,
-            feedbackSources: retry.feedbackSources
-          }));
-        }
-      }
-      
-      return result;
-    },
-    enabled: !!interviewUuid,
-  });
+            feedbackSources: retry.feedbackSources,
+          }],
+        }));
 
-  // 데이터가 없어도 기본값 설정 (Hook 실행 순서 유지를 위해)
-  const interviewData = (currentResult as UnifiedInterviewDetail) || {
-    questions: [],
-    interviewType: 'JOB',
-    enterpriseName: '',
-    position: '',
-    duration: '',
-    questionCount: 0
-  };
+        newData.ptTitle = ptInterview.title;
+        newData.ptSituation = ptInterview.situation;
+        newData.questions = questions;
+      }
+      return newData;
+    },
+  });
 
   // 질문을 3개씩 그룹핑하여 본질문과 꼬리질문으로 분류
   const questionGroups = useMemo(() => {
+    if (!interviewData) return [];
+    if (interviewData.interviewType === 'PT') {
+      // PT 면접의 경우, 각 question을 하나의 그룹으로 처리
+      return interviewData.questions.map(q => ({
+        mainQuestion: q,
+        followUpQuestions: []
+      }));
+    }
+    
     const groups = [];
-    if (interviewData?.questions) {
+    if (interviewData.questions) {
       for (let i = 0; i < interviewData.questions.length; i += 3) {
         const mainQuestion = interviewData.questions[i];
         const followUpQuestions = interviewData.questions.slice(i + 1, i + 3);
@@ -84,7 +83,7 @@ export default function ResultDetailPage() {
       }
     }
     return groups;
-  }, [interviewData?.questions]);
+  }, [interviewData]);
   
   // 면접 타입에 따른 한글 변환
   const getInterviewTypeInKorean = (type: string) => {
@@ -159,7 +158,7 @@ export default function ResultDetailPage() {
     // 3) 상세 데이터에서 추정
     try {
       // ptFeedBack에 answerAttemptUuid가 있으면 그 앞부분 사용
-      const fb = (currentResult as any)?.result?.ptFeedBack || (interviewData as any)?.ptFeedBack;
+      const fb = (interviewData as any)?.ptFeedBack;
       if (Array.isArray(fb) && fb.length > 0) {
         const cand = fb[fb.length - 1]?.answerAttemptUuid || fb[0]?.answerAttemptUuid;
         if (typeof cand === 'string' && cand) {
@@ -169,7 +168,7 @@ export default function ResultDetailPage() {
         }
       }
       // questions 배열에서 questionUuid 시도
-      const qs = (currentResult as any)?.result?.questions || (interviewData as any)?.questions;
+      const qs = (interviewData as any)?.questions;
       if (Array.isArray(qs) && qs.length > 0) {
         const q = qs[qs.length - 1] || qs[0];
         const cand = q?.questionUuid || q?.id || q?.uuid;
@@ -346,7 +345,7 @@ export default function ResultDetailPage() {
     );
   }
 
-  if (!currentResult) {
+  if (!interviewData) {
     return (
       <div className="flex flex-col justify-center items-center h-screen bg-gray-50">
         <p className="text-xl text-gray-500 mb-4">해당 면접 결과를 찾을 수 없습니다.</p>
@@ -467,99 +466,13 @@ export default function ResultDetailPage() {
           )}
         </div>
 
-        {/* PT 피드백 (PT 면접인 경우) */}
-        {interviewData.interviewType === 'PT' && interviewData.ptFeedBack && interviewData.ptFeedBack.length > 0 && (
-          <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-800 mb-2">PT 피드백</h2>
-            {/* PT 제목이 있으면 표시하고, 첫 번째 피드백에 평가의도가 있으면 그 아래 표시 */}
-            {interviewData.ptTitle && (
-              <div className="mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">{interviewData.ptTitle}</h3>
-                {interviewData.ptFeedBack[0]?.intent && (
-                  <p className="text-sm text-gray-600 mt-2 leading-relaxed">
-                    {interviewData.ptFeedBack[0].intent}
-                  </p>
-                )}
-              </div>
-            )}
-            {interviewData.ptFeedBack.map((feedback, index) => {
-              const ptVideoId = `pt-${index}`;
-              return (
-                <div key={index} className="space-y-4 pb-6 border-b border-gray-200 last:border-b-0 last:pb-0">
-                  {/* 동영상 */}
-                  {feedback.videoUrl && (
-                    <div>
-                      <h4 className="text-lg font-semibold text-gray-800 mb-2">PT 발표 영상</h4>
-                      <video 
-                        src={feedback.videoUrl} 
-                        controls 
-                        className="w-full max-w-2xl rounded-lg"
-                        onTimeUpdate={(e) => handleVideoTimeUpdate(e, ptVideoId)}
-                        onPlay={() => handleVideoPlay(ptVideoId)}
-                        onPause={() => handleVideoPause(ptVideoId)}
-                        onSeeked={(e) => handleVideoTimeUpdate(e, ptVideoId)}
-                      >
-                        브라우저가 비디오를 지원하지 않습니다.
-                      </video>
-                    </div>
-                  )}
-                
-                {/* 전사 내용 */}
-                {feedback.transcript && (
-                  <Callout type="transcript" title="발표 전사" className="mb-6">
-                    <p className="font-mono break-words whitespace-pre-wrap">
-                      {feedback.transcript}
-                    </p>
-                  </Callout>
-                )}
-                
-                {/* AI 예시 답안 */}
-                {feedback.modelAnswer && (
-                  <Callout type="modelAnswer" title="AI 예시 답안" className="mb-6">
-                    <p className="break-words whitespace-pre-wrap leading-relaxed">
-                      {feedback.modelAnswer}
-                    </p>
-                  </Callout>
-                )}
-                
-                {/* 표정 분석 */}
-                {feedback.expressions && feedback.expressions.length > 0 && (
-                  <Callout type="expressions" title="표정 분석" className="mb-6">
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {feedback.expressions.map((expression, expIndex) => (
-                        <div key={expIndex} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200">
-                          <span className="text-sm text-gray-600 font-medium">{expression.second}초</span>
-                          <span className="text-gray-900 font-semibold">{expression.expression}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </Callout>
-                )}
-                
-                {/* 실시간 발표 분석 (자막 형태) */}
-                {feedback.segments && feedback.segments.length > 0 && (
-                  <div className="bg-white border border-gray-200 shadow-sm rounded-lg p-6 mb-6">
-                    <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                      <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2 animate-pulse"></span>
-                      실시간 발표 분석
-                    </h4>
-                    <VideoSubtitle 
-                      segments={feedback.segments}
-                      currentTime={videoStates[ptVideoId]?.time || 0}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-            })}
-          </div>
-        )}
-
-        {/* 질문별 상세 분석 캐러셀 (인성/직무 면접인 경우) */}
+        {/* 질문별 상세 분석 캐러셀 */}
         {questionGroups && questionGroups.length > 0 && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-800">질문별 상세 분석</h2>
+              <h2 className="text-2xl font-bold text-gray-800">
+                {interviewData.interviewType === 'PT' ? 'PT 발표 상세 분석' : '질문별 상세 분석'}
+              </h2>
               <div className="flex items-center space-x-2">
                 <span className="text-sm text-gray-600">
                   {currentQuestionIndex + 1} / {questionGroups.length}
@@ -578,9 +491,9 @@ export default function ResultDetailPage() {
                       ? 'bg-blue-600 text-white shadow-md scale-105' 
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-800'
                   }`}
-                  aria-label={`질문 ${group.mainQuestion.questionNumber}로 이동`}
+                  aria-label={`${interviewData.interviewType === 'PT' ? 'PT' : '질문'} ${group.mainQuestion.questionNumber}로 이동`}
                 >
-                  Q{group.mainQuestion.questionNumber}
+                  {interviewData.interviewType === 'PT' ? `PT${group.mainQuestion.questionNumber}` : `Q${group.mainQuestion.questionNumber}`}
                 </button>
               ))}
             </div>
