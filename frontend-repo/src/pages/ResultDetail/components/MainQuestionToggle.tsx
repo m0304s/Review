@@ -19,6 +19,7 @@ interface Question {
       intent: string;
     }>;
     modelAnswer?: string;
+    feedbackSources?: { [key: string]: { citedContent: string; sourceType: string } };
   }>;
 }
 
