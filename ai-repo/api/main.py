@@ -64,7 +64,7 @@ DB_CONFIG = {
     'database': os.getenv("DB_NAME", "your_database"),
     'port': int(os.getenv("DB_PORT", 3306)),
 }
-KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
 ANALYSIS_REQUEST_TOPIC = "analysis-request-topic"
 ANALYSIS_RESULT_TOPIC = "analysis-result-topic"
 TRANSCRIPT_TOPIC = "transcript-topic"
@@ -84,7 +84,7 @@ whisper_model = stable_whisper.load_model(WHISPER_MODEL_NAME, device=TORCH_DEVIC
 logger.info("Stable-Whisper 모델 로딩 완료.")
 
 # === KoBERT 모델 로딩 ===
-KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "skt/kobert-base-v1") # 로컬 경로가 없을 경우 HuggingFace Hub에서 다운
+KOBERT_MODEL_DIR = os.getenv("KOBERT_MODEL_DIR", "/app/models/kobert") # 로컬 경로가 없을 경우 HuggingFace Hub에서 다운
 logger.info(f"KoBERT 모델 로딩 경로: {KOBERT_MODEL_DIR}")
 use_local_files = os.path.isdir(KOBERT_MODEL_DIR)
 if use_local_files:
