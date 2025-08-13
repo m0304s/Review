@@ -21,9 +21,7 @@ public class InterviewDetailResponseDto {
     private LocalDateTime createdAt;
     private String duration;
 
-    private String ptTitle;
-    private String ptSituation;
-    private List<RetryDto> ptFeedBack;
+    private List<PTInterviewDetailResponseDto> ptInterviews;
 
     private int questionCount;
     private List<QuestionDto> questions;

@@ -61,19 +61,35 @@ public class InterviewHistoryService {
                 .questionCount(questionDtos.size());
 
         if (interview.getInterviewType() == InterviewType.PT) {
-            PTInterview ptInterview = ptInterviewRepository.findByInterview(interview)
-                    .orElseThrow(() -> new IllegalArgumentException("해당 면접에 대한 PT 면접 상세 정보가 없습니다."));
+            List<PTInterview> ptList = ptInterviewRepository.findAllByInterview_InterviewUuidOrderByCreatedAtDesc(interview.getInterviewUuid());
 
-            List<RetryDto> ptRetries = ptAnswerAttemptRepository
-                    .findByPtInterviewOrderById_AttemptNumber(ptInterview)
-                    .stream()
-                    .map(this::mapToRetryDtoForPT)
-                    .collect(Collectors.toList());
+            List<PTInterviewDetailResponseDto> ptDetails = ptList.stream().map(pt -> {
+                List<RetryDto> ptRetries = ptAnswerAttemptRepository
+                        .findByPtInterviewOrderById_AttemptNumber(pt)
+                        .stream()
+                        .map(this::mapToRetryDtoForPT)
+                        .collect(Collectors.toList());
 
-            responseBuilder
-                    .ptTitle(ptInterview.getTitle())
-                    .ptSituation(ptInterview.getSituation())
-                    .ptFeedBack(ptRetries);
+                List<QuestionDto> ptQuestions = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumber(interview.getInterviewUuid())
+                        .stream()
+                        .map(q -> new QuestionDto(q.getQuestionNumber(), q.getQuestion(), Collections.emptyList()))
+                        .collect(Collectors.toList());
+
+                return new PTInterviewDetailResponseDto(
+                        pt.getTitle(),
+                        pt.getSituation(),
+                        interview.getEnterpriseName(),
+                        interview.getPosition(),
+                        interview.getInterviewType(),
+                        pt.getCreatedAt(),
+                        calculateDuration(interview.getCreatedAt(), interview.getFinishedAt()),
+                        ptQuestions.size(),
+                        ptRetries,
+                        ptQuestions
+                );
+            }).collect(Collectors.toList());
+
+            responseBuilder.ptInterviews(ptDetails);
         }
 
         return responseBuilder.build();
