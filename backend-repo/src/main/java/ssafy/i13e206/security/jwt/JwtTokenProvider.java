@@ -24,6 +24,9 @@ public class JwtTokenProvider {
     private static final String GRANT_TYPE = "Bearer";
     private final Key key;
 
+    private static final long ACCESS_TOKEN_EXPIRE_TIME = 24 * 60 * 60 * 1000L; //1일
+    private static final long REFRESH_TOKEN_EXPIRE_TIME = 7 * 24 * 60 * 60 * 1000L; //7일
+
     //jwt 서명용 key 초기화
     public JwtTokenProvider(@Value("${jwt.secret}") String secretKey) {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
@@ -40,7 +43,7 @@ public class JwtTokenProvider {
         long now = (new Date()).getTime(); //현재 시간
 
         //Access Token 생성
-        Date accessTokenExpiresIn = new Date(now + 1800000); // 30분
+        Date accessTokenExpiresIn = new Date(now + ACCESS_TOKEN_EXPIRE_TIME);
         String accessToken = Jwts.builder()
                 .setSubject(authentication.getName())
                 .claim("auth", authorities)
@@ -49,7 +52,7 @@ public class JwtTokenProvider {
                 .compact();
 
         // Refresh Token 생성
-        Date refreshTokenExpiresIn = new Date(now + 604800000); // 7일
+        Date refreshTokenExpiresIn = new Date(now + REFRESH_TOKEN_EXPIRE_TIME);
         String refreshToken = Jwts.builder()
                 .setSubject(authentication.getName())
                 .setExpiration(refreshTokenExpiresIn)
@@ -57,6 +60,22 @@ public class JwtTokenProvider {
                 .compact();
 
         return new JwtToken(GRANT_TYPE, accessToken, refreshToken);
+    }
+
+    public String generateAccessToken(Authentication authentication) {
+        String authorities = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.joining(","));
+
+        long now = (new Date()).getTime();
+        Date accessTokenExpiresIn = new Date(now + ACCESS_TOKEN_EXPIRE_TIME);
+
+        return Jwts.builder()
+                .setSubject(authentication.getName())
+                .claim("auth", authorities)
+                .setExpiration(accessTokenExpiresIn)
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
     }
 
     // JWT 토큰을 복호화하여 Authentication 객체 생성
@@ -77,6 +96,10 @@ public class JwtTokenProvider {
 
         UserDetails principal = new User(claims.getSubject(), "", authorities);
         return new UsernamePasswordAuthenticationToken(principal, "", authorities);
+    }
+
+    public String getSubjectFromToken(String token) {
+        return parseClaims(token).getSubject();
     }
 
     public boolean validateToken(String token) {
@@ -108,6 +131,10 @@ public class JwtTokenProvider {
         long now = new Date().getTime();
         long expiration = claims.getExpiration().getTime();
         return expiration - now;
+    }
+
+    public String getUserId(String token) {
+        return parseClaims(token).getSubject();
     }
 }
 
