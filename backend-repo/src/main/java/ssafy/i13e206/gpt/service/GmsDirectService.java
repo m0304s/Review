@@ -160,6 +160,30 @@ public class GmsDirectService {
             }
         });
     }
+    @Transactional(readOnly = true)
+    public Mono<ModelAnswerResult> generatePtModelAnswer(
+            String ptTitle,            // PT 주제
+            String ptSituation,        // PT 상황
+            String transcript,          // 전사본
+            String enterpriseName,      // 회사명
+            String position,            // 직무명
+            InterviewSet interviewSet
+    ) {
+        return Mono.fromSupplier(() -> {
+            try {
+                String jobContext = buildJobContext(enterpriseName, position);
+                String prompt = createPtModelAnswerPrompt(ptTitle, ptSituation, transcript, jobContext, buildOcrContext(interviewSet));
+                String aiResponse = callGmsChat(prompt);
+                log.info("GMS API PT 모범답안 생성 성공");
+
+                return parseModelAnswer(aiResponse);
+            } catch (Exception e) {
+                log.error("모범답안 생성 실패: company={}, position={}", enterpriseName, position, e);
+                throw new RuntimeException("모범답안 생성에 실패했습니다.", e);
+            }
+        });
+    }
+
 
     private String createInterviewPromptWithExclusions(InterviewSet interviewSet, String enterpriseName, String position, String task, String ocrContext, String previousQuestionsContext) {
         InterviewType interviewType = interviewSet.getInterviewType();
@@ -357,6 +381,109 @@ public class GmsDirectService {
                 "feedbackSources": []
             }
         """, question, transcript, ocrContext, jobContext);
+    }
+    private String createPtModelAnswerPrompt(String ptTitle, String ptSituation, String transcript, String jobContext, String ocrContext) {
+        return String.format("""
+        # OUTPUT RULES (가장 중요)
+        - 반드시 JSON 형식만 반환 (추가 설명·주석 금지)
+        - JSON 외 다른 텍스트 절대 출력 금지
+        - 모든 필드명, 타입을 정확히 지켜야 하며 누락 금지
+
+        # ROLE
+        당신은 지원자의 **문제 해결 능력과 발표 논리력**을 극대화하여 **PT 면접 답변**을 설계하는 'AI 면접 컨설턴트'입니다. 당신의 목표는 주어진 정보와 지원자의 역량을 결합하여, **주어진 과제에 대한 가장 논리적이고 설득력 있는 모범 발표 답변**을 만드는 것입니다.
+       
+        # CONTEXT
+        - 'PT 과제'를 통해 해결해야 할 핵심 문제를 정의합니다.
+        - **지원자 답변 전사본**: 지원자의 실제 답변 내용입니다. 이 답변의 강점은 유지하고, 약점이나 누락된 부분은 보완해야 합니다.
+        - **지원자 제출 자료 (OCR)**: 지원자의 이력서, 포트폴리오 등 객관적인 자료입니다. 답변을 보강할 핵심 근거로 사용됩니다.
+        - **직무/채용 맥락**: 지원하는 포지션과 회사에 대한 정보입니다. 이 맥락에 맞춰 답변의 방향성을 결정해야 합니다.
+
+        # INSTRUCTIONS
+        아래 단계를 순서대로 따라 모범 답안을 생성하세요.
+        **Step 1: 핵심 역량 및 발표 내용 분석**
+        - 'PT 과제'를 통해 해결해야 할 핵심 문제를 정의합니다.
+        - '지원자 발표 내용'에서 지원자의 접근 방식, 해결책 아이디어, 그리고 어필하는 강점을 분석합니다.
+        - '지원자 제출 자료(OCR)'와 '직무/채용 맥락'을 참고하여, 발표 내용의 논리를 강화할 지원자의 구체적인 경험, 기술, 성과를 식별합니다.
+
+        **Step 2: 논리적 발표 구조로 모범 답안 재구성**
+        - Step 1에서 분석한 내용을 바탕으로, 지원자의 발표를 **[서론-본론-결론]의 명확한 발표 구조**로 재구성합니다.
+        - **서론 (문제 정의):** 주어진 과제에 대한 이해와 핵심을 간결하게 제시하며 발표를 시작합니다.
+        - **본론 (해결 방안 및 근거):** 구체적인 해결 방안을 제시하고, 그 근거를 '지원자 제출 자료(OCR)'의 경험/기술과 연결하여 설명합니다.
+        - **결론 (기대 효과 및 기여):** 제안한 해결책을 통해 얻을 수 있는 기대 효과를 언급하고, 회사와 직무에 어떻게 기여하고 싶은지에 대한 포부를 밝히며 마무리합니다.
+        - 최종 답변은 `OUTPUT_FORMAT`의 `modelAnswer` 조건에 맞춰 작성합니다.
+
+        **Step 3: 근거 자료 인용**
+        - 작성한 모범 답안 내용의 근거가 되는 부분을 '지원자 제출 자료(OCR)' 원문에서 찾아 `feedbackSources`에 추가합니다.
+        - `OUTPUT_FORMAT`의 `feedbackSources` 작성 규칙을 반드시 준수하세요.
+        - sourceType 매핑:
+           - 이력서 내용 → "resume"
+           - 포트폴리오 내용 → "portfolio"
+           - 답변 스크립트 내용 → "scriptFile"
+
+        # INPUTS
+        === PT 과제 ===
+        - 주제: %s
+        - 내용: %s
+        
+        === PT 내용 ===
+        %s
+
+        === 지원자 답변 전사본 ===
+        %s
+       
+        === 지원자 제출 자료 (OCR) ===
+        %s
+      
+        === 직무/채용 맥락 ===
+        %s
+        
+        # OUTPUT_FORMAT
+        - 다른 설명 없이, 반드시 아래 명시된 JSON 형식으로만 응답해야 합니다.
+        - JSON 외 다른 텍스트를 절대 출력하지 마세요.
+        
+        {
+            "modelAnswer": "(String)",
+            "feedbackSources": [
+                {
+                    "sourceType": "(String: resume|portfolio|scriptFile)",
+                    "citedContent": "(String)"
+                }
+            ]
+        }
+        **[modelAnswer 작성 규칙]**
+        - **분량**: 공백 포함 300자 이상 500자 이하
+        - **어조**: 한국어 존댓말을 사용한 자연스럽고 설득력 있는 문체
+        - **구조**: STAR 기법의 흐름이 명확히 드러나는 하나의 단락
+        
+        
+        **[feedbackSources 작성 규칙]**
+        1.  `citedContent`는 **'지원자 제출 자료 (OCR)' 원문에서 가져온 정확한 부분 문자열(exact substring)**이어야 합니다. (요약, 변경, 재구성 절대 금지)
+        2.  `citedContent`는 "이력서 내용:", "포트폴리오 내용:", "답변 스크립트 내용: " 등 **레이블을 제외한 순수 텍스트**에서만 추출해야 합니다.
+        3.  **의미 있는 내용만 인용**: 지원자의 기술, 경험, 성과와 직접적으로 관련된 내용만 인용하세요. "내용 없음", "안녕하세요" 와 같은 무의미한 내용은 절대 인용하지 마세요.
+        4.  인용할 내용이 없는 경우, `feedbackSources`는 **빈 배열 `[]`** 로 출력해야 합니다. (필드 자체를 생략하지 마세요)
+        
+        **[출력 예시]**
+        **Case 1: 인용할 내용이 있는 경우**
+            {
+                "modelAnswer": "(STAR 구조에 맞춰, 지원자의 강점과 제출 자료의 핵심 역량을 결합하여 재구성한 모범 답안...)",
+                "feedbackSources": [
+                    {
+                        "sourceType": "resume",
+                        "citedContent": "SW플랫폼/모빌리티 1 지망 도메인 Backend 개발"
+                    },
+                    {
+                        "sourceType": "portfolio",
+                        "citedContent": "팀 프로젝트에서 Spring Boot 기반 API 서버를 구축하고"
+                    }
+                ]
+            }
+
+        **Case 2: 인용할 내용이 없는 경우 (OCR 자료가 무의미할 때)**
+            {
+                "modelAnswer": "(지원자의 답변을 바탕으로 논리적으로 재구성했지만, OCR 자료에서 인용할 만한 유의미한 근거를 찾지 못한 모범 답안...)",
+                "feedbackSources": []
+            }
+        """, ptTitle, ptSituation, transcript, ocrContext, jobContext);
     }
 
     private PTProblemDto parsePtProblemResponse(String aiResponse) {
