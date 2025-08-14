@@ -116,6 +116,15 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
     console.log('📥 [PT] getFeedbackAPI Response:', feedbackResponse);
     console.log('📥 [PT] getFeedbackAPI Response Data:', feedbackResponse?.data || feedbackResponse);
     console.log('📥 [PT] getFeedbackAPI Response Result:', (feedbackResponse?.data as any)?.result || (feedbackResponse as any)?.result);
+
+    // 비디오 경로 병합: PT 응답에 비디오 경로가 없으면 일반 피드백의 비디오 경로를 보강
+    const fbResult = (feedbackResponse as any)?.result || (feedbackResponse as any)?.data?.result || {};
+    const fbVideoPath = fbResult?.videoPath || fbResult?.videoUrl;
+    const resObj = (response as any)?.result || (response as any)?.data?.result;
+    if (resObj && fbVideoPath && !resObj.videoPath) {
+      resObj.videoPath = fbVideoPath;
+      console.log('🔗 [PT] videoPath merged from getFeedbackAPI:', fbVideoPath);
+    }
   } catch (error) {
     console.error('❌ [PT] getFeedbackAPI Error:', error);
     console.error('❌ [PT] getFeedbackAPI Error Details:', {
@@ -134,8 +143,13 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
  * body: { ptUuid: string }
  */
 export const generateNextPTProblemAPI = async (ptUuid: string) => {
-  const url = '/api/interview/pt/generateQuestions';
-  const body = { ptUuid };
+  const url = '/api/interview/pt/generateProblem';
+  const rawPtUuid = (ptUuid || '').toString();
+  const sanitizedPtUuid = rawPtUuid.includes('~') ? rawPtUuid.split('~')[0].trim() : rawPtUuid.trim();
+  if (sanitizedPtUuid !== rawPtUuid) {
+    console.log('✂️ [PT] ptUuid sanitized:', { rawPtUuid, sanitizedPtUuid });
+  }
+  const body = { ptUuid: sanitizedPtUuid };
   console.log('🚀 [PT] Generate Problem Axios Request', {
     method: 'POST', url, body,
   });

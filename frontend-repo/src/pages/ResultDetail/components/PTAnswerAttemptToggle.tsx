@@ -65,22 +65,7 @@ export default function PTAnswerAttemptToggle({
 
   return (
     <div className="space-y-6">
-      {/* 답변 시도 탭 (최상단) - PT는 보통 1회차만 있지만 여러 시도 가능 */}
-      <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
-        {feedbacks.map((_, attemptIndex) => (
-          <button
-            key={attemptIndex}
-            onClick={() => setSelectedAttempt(attemptIndex)}
-            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-              selectedAttempt === attemptIndex
-                ? 'bg-white text-indigo-600 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            {attemptIndex + 1}회차
-          </button>
-        ))}
-      </div>
+      {/* 답변 시도 탭 제거 (회차 표기 숨김) */}
 
       {/* 감정 요약 - PT용으로 조정 */}
       {feedback.segments && feedback.segments.length > 0 && (
