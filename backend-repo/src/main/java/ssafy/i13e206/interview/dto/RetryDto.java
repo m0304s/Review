@@ -1,6 +1,5 @@
 package ssafy.i13e206.interview.dto;
 import ssafy.i13e206.feedback.dto.FeedbackSourceDto;
-import ssafy.i13e206.feedback.dto.ModelAnswerResult;
 
 import java.util.List;
 
@@ -12,6 +11,7 @@ public record RetryDto(
         List<SegmentDto> segments, // 문장별 분석 결과
         String modelAnswer,
 
-        List<FeedbackSourceDto> feedbackSources
+        List<FeedbackSourceDto> feedbackSources,
+        int attemptNumber
 ) {
 }
