@@ -74,7 +74,10 @@ const convertPTToFeedbackResponse = (
     message: 'success',
     result: {
       feedbackType: 'PT',
-      videoPath: presentation?.videoPath || '', // PT에도 videoPath 있음
+      videoPath: presentation?.videoPath 
+        || (ptData as any)?.videoPath 
+        || (ptData as any)?.videoUrl 
+        || '',
       segment: presentation?.segment || [],
       transcript: presentation?.transcript || '',
       expressions: presentation?.expression || [],
@@ -241,7 +244,7 @@ export default function StepByStepFeedbackPage() {
   // 단계별 제목 (PT면접은 시도 횟수 기반)
   const getStepTitle = (step: number) => {
     if (isPTInterview) {
-      return `${step + 1}회차 시도`;
+      return '';
     }
     
     switch (step) {
@@ -773,7 +776,7 @@ export default function StepByStepFeedbackPage() {
             </h3>
             <p className="text-blue-700">
               {isPTInterview ? (
-                `PT ${currentStep + 1}회차 시도에 대한 분석 결과입니다.`
+                `PT 분석 결과입니다.`
               ) : (
                 <>
                   {currentStep === 0 && "면접의 본질문에 대한 분석 결과입니다."}
@@ -807,12 +810,7 @@ export default function StepByStepFeedbackPage() {
               {/* 토글 콘텐츠 */}
               <div className="px-6 pb-6">
                 <div className="space-y-6">
-                  {/* 답변 시도 탭 (최상단) - 1회차만 표시 */}
-                  <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
-                    <button className="px-4 py-2 text-sm font-medium rounded-md bg-white text-indigo-600 shadow-sm">
-                      1회차
-                    </button>
-                  </div>
+                  {/* PT: 시도 표시 제거 */}
 
                   {/* 감정 요약 - 탭 위로 이동 */}
                   {feedbackData.result.segment && feedbackData.result.segment.length > 0 && (
@@ -899,16 +897,24 @@ export default function StepByStepFeedbackPage() {
                       // 태도분석 탭 콘텐츠
                       <div className="space-y-6">
                         {/* 영상과 감정 분석을 나란히 배치 (모든 면접 타입) */}
-                        {(feedbackData.result.videoPath || (feedbackData.result.expressions && feedbackData.result.expressions.length > 0)) && (
+                        {(() => {
+                          const videoSrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
+                          const hasEmotions = !!(feedbackData.result.expressions && feedbackData.result.expressions.length > 0);
+                          return (videoSrc || hasEmotions);
+                        })() && (
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             {/* 왼쪽: 동영상 */}
-                            {feedbackData.result.videoPath && (
+                            {(() => {
+                              const videoSrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
+                              return !!videoSrc;
+                            })() && (
                               <div>
                                 <h4 className="text-lg font-semibold text-gray-800 mb-3">답변 영상</h4>
                                 <video 
-                                  src={feedbackData.result.videoPath} 
                                   controls 
                                   className="w-full rounded-lg shadow-md"
+                                  crossOrigin="anonymous"
+                                  preload="metadata"
                                   onTimeUpdate={(e) => handleVideoTimeUpdate(e, `step-${currentStep}`)}
                                   onPlay={() => handleVideoPlay(`step-${currentStep}`)}
                                   onPause={() => handleVideoPause(`step-${currentStep}`)}
@@ -920,8 +926,16 @@ export default function StepByStepFeedbackPage() {
                                     console.error(`비디오 step-${currentStep} 로드 오류:`, e);
                                   }}
                                 >
+                                  <source src={(feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || ''} type="video/mp4" />
                                   브라우저가 비디오를 지원하지 않습니다.
                                 </video>
+                                {(() => {
+                                  const videoSrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
+                                  return videoSrc ? (
+                                    <div className="mt-2 text-sm text-gray-600">
+                                    </div>
+                                  ) : null;
+                                })()}
                               </div>
                             )}
                           
@@ -935,7 +949,8 @@ export default function StepByStepFeedbackPage() {
                                   animateEmotions={animateEmotions}
                                   onTimeClick={(time) => {
                                     // 비디오를 특정 시간으로 이동
-                                    const video = document.querySelector(`video[src="${feedbackData.result.videoPath}"]`) as HTMLVideoElement;
+                                    const vsrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
+                                    const video = vsrc ? (document.querySelector(`source[src="${vsrc}"]`)?.parentElement as HTMLVideoElement) : null;
                                     if (video) {
                                       video.currentTime = time;
                                     }
