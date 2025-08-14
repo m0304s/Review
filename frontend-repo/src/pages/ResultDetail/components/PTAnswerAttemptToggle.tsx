@@ -47,7 +47,7 @@ export default function PTAnswerAttemptToggle({
   // onTimelineClick,
   animateEmotions
 }: PTAnswerAttemptToggleProps) {
-  const [selectedAttempt, setSelectedAttempt] = useState(0);
+  const [selectedAttempt] = useState(0);
   const [selectedTab, setSelectedTab] = useState<'attitude' | 'content'>('attitude');
   const { username } = useAuthStore();
 
