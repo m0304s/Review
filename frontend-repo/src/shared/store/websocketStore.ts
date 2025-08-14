@@ -67,11 +67,26 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
     // 모든 콜백을 처리하는 통합 핸들러
     const handleAnalysisResult = (answerAttemptId: string) => {
       console.log('🎯 WebSocket Store에서 분석 결과 수신:', answerAttemptId);
+      console.log('🎯 분석 결과 타입:', typeof answerAttemptId);
+      console.log('🎯 분석 결과 원본값:', JSON.stringify(answerAttemptId));
+      
       const currentState = get();
       console.log('📋 현재 등록된 콜백 수:', currentState.callbacks.length);
+      
+      if (currentState.callbacks.length === 0) {
+        console.warn('⚠️ 등록된 콜백이 없습니다!');
+        return;
+      }
+      
       currentState.callbacks.forEach((cb, index) => {
-        console.log(`📞 콜백 ${index + 1} 호출 중...`);
-        cb(answerAttemptId);
+        console.log(`📞 콜백 ${index + 1} 호출 시작...`);
+        console.log(`📞 콜백 ${index + 1} 함수 타입:`, typeof cb);
+        try {
+          cb(answerAttemptId);
+          console.log(`✅ 콜백 ${index + 1} 호출 성공`);
+        } catch (error) {
+          console.error(`❌ 콜백 ${index + 1} 호출 실패:`, error);
+        }
       });
     };
 

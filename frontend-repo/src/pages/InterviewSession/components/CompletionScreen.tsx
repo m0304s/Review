@@ -5,6 +5,7 @@ import Header from '@/shared/layout/Header';
 import { motion } from 'framer-motion';
 import { PartyPopper, BarChart3 } from 'lucide-react';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
+import { useState, useRef } from 'react';
 
 interface CompletionScreenProps {
   resultId: string | null;
@@ -14,7 +15,9 @@ interface CompletionScreenProps {
 
 export default function CompletionScreen({ resultId, interviewType, answerAttemptIds }: CompletionScreenProps) {
   const navigate = useNavigate();
-  const { interviewInProgress, totalQuestions, completedQuestions } = useWebSocketStore();
+  const { interviewInProgress, totalQuestions, completedQuestions, connect, removeCallback } = useWebSocketStore();
+  const [ptAttemptIds, setPtAttemptIds] = useState<string[]>([]);
+  const navigatedRef = useRef(false);
 
   // 디버그: 프롭스 확인
   console.log('🔍 CompletionScreen 렌더링 - 받은 props:');
@@ -37,6 +40,108 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     }
   }, [interviewInProgress, completedQuestions, totalQuestions, answerAttemptIds.length]);
 
+  // PT: 웹소켓에서 분석완료 attemptId 수신 시 자동 이동
+  useEffect(() => {
+    if (interviewType !== 'presentation') {
+      console.log('🔍 [PT] 면접 타입이 presentation이 아님:', interviewType);
+      return;
+    }
+    
+    console.log('🔍 [PT] PT 면접 WebSocket 핸들러 등록 중...');
+    const handleRealtime = (attemptId: string) => {
+      console.log('🎯 [PT] WebSocket에서 attemptId 수신:', attemptId);
+      console.log('🎯 [PT] attemptId 타입:', typeof attemptId);
+      console.log('🎯 [PT] attemptId 길이:', attemptId?.length);
+      console.log('🎯 [PT] attemptId 원본값:', JSON.stringify(attemptId));
+      
+      if (!attemptId) {
+        console.warn('⚠️ [PT] attemptId가 비어있음');
+        return;
+      }
+      
+      console.log('📞 [PT] setPtAttemptIds 함수 호출 시작');
+      setPtAttemptIds(prev => {
+        console.log('🔄 [PT] 기존 ptAttemptIds:', prev);
+        console.log('🔄 [PT] 기존 ptAttemptIds 길이:', prev.length);
+        const isAlreadyIncluded = prev.includes(attemptId);
+        console.log('🔄 [PT] 이미 포함됨?', isAlreadyIncluded);
+        
+        if (isAlreadyIncluded) {
+          console.log('🔄 [PT] 이미 포함된 attemptId이므로 변경 없음');
+          return prev;
+        }
+        
+        const newIds = [...prev, attemptId];
+        console.log('🔄 [PT] 업데이트된 ptAttemptIds:', newIds);
+        console.log('🔄 [PT] 업데이트된 ptAttemptIds 길이:', newIds.length);
+        return newIds;
+      });
+      console.log('📞 [PT] setPtAttemptIds 함수 호출 완료');
+    };
+    
+    console.log('🔌 [PT] WebSocket 연결 시작...');
+    connect(handleRealtime);
+    
+    return () => {
+      console.log('🔌 [PT] WebSocket 콜백 제거');
+      removeCallback(handleRealtime);
+    };
+  }, [interviewType, connect, removeCallback]);
+
+  // PT attemptIds 상태 변화 감지
+  useEffect(() => {
+    console.log('🔄 [PT] ptAttemptIds 상태 변화 감지:', ptAttemptIds);
+    console.log('🔄 [PT] ptAttemptIds 길이:', ptAttemptIds.length);
+    if (ptAttemptIds.length > 0) {
+      console.log('🎉 [PT] ptAttemptIds에 데이터가 추가됨! 자동 이동 조건 확인...');
+    }
+  }, [ptAttemptIds]);
+
+  useEffect(() => {
+    if (interviewType !== 'presentation') return;
+    if (!resultId) return;
+    if (ptAttemptIds.length === 0) return;
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
+    // WS에서 받은 첫 attempt UUID (형식: ptUuid~attemptNumber)
+    const attemptUuid = ptAttemptIds[0];
+    // attemptNumber는 웹소켓의 attemptUuid에서 추출
+    const attemptNumber = (() => {
+      if (typeof attemptUuid === 'string' && attemptUuid.includes('~')) {
+        const part = attemptUuid.split('~')[1];
+        const n = parseInt(part, 10);
+        return Number.isNaN(n) ? 1 : n + 1; // 빈 접미사: 1회, '~1': 2회
+      }
+      return 1;
+    })();
+    // 총 세트 수(sessionStorage 저장) 전달
+    let totalSets = 0;
+    try {
+      const raw = sessionStorage.getItem(`REVIEW_SESSION_${resultId}`);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+          totalSets = saved.totalInterviewSets;
+        }
+      }
+    } catch {}
+    // 현재 세트 인덱스(세션 저장), 기본 1
+    let currentSet = 1;
+    try {
+      const v = sessionStorage.getItem(`REVIEW_PT_SET_INDEX_${resultId}`);
+      const n = v ? parseInt(v, 10) : 1;
+      currentSet = Number.isNaN(n) ? 1 : n;
+    } catch {}
+
+    // PT 면접도 StepByStepFeedbackPage로 이동하도록 수정
+    const targetUrl = `/results/${resultId}/feedback?step=0&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}&attempt=${attemptNumber}`;
+    if (totalSets > 0) {
+      navigate(`${targetUrl}&count=${totalSets}&set=${currentSet}`);
+    } else {
+      navigate(targetUrl);
+    }
+  }, [interviewType, resultId, ptAttemptIds, navigate]);
+
   const interviewTypeMap: Record<string, string> = {
     behavioral: '인성',
     tech: '직무',
@@ -50,26 +155,73 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     console.log('  - answerAttemptIds:', answerAttemptIds);
     console.log('  - answerAttemptIds.length:', answerAttemptIds?.length);
     
-    if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
+    const mergedIds = interviewType === 'presentation' && ptAttemptIds.length > 0 ? ptAttemptIds : answerAttemptIds;
+    if (resultId && mergedIds && mergedIds.length > 0) {
       // answerAttemptIds를 URL 파라미터로 전달
-      const attemptIdsParam = answerAttemptIds.join(',');
-      // 질문 세트 수는 세션에서 저장한 totalInterviewSets를 우선 사용 (없으면 추정)
-      let totalSets = 0;
-      try {
-        const storageKey = `REVIEW_SESSION_${resultId}`;
-        const raw = sessionStorage.getItem(storageKey);
-        if (raw) {
-          const saved = JSON.parse(raw);
-          if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
-            totalSets = saved.totalInterviewSets;
+      const attemptIdsParam = mergedIds.join(',');
+      if (interviewType === 'presentation') {
+        const attemptUuid = mergedIds[0];
+        const attemptNumber = (() => {
+          if (typeof attemptUuid === 'string' && attemptUuid.includes('~')) {
+            const part = attemptUuid.split('~')[1];
+            const n = parseInt(part, 10);
+            return Number.isNaN(n) ? 1 : n + 1; // 빈 접미사: 1회, '~1': 2회
           }
+          return 1;
+        })();
+        let totalSets = 0;
+        try {
+          const raw = sessionStorage.getItem(`REVIEW_SESSION_${resultId}`);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+              totalSets = saved.totalInterviewSets;
+            }
+          }
+        } catch {}
+        // 현재 세트 인덱스(세션 저장), 기본 1
+        let currentSet = 1;
+        try {
+          const v = sessionStorage.getItem(`REVIEW_PT_SET_INDEX_${resultId}`);
+          const n = v ? parseInt(v, 10) : 1;
+          currentSet = Number.isNaN(n) ? 1 : n;
+        } catch {}
+
+        // PT 면접도 StepByStepFeedbackPage로 이동하도록 수정
+        const targetUrl = `/results/${resultId}/feedback?step=0&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}&attempt=${attemptNumber}`;
+        if (totalSets > 0) {
+          navigate(`${targetUrl}&count=${totalSets}&set=${currentSet}`);
+        } else {
+          navigate(targetUrl);
         }
-      } catch (e) {}
-      const setCount = totalSets > 0 ? totalSets : Math.ceil(answerAttemptIds.length / 3);
-      const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
-      console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
-      console.log('  → 질문 세트 수:', setCount, '총 질문 수:', answerAttemptIds.length);
-      navigate(targetUrl);
+      } else {
+        // 질문 세트 수는 세션에서 저장한 totalInterviewSets를 우선 사용 (없으면 추정)
+        let totalSets = 0;
+        try {
+          const storageKey = `REVIEW_SESSION_${resultId}`;
+          const raw = sessionStorage.getItem(storageKey);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
+              totalSets = saved.totalInterviewSets;
+            }
+          }
+        } catch (e) {}
+        const setCount = totalSets > 0 ? totalSets : Math.ceil(answerAttemptIds.length / 3);
+        
+        // PT 면접인 경우 pt 관련 파라미터 추가
+        if (interviewType === 'presentation' && mergedIds.length > 0) {
+          const attemptUuid = mergedIds[0];
+          const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}`;
+          console.log('  → PT StepByStepFeedbackPage로 이동:', targetUrl);
+          navigate(targetUrl);
+        } else {
+          const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}`;
+          console.log('  → StepByStepFeedbackPage로 이동:', targetUrl);
+          console.log('  → 질문 세트 수:', setCount, '총 질문 수:', answerAttemptIds.length);
+          navigate(targetUrl);
+        }
+      }
     } else if (resultId) {
       console.log('  → 기본 결과 상세 페이지로 이동:', `/results/${resultId}`);
       navigate(`/results/${resultId}`);
@@ -78,6 +230,10 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
       navigate('/results');
     }
   };
+
+  const canNavigate = !!resultId && (
+    interviewType === 'presentation' ? ptAttemptIds.length > 0 : (answerAttemptIds && answerAttemptIds.length > 0)
+  );
 
   return (
     <div className="min-h-screen w-full animated-gradient-bg">
@@ -117,22 +273,32 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
               <Button 
                 onClick={handleNavigateToResult} 
                 size="lg" 
-                disabled={!resultId || !answerAttemptIds || answerAttemptIds.length === 0}
+                disabled={!canNavigate}
               >
                 <BarChart3 className="mr-2 h-5 w-5" />
-                {!resultId 
+                {!resultId
                   ? '결과 분석 중...'
-                  : answerAttemptIds && answerAttemptIds.length > 0
+                  : canNavigate
                     ? '상세 결과 보기'
-                    : 'AI 피드백 분석 중...'
-                }
+                    : 'AI 피드백 분석 중...'}
               </Button>
               
-              {/* 피드백 수집 상태 표시 */}
-              {resultId && answerAttemptIds && (
+              {/* 피드백 수집 상태 표시 (PT는 WS로 수신된 개수 사용) */}
+              {resultId && (
                 <div className="mt-4 text-sm text-gray-600">
-                  <p>AI 피드백 수집: {answerAttemptIds.length}개 완료</p>
-                  {answerAttemptIds.length > 0 && (
+                  {(() => {
+                    const collectedCount = interviewType === 'presentation' ? ptAttemptIds.length : (answerAttemptIds?.length || 0);
+                    return (
+                      <>
+                        <p>AI 피드백 수집: {collectedCount}개 완료</p>
+                        {collectedCount > 0 && (
+                          <p className="text-green-600 mt-1">✅ 각 질문별 상세 피드백을 확인할 수 있습니다!</p>
+                        )}
+                      </>
+                    );
+                  })()}
+                  {/* 기존 표시 유지 (조건부 메시지) */}
+                  {((interviewType !== 'presentation' && (answerAttemptIds?.length || 0) > 0) || (interviewType === 'presentation' && ptAttemptIds.length > 0)) && (
                     <p className="text-green-600 mt-1">✅ 각 질문별 상세 피드백을 확인할 수 있습니다!</p>
                   )}
                 </div>

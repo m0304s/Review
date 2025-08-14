@@ -144,3 +144,43 @@ export interface UnifiedInterviewResponse {
 
 // 필터링을 위한 타입
 export type FilterType = 'all' | 'tech' | 'behavioral' | 'pt';
+
+// PT 면접 API 응답 타입 (task.md 기준)
+export interface PTRetryData {
+  videoUrl: string;
+  intent: string;
+  expressions: Expression[];
+  transcript: string;
+  segments: Segment[];
+  modelAnswer: string;
+  feedbackSources: any[];
+}
+
+export interface PTInterview {
+  title: string;
+  situation: string;
+  enterpriseName: string;
+  position: string;
+  interviewType: 'PT';
+  createdAt: string;
+  time: string;
+  questionCount: number;
+  retry: PTRetryData[];
+  questions: any[];
+}
+
+export interface PTInterviewResponse {
+  status: number;
+  message: string;
+  result: {
+    interviewUuid: string;
+    enterpriseName: string;
+    position: string;
+    interviewType: 'PT';
+    createdAt: string;
+    duration: string;
+    ptInterviews: PTInterview[];
+    questionCount: number;
+    questions: any[];
+  };
+}

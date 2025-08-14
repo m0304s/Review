@@ -84,3 +84,65 @@ export const getFeedbackAPI = async (answerAttemptId: string) => {
   
   return response;
 };
+
+/**
+ * PT 피드백 조회 API
+ * body: { ptAnswerAttemptUuid: string; attemptNumber: number }
+ */
+export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumber = 1) => {
+  const url = '/api/feedback/pt';
+  const body = { ptAnswerAttemptUuid, attemptNumber };
+  console.log('🚀 [PT] getPTFeedbackAPI Request', {
+    method: 'POST',
+    url,
+    body,
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  
+  const response = await apiClient.post(url, body, {
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  
+  console.log('📥 [PT] getPTFeedbackAPI Response:', response);
+  console.log('📥 [PT] getPTFeedbackAPI Response Data:', response?.data || response);
+  console.log('📥 [PT] getPTFeedbackAPI Response Result:', (response?.data as any)?.result || (response as any)?.result);
+  
+  // getFeedbackAPI 호출 추가
+  try {
+    console.log('🚀 [PT] Calling getFeedbackAPI for ptAnswerAttemptUuid:', ptAnswerAttemptUuid);
+    const feedbackResponse = await getFeedbackAPI(ptAnswerAttemptUuid);
+    console.log('📥 [PT] getFeedbackAPI Response:', feedbackResponse);
+    console.log('📥 [PT] getFeedbackAPI Response Data:', feedbackResponse?.data || feedbackResponse);
+    console.log('📥 [PT] getFeedbackAPI Response Result:', (feedbackResponse?.data as any)?.result || (feedbackResponse as any)?.result);
+  } catch (error) {
+    console.error('❌ [PT] getFeedbackAPI Error:', error);
+    console.error('❌ [PT] getFeedbackAPI Error Details:', {
+      message: (error as any)?.message,
+      status: (error as any)?.response?.status,
+      statusText: (error as any)?.response?.statusText,
+      data: (error as any)?.response?.data
+    });
+  }
+  
+  return response;
+};
+
+/**
+ * 다음 PT 문제 생성 API
+ * body: { ptUuid: string }
+ */
+export const generateNextPTProblemAPI = async (ptUuid: string) => {
+  const url = '/api/interview/pt/generateQuestions';
+  const body = { ptUuid };
+  console.log('🚀 [PT] Generate Problem Axios Request', {
+    method: 'POST', url, body,
+  });
+  const response = await apiClient.post(url, body, {
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  console.log('📥 [PT] Generate Problem Axios Response:', response);
+  return response;
+};
