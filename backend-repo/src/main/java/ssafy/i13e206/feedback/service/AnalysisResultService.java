@@ -50,6 +50,8 @@ public class AnalysisResultService {
         String enterpriseName = null;
         String position = null;
         String modelAnswer = null;
+        String ptTitle = null;
+        String ptSituation = null;
         ModelAnswerResult modelAnswerResult = null;
 
         AnswerAttemptId attemptId = new AnswerAttemptId(sessionId, attemptNumber);
@@ -76,12 +78,13 @@ public class AnalysisResultService {
                 ptAnswerAttempt.setStatus(AttemptStatus.COMPLETED);
                 feedbackBuilder.ptAnswerAttempt(ptAnswerAttempt);
 
-                questionText = ptAnswerAttempt.getPtInterview().getTitle();
+                ptTitle = ptAnswerAttempt.getPtInterview().getTitle();
+                ptSituation = ptAnswerAttempt.getPtInterview().getSituation();
                 enterpriseName = ptAnswerAttempt.getPtInterview().getInterview().getEnterpriseName();
                 position = ptAnswerAttempt.getPtInterview().getInterview().getPosition();
                 InterviewSet interviewSet = ptAnswerAttempt.getPtInterview().getInterview().getInterviewSet();
 
-                modelAnswerResult = gmsDirectService.generateModelAnswer(questionText, request.transcript(), enterpriseName, position, interviewSet).block();
+                modelAnswerResult = gmsDirectService.generatePtModelAnswer(ptTitle, ptSituation, request.transcript(), enterpriseName, position, interviewSet).block();
             } else {
                 throw new IllegalArgumentException("Invalid recordingId: " + recordingId);
             }
