@@ -21,7 +21,7 @@ const SESSION_STORE_PREFIX = 'REVIEW_SESSION_';
 async function generateQuestionsWithRetry(interviewUuid: string) {
   try {
     const r1 = await apiClient.post(
-      '/api/interview/generateQuestions',
+      '/api/interview/generateProblem',
       { interviewUuid },
       { withCredentials: true, timeout: 60000, headers: { 'Content-Type': 'application/json' } }
     );
@@ -30,7 +30,7 @@ async function generateQuestionsWithRetry(interviewUuid: string) {
     if (err?.code === 'ECONNABORTED') {
       console.warn('[Question] 1차 타임아웃 → 재시도(90s)…');
       const r2 = await apiClient.post(
-        '/api/interview/generateQuestions',
+        '/api/interview/generateProblem',
         { interviewUuid },
         { withCredentials: true, timeout: 90000, headers: { 'Content-Type': 'application/json' } }
       );
