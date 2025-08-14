@@ -114,7 +114,10 @@ public class AnalysisResultService {
                 .modelAnswer(Objects.requireNonNull(finalModelAnswerResult).getModelAnswer())
                 .build();
 
-        List<FeedbackSource> feedbackSourceEntities = finalModelAnswerResult.getFeedbackSources().stream()
+        List<FeedbackSource> feedbackSourceEntities = Optional
+                .ofNullable(finalModelAnswerResult.getFeedbackSources())
+                .orElseGet(List::of)
+                .stream()
                 .peek(sourceDto ->
                         log.debug("변환 중인 FeedbackSource DTO -> Type: [{}], CitedContent: [{}]",
                                 sourceDto.getSourceType(), sourceDto.getCitedContent())
