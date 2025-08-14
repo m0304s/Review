@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ssafy.i13e206.feedback.dto.*;
 import ssafy.i13e206.feedback.entity.Feedback;
+import ssafy.i13e206.feedback.entity.FeedbackSource;
 import ssafy.i13e206.feedback.repository.FeedbackResultRepository; // 통합 Repository 사용
 import ssafy.i13e206.interview.dto.ExpressionDto;
 import ssafy.i13e206.interview.dto.SegmentDto;
@@ -93,6 +94,12 @@ public class FeedbackService {
 
     private FeedBackResultByAnswerAttemptId buildDtoFromAnswerAttempt(AnswerAttempt attempt) {
         Feedback feedback = Optional.ofNullable(attempt.getFeedback()).orElse(new Feedback());
+        List<FeedbackSourceDto> feedbackSourceDtos = feedback.getFeedbackSources().stream()
+                .map(source -> FeedbackSourceDto.builder()
+                        .sourceType(source.getSourceType())
+                        .citedContent(source.getCitedContent())
+                        .build())
+                .toList();
         return FeedBackResultByAnswerAttemptId.builder()
                 .feedbackType("NORMAL")
                 .question(attempt.getQuestion().getQuestion())
@@ -101,11 +108,18 @@ public class FeedbackService {
                 .transcript(feedback.getTranscript())
                 .modelAnswer(feedback.getModelAnswer())
                 .expressions(parseJsonList(feedback.getExpression(), new TypeReference<>() {}))
+                .feedbackSourceDtos(feedbackSourceDtos)
                 .build();
     }
 
     private FeedBackResultByAnswerAttemptId buildDtoFromPtAnswerAttempt(PTAnswerAttempt ptAttempt) {
         Feedback feedback = Optional.ofNullable(ptAttempt.getFeedback()).orElse(new Feedback());
+        List<FeedbackSourceDto> feedbackSourceDtos = feedback.getFeedbackSources().stream()
+                .map(source -> FeedbackSourceDto.builder()
+                        .sourceType(source.getSourceType())
+                        .citedContent(source.getCitedContent())
+                        .build())
+                .toList();
         return FeedBackResultByAnswerAttemptId.builder()
                 .feedbackType("PT")
                 .title(ptAttempt.getPtInterview().getTitle())
@@ -116,6 +130,7 @@ public class FeedbackService {
                 .transcript(feedback.getTranscript())
                 .modelAnswer(feedback.getModelAnswer())
                 .expressions(parseJsonList(feedback.getExpression(), new TypeReference<>() {}))
+                .feedbackSourceDtos(feedbackSourceDtos)
                 .build();
     }
 

@@ -1,6 +1,7 @@
 package ssafy.i13e206.feedback.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Builder;
 import ssafy.i13e206.interview.dto.ExpressionDto;
 import ssafy.i13e206.interview.dto.SegmentDto;
 
@@ -17,8 +18,10 @@ public record FeedBackResultByAnswerAttemptId(
         String question,
         String whiteboard,
         String title,
-        String situation
+        String situation,
+        List<FeedbackSourceDto> feedbackSources
 ) {
+
 
     public static class Builder {
         private String feedbackType;
@@ -31,6 +34,7 @@ public record FeedBackResultByAnswerAttemptId(
         private String whiteboard;
         private String title;
         private String situation;
+        private List<FeedbackSourceDto> feedbackSources;
 
         public Builder feedbackType(String feedbackType) {
             this.feedbackType = feedbackType;
@@ -82,10 +86,15 @@ public record FeedBackResultByAnswerAttemptId(
             return this;
         }
 
+        public Builder feedbackSourceDtos(List<FeedbackSourceDto> feedbackSourceDtos) {
+            this.feedbackSources = feedbackSourceDtos;
+            return this;
+        }
+
         public FeedBackResultByAnswerAttemptId build() {
             return new FeedBackResultByAnswerAttemptId(
                     feedbackType, videoPath, segment, transcript, modelAnswer,
-                    expressions, question, whiteboard, title, situation
+                    expressions, question, whiteboard, title, situation, feedbackSources
             );
         }
     }
