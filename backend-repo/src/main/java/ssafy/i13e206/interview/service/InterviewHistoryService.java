@@ -75,18 +75,19 @@ public class InterviewHistoryService {
                         .map(q -> new QuestionDto(q.getQuestionNumber(), q.getQuestion(), Collections.emptyList()))
                         .collect(Collectors.toList());
 
-                return new PTInterviewDetailResponseDto(
-                        pt.getTitle(),
-                        pt.getSituation(),
-                        interview.getEnterpriseName(),
-                        interview.getPosition(),
-                        interview.getInterviewType(),
-                        pt.getCreatedAt(),
-                        calculateDuration(interview.getCreatedAt(), interview.getFinishedAt()),
-                        ptQuestions.size(),
-                        ptRetries,
-                        ptQuestions
-                );
+                return PTInterviewDetailResponseDto.builder()
+                        .title(pt.getTitle())
+                        .situation(pt.getSituation())
+                        .enterpriseName(interview.getEnterpriseName())
+                        .position(interview.getPosition())
+                        .interviewType(interview.getInterviewType())
+                        .createdAt(pt.getCreatedAt())
+                        .time(calculateDuration(interview.getCreatedAt(), interview.getFinishedAt()))
+                        .questionCount(ptQuestions.size())
+                        .retryCount(ptRetries.size())
+                        .retry(ptRetries)
+                        .questions(ptQuestions)
+                        .build();
             }).collect(Collectors.toList());
 
             responseBuilder.ptInterviews(ptDetails);
@@ -168,7 +169,8 @@ public class InterviewHistoryService {
                     "",
                     Collections.emptyList(),
                     "",
-                    Collections.emptyList()
+                    Collections.emptyList(),
+                    attempt.getId().getAttemptNumber()
             );
         }
 
@@ -179,7 +181,8 @@ public class InterviewHistoryService {
                 feedback.getTranscript(),
                 parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}),
                 feedback.getModelAnswer(),                       // String
-                mapFeedbackSources(feedback.getFeedbackSources())
+                mapFeedbackSources(feedback.getFeedbackSources()),
+                attempt.getId().getAttemptNumber()
         );
     }
 
@@ -190,7 +193,8 @@ public class InterviewHistoryService {
 
         if (feedback == null) {
             return new RetryDto(attempt.getVideoPath(), ptInterview.getTitle(),
-                    Collections.emptyList(), "", Collections.emptyList(),"", Collections.emptyList());
+                    Collections.emptyList(), "", Collections.emptyList(),"", Collections.emptyList(),
+                    attempt.getId().getAttemptNumber());
         }
 
         return new RetryDto(
@@ -200,7 +204,8 @@ public class InterviewHistoryService {
                 feedback.getTranscript(),
                 parseJsonList(feedback.getSegment(), new TypeReference<List<SegmentDto>>() {}),
                 feedback.getModelAnswer(),
-                mapFeedbackSources(feedback.getFeedbackSources())
+                mapFeedbackSources(feedback.getFeedbackSources()),
+                attempt.getId().getAttemptNumber()
         );
     }
 

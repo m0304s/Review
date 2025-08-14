@@ -168,25 +168,13 @@ public class InterviewService {
             throw new IllegalArgumentException("PT 면접이 아닙니다.");
         }
 
-        PTProblemDto ptProblem = gmsDirectService.generatePtProblem(interview.getInterviewSet()).block();
-        if (ptProblem == null) {
-            throw new RuntimeException("AI로부터 PT 문제를 생성하는 데 실패했습니다.");
-        }
-
-        PTInterview newPtInterview = PTInterview.builder()
-                .ptUuid(UUID.randomUUID().toString())
-                .interview(interview)
-                .title(ptProblem.getTitle())
-                .situation(ptProblem.getSituation())
-                .createdAt(LocalDateTime.now())
-                .build();
-        ptInterviewRepository.save(newPtInterview);
-
+        // 기존 PTInterview를 재사용하여 질문을 생성/재시작하는 용도.
+        // 새로운 PTInterview를 생성하지 않고 동일 PT 시나리오에 리트라이가 묶이도록 유지
         return InterviewStartResponseDto.builder()
                 .interviewUuid(interview.getInterviewUuid())
-                .questionUuid(newPtInterview.getPtUuid())
-                .title(newPtInterview.getTitle())
-                .situation(newPtInterview.getSituation())
+                .questionUuid(ptInterview.getPtUuid())
+                .title(ptInterview.getTitle())
+                .situation(ptInterview.getSituation())
                 .build();
     }
 
@@ -341,22 +329,26 @@ public class InterviewService {
             throw new IllegalArgumentException("PT 면접이 아닙니다.");
         }
 
-        // recruit/company 기반으로 PT 문제 생성
+        // recruit/company 기반으로 새로운 PT 문제 생성 → 새로운 PTInterview 엔티티 발급 (새 ptUuid)
         PTProblemDto ptProblem = gmsDirectService.generatePtProblem(interview.getInterviewSet()).block();
         if (ptProblem == null) {
             throw new RuntimeException("AI로부터 PT 문제를 생성하는 데 실패했습니다.");
         }
 
-        // 저장
-        ptInterview.setTitle(ptProblem.getTitle());
-        ptInterview.setSituation(ptProblem.getSituation());
-        ptInterviewRepository.save(ptInterview);
+        PTInterview newPtInterview = PTInterview.builder()
+                .ptUuid(UUID.randomUUID().toString())
+                .interview(interview)
+                .title(ptProblem.getTitle())
+                .situation(ptProblem.getSituation())
+                .createdAt(LocalDateTime.now())
+                .build();
+        ptInterviewRepository.save(newPtInterview);
 
         return InterviewStartResponseDto.builder()
                 .interviewUuid(interview.getInterviewUuid())
-                .questionUuid(ptInterview.getPtUuid())
-                .title(ptInterview.getTitle())
-                .situation(ptInterview.getSituation())
+                .questionUuid(newPtInterview.getPtUuid())
+                .title(newPtInterview.getTitle())
+                .situation(newPtInterview.getSituation())
                 .build();
     }
 }
