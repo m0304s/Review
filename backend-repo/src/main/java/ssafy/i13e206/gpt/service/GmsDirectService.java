@@ -453,7 +453,7 @@ public class GmsDirectService {
         **[modelAnswer 작성 규칙]**
         - **분량**: 공백 포함 300자 이상 500자 이하
         - **어조**: 한국어 존댓말을 사용한 자연스럽고 설득력 있는 문체
-        - **구조**: STAR 기법의 흐름이 명확히 드러나는 하나의 단락
+        - **구조**: **[서론: 문제 정의] - [본론: 해결 방안 및 근거] - [결론: 기대 효과 및 기여]**의 흐름이 명확히 드러나는 하나의 단락
         
         
         **[feedbackSources 작성 규칙]**
@@ -463,26 +463,17 @@ public class GmsDirectService {
         4.  인용할 내용이 없는 경우, `feedbackSources`는 **빈 배열 `[]`** 로 출력해야 합니다. (필드 자체를 생략하지 마세요)
         
         **[출력 예시]**
-        **Case 1: 인용할 내용이 있는 경우**
-            {
-                "modelAnswer": "(STAR 구조에 맞춰, 지원자의 강점과 제출 자료의 핵심 역량을 결합하여 재구성한 모범 답안...)",
-                "feedbackSources": [
-                    {
-                        "sourceType": "resume",
-                        "citedContent": "SW플랫폼/모빌리티 1 지망 도메인 Backend 개발"
-                    },
-                    {
-                        "sourceType": "portfolio",
-                        "citedContent": "팀 프로젝트에서 Spring Boot 기반 API 서버를 구축하고"
-                    }
-                ]
-            }
-
-        **Case 2: 인용할 내용이 없는 경우 (OCR 자료가 무의미할 때)**
-            {
-                "modelAnswer": "(지원자의 답변을 바탕으로 논리적으로 재구성했지만, OCR 자료에서 인용할 만한 유의미한 근거를 찾지 못한 모범 답안...)",
-                "feedbackSources": []
-            }
+            "modelAnswer": "(서론-본론-결론 구조에 맞춰, 지원자의 아이디어와 제출 자료의 핵심 역량을 결합하여 재구성한 논리적인 발표 답변...)",
+            "feedbackSources": [
+                {
+                    "sourceType": "resume",
+                    "citedContent": "SW플랫폼/모빌리티 1 지망 도메인 Backend 개발"
+                },
+                {
+                    "sourceType": "portfolio",
+                    "citedContent": "팀 프로젝트에서 Spring Boot 기반 API 서버를 구축하고"
+                }
+            ]
         """, ptTitle, ptSituation, transcript, ocrContext, jobContext);
     }
 
