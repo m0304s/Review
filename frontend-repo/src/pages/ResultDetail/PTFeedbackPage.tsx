@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
+import Button from '@/shared/components/Button';
+import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import { getPTFeedbackAPI } from '@/shared/api/results';
+import { ChevronLeft, ArrowRight } from 'lucide-react';
 
 type PTExpressionPoint = { second: number; expression: string };
 type PTSegment = { start: number; end: number; text: string; intent: string };
@@ -157,88 +160,205 @@ export default function PTFeedbackPage() {
     else navigate('/results');
   };
 
+  // 조건부 렌더링을 Hook 실행 후에 처리
+  if (loading) {
+    return (
+      <>
+        <Header />
+        <ResultDetailSkeleton />
+        <Footer />
+      </>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex justify-center items-center h-screen bg-red-50">
+        <p className="text-xl text-red-600">오류가 발생했습니다: {error}</p>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="flex flex-col justify-center items-center h-screen bg-gray-50">
+        <p className="text-xl text-gray-500 mb-4">해당 PT 면접 결과를 찾을 수 없습니다.</p>
+        <div className="flex space-x-3">
+          <button
+            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+            onClick={() => navigate('/results')}
+          >
+            결과 목록으로 이동
+          </button>
+          <button
+            className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400"
+            onClick={() => navigate('/')}
+          >
+            메인으로 이동
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-4xl px-4 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-xl font-semibold">PT 피드백</h1>
+      <main className="max-w-4xl mx-auto px-4 py-8">
+        {/* 헤더 */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">PT 면접 결과 상세 분석</h1>
+          <p className="text-gray-600">AI가 분석한 PT 발표 상세 결과표입니다.</p>
+        </div>
+
+        {/* 면접 기본 정보 */}
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <p className="text-sm text-gray-600">면접 ID</p>
+              <p className="text-lg font-semibold">{data.interviewUuid}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">면접 유형</p>
+              <p className="text-lg font-semibold">PT 발표</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">현재 세트</p>
+              <p className="text-lg font-semibold">{currentSet} / {totalSets}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">시도 횟수</p>
+              <p className="text-lg font-semibold">{attemptNumber}회</p>
+            </div>
+          </div>
+          
+          {/* PT 주제 정보 */}
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <div className="space-y-2">
+              <div>
+                <p className="text-sm text-gray-600">PT 제목</p>
+                <p className="text-lg font-semibold">{data.ptTitle}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600">PT 상황</p>
+                <p className="text-gray-700 whitespace-pre-wrap">{data.ptSituation}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PT 피드백 상세 분석 */}
+        {Array.isArray(data.presentationFeedbacks) && data.presentationFeedbacks.length > 0 && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-bold text-gray-800">PT 발표 상세 분석</h2>
+              <span className="text-sm text-gray-600">
+                총 {data.presentationFeedbacks.length}개 시도
+              </span>
+            </div>
+            
+            <div className="space-y-4">
+              {data.presentationFeedbacks.map((pf, idx) => (
+                <div key={pf.feedbackUuid || idx} className="bg-white rounded-lg shadow-lg p-6">
+                  <div className="mb-4 pb-4 border-b border-gray-200">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      시도 {pf.attemptNumber}
+                    </h3>
+                    {pf.ptAnswerAttemptUuid && (
+                      <div className="text-sm text-gray-500">
+                        답변 ID: {pf.ptAnswerAttemptUuid}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 전사 내용 */}
+                  {pf.transcript && (
+                    <div className="mb-6">
+                      <h4 className="text-lg font-semibold text-gray-900 mb-3">발표 전사</h4>
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">{pf.transcript}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 세그먼트 분석 */}
+                  <div className="mb-6">
+                    <h4 className="text-lg font-semibold text-gray-900 mb-3">발표 구간 분석</h4>
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                      {Array.isArray(pf.segment) && pf.segment.length > 0 ? (
+                        <div className="space-y-2">
+                          {pf.segment.map((s, i) => (
+                            <div key={`${s.start}-${s.end}-${i}`} className="flex items-start space-x-3 p-3 bg-white rounded border">
+                              <div className="flex-shrink-0">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                  {s.start.toFixed(1)}s - {s.end.toFixed(1)}s
+                                </span>
+                              </div>
+                              <div className="flex-1">
+                                <p className="text-sm text-gray-800 mb-1">{s.text}</p>
+                                <span className="inline-flex items-center px-2 py-1 rounded text-xs bg-green-100 text-green-800">
+                                  {s.intent}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-500">구간 분석 데이터가 없습니다.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 감정 타임라인 */}
+                  <div>
+                    <h4 className="text-lg font-semibold text-gray-900 mb-3">감정 타임라인</h4>
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                      {Array.isArray(pf.expression) && pf.expression.length > 0 ? (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                          {pf.expression.map((ex, i) => (
+                            <div key={`${ex.second}-${i}`} className="flex items-center space-x-2 p-2 bg-white rounded border">
+                              <span className="text-xs font-medium text-amber-700 min-w-[40px]">
+                                {ex.second}s
+                              </span>
+                              <span className="text-sm text-gray-800 flex-1">
+                                {ex.expression}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-500">감정 분석 데이터가 없습니다.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 네비게이션 버튼 */}
+        <div className="mt-8 flex justify-between items-center">
+          <Button variant="outline" onClick={handleGoBack} className="flex items-center">
+            <ChevronLeft className="w-4 h-4 mr-2" />
+            목록으로
+          </Button>
+          
           <div className="flex items-center space-x-2">
             {isLastSet && (
-              <button
+              <Button
                 onClick={() => {
                   const targetId = data?.interviewUuid || interviewUuid;
                   if (targetId) navigate(`/results/${targetId}`);
                 }}
-                className="rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
+                className="flex items-center"
               >
                 질문 결과 확인
-              </button>
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
             )}
-            <button onClick={handleGoBack} className="rounded bg-gray-100 px-3 py-1 text-sm">목록으로</button>
           </div>
         </div>
-        {loading && (
-          <div className="text-gray-600">불러오는 중...</div>
-        )}
-        {!loading && error && (
-          <div className="text-red-500">{error}</div>
-        )}
-        {!loading && !error && data && (
-          <section className="space-y-6">
-            <div className="space-y-2">
-              <div className="text-sm text-gray-500">면접 ID: {data.interviewUuid}</div>
-              <h2 className="text-lg font-bold">{data.ptTitle}</h2>
-              <p className="whitespace-pre-wrap text-gray-800">{data.ptSituation}</p>
-            </div>
-
-            {Array.isArray(data.presentationFeedbacks) && data.presentationFeedbacks.length > 0 && (
-              <div className="space-y-4">
-                {data.presentationFeedbacks.map((pf, idx) => (
-                  <div key={pf.feedbackUuid || idx} className="rounded border p-4">
-                    <div className="mb-2 text-sm text-gray-600">
-                      시도 횟수: {pf.attemptNumber} / answerAttemptUuid: {pf.ptAnswerAttemptUuid}
-                    </div>
-                    <div className="mb-2">
-                      <div className="text-sm font-medium">전사</div>
-                      <div className="whitespace-pre-wrap text-gray-800">{pf.transcript || '-'}</div>
-                    </div>
-
-                    <div className="mb-2">
-                      <div className="text-sm font-medium">세그먼트</div>
-                      <ul className="list-disc space-y-1 pl-5">
-                        {Array.isArray(pf.segment) && pf.segment.length > 0 ? (
-                          pf.segment.map((s, i) => (
-                            <li key={`${s.start}-${s.end}-${i}`} className="text-sm text-gray-800">
-                              [{s.start.toFixed(2)}s ~ {s.end.toFixed(2)}s] {s.text} ({s.intent})
-                            </li>
-                          ))
-                        ) : (
-                          <li className="text-sm text-gray-500">세그먼트 없음</li>
-                        )}
-                      </ul>
-                    </div>
-
-                    <div>
-                      <div className="text-sm font-medium">감정 타임라인</div>
-                      <ul className="grid grid-cols-2 gap-2 pl-5">
-                        {Array.isArray(pf.expression) && pf.expression.length > 0 ? (
-                          pf.expression.map((ex, i) => (
-                            <li key={`${ex.second}-${i}`} className="text-sm text-gray-800">
-                              {ex.second}s: {ex.expression}
-                            </li>
-                          ))
-                        ) : (
-                          <li className="text-sm text-gray-500">감정 데이터 없음</li>
-                        )}
-                      </ul>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
       </main>
       <Footer />
     </>
