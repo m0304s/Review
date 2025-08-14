@@ -19,7 +19,7 @@ public record FeedBackResultByAnswerAttemptId(
         String whiteboard,
         String title,
         String situation,
-        List<FeedbackSourceDto> feedbackSourceDtos
+        List<FeedbackSourceDto> feedbackSources
 ) {
 
 
@@ -34,7 +34,7 @@ public record FeedBackResultByAnswerAttemptId(
         private String whiteboard;
         private String title;
         private String situation;
-        private List<FeedbackSourceDto> feedbackSourceDtos;
+        private List<FeedbackSourceDto> feedbackSources;
 
         public Builder feedbackType(String feedbackType) {
             this.feedbackType = feedbackType;
@@ -86,15 +86,15 @@ public record FeedBackResultByAnswerAttemptId(
             return this;
         }
 
-        public Builder feedbackSourceDtos(List<FeedbackSourceDto> situation) {
-            this.feedbackSourceDtos = feedbackSourceDtos;
+        public Builder feedbackSourceDtos(List<FeedbackSourceDto> feedbackSourceDtos) {
+            this.feedbackSources = feedbackSourceDtos;
             return this;
         }
 
         public FeedBackResultByAnswerAttemptId build() {
             return new FeedBackResultByAnswerAttemptId(
                     feedbackType, videoPath, segment, transcript, modelAnswer,
-                    expressions, question, whiteboard, title, situation, feedbackSourceDtos
+                    expressions, question, whiteboard, title, situation, feedbackSources
             );
         }
     }

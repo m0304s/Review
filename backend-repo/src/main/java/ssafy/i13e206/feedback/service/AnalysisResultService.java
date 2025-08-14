@@ -63,7 +63,7 @@ public class AnalysisResultService {
             feedbackBuilder.answerAttempt(answerAttempt);
 
             questionText = (answerAttempt.getQuestion() != null) ? answerAttempt.getQuestion().getQuestion() : null;
-            enterpriseName = answerAttempt.getQuestion().getInterview().getEnterpriseName();
+            enterpriseName =  answerAttempt.getQuestion().getInterview().getEnterpriseName();
             position = answerAttempt.getQuestion().getInterview().getPosition();
             InterviewSet interviewSet = answerAttempt.getQuestion().getInterview().getInterviewSet();
 
@@ -114,7 +114,7 @@ public class AnalysisResultService {
                 .modelAnswer(Objects.requireNonNull(finalModelAnswerResult).getModelAnswer())
                 .build();
 
-        List<FeedbackSource> feedbackSourceEntities = modelAnswerResult.getFeedbackSources().stream()
+        List<FeedbackSource> feedbackSourceEntities = finalModelAnswerResult.getFeedbackSources().stream()
                 .peek(sourceDto ->
                         log.debug("변환 중인 FeedbackSource DTO -> Type: [{}], CitedContent: [{}]",
                                 sourceDto.getSourceType(), sourceDto.getCitedContent())
@@ -129,7 +129,7 @@ public class AnalysisResultService {
         feedback.setFeedbackSources(feedbackSourceEntities);
 
         feedbackResultRepository.save(feedback);
-        feedbackSourceRepository.saveAll(feedbackSourceEntities);
+
         return finalModelAnswerResult.getModelAnswer();
     }
 }
