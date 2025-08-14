@@ -36,25 +36,9 @@ export default function ResultDetailPage() {
     enabled: !!interviewUuid,
     select: (data) => {
       const newData = { ...data };
-      if (newData && newData.interviewType === 'PT' && newData.ptInterviews && newData.ptInterviews.length > 0) {
-        const ptInterview = newData.ptInterviews[0];
-        const questions = (ptInterview.retry || []).map((retry: any, index: number) => ({
-          questionNumber: index + 1,
-          question: index === 0 ? (ptInterview.title || 'PT 발표') : `PT 발표 ${index + 1}회차`,
-          feedback: [{
-            videoUrl: retry.videoUrl,
-            intent: retry.intent,
-            expressions: retry.expressions,
-            transcript: retry.transcript,
-            segments: retry.segments,
-            modelAnswer: retry.modelAnswer,
-            feedbackSources: retry.feedbackSources,
-          }],
-        }));
-
-        newData.ptTitle = ptInterview.title;
-        newData.ptSituation = ptInterview.situation;
-        newData.questions = questions;
+      if (newData && newData.interviewType === 'PT') {
+        // PT 면접의 경우 기존 questions 데이터 사용
+        // ptTitle과 ptSituation은 이미 API에서 제공됨
       }
       return newData;
     },
