@@ -15,9 +15,25 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
   const [isSessionReady, setIsSessionReady] = useState(false);
 
   const leaveSession = useCallback(() => {
+    // 🔹 카메라·마이크 트랙 해제 로직 추가
+    console.log('publisherRef.current >>> ', publisherRef.current);
+    console.log('MediaStream >>> ', publisherRef.current?.stream?.getMediaStream());
+    
+    const mediaStream = publisherRef.current?.stream?.getMediaStream();
+
+    if (mediaStream) {
+      console.log('🔴 Stopping all tracks...');
+      mediaStream.getTracks().forEach(track => {
+        console.log(`Stopping track: ${track.kind}`);
+        track.stop()
+      });
+    }
+
+    // 🔹 OpenVidu 세션 종료 로직
     if (sessionRef.current) {
       sessionRef.current.disconnect();
     }
+    
     ovRef.current = null;
     sessionRef.current = null;
     publisherRef.current = null;

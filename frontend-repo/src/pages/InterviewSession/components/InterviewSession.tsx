@@ -660,52 +660,48 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   //   }
   // };
 
-  // ✅ 다음 질문으로 넘어가는 핸들러 수정
   const handleNextQuestion = () => {
-    if (stopRecordingMutation.isPending) return; // 중복 클릭 방지
+    if (stopRecordingMutation.isPending) return;
 
-    const processNextQuestion = () => {
-      // 현재 세트 계산 (0부터 시작)
+    const processNextQuestion = async () => {
+      // 현재 세트 계산
       const currentSet = Math.floor(currentQuestionIndex / 3);
       const isLastQuestionInSet = (currentQuestionIndex + 1) % 3 === 0;
       const isLastQuestionOverall = currentQuestionIndex >= questions.length - 1;
-      
-      if (isLastQuestionInSet && !isLastQuestionOverall) {
-        // 세트의 마지막 질문이지만 전체 마지막이 아닌 경우
-        console.log(`🎯 세트 ${currentSet + 1} 마지막 질문 완료`);
-        
-        // 대기 중인 질문별 피드백이 있는지 확인
-        const completedSetAttempts = setAnswerAttempts[currentSet];
-        if (completedSetAttempts && completedSetAttempts.length >= 1) {
-          console.log(`✅ 세트 ${currentSet + 1} 첫 번째 피드백 준비됨 (${completedSetAttempts.length}/3) - 피드백 페이지로 이동`);
-          navigateToFeedbackPage(completedSetAttempts);
-        } else {
-          console.log(`⏳ 세트 ${currentSet + 1} 피드백 대기 중 (${completedSetAttempts?.length || 0}/3) - 분석 완료 기다림`);
-          // 피드백이 준비되지 않았으면 일반 세트 피드백 모달 표시
-          setShowSetFeedback(currentSet);
+
+      // 세트 종료 시점
+      if (isLastQuestionInSet) {
+        console.log(`🎬 세트 ${currentSet + 1} 종료 - 세션 나가기`);
+        if (session) {
+          try {
+            await leaveSession(); // ✅ 세트 종료 시점 sessionLeave
+            console.log('🔌 세션 종료 완료');
+          } catch (err) {
+            console.error('세션 종료 실패:', err);
+          }
         }
-      } else {
-        // 일반적인 다음 질문으로 이동
+      }
+
+      // 다음 질문 진행
+      if (!isLastQuestionOverall) {
         dispatch({ type: 'NEXT_QUESTION' });
+      } else {
+        dispatch({ type: 'COMPLETE' });
       }
     };
 
     if (currentRecordingId) {
       stopRecordingMutation.mutate(currentRecordingId, {
         onSuccess: () => {
-          // 녹화 상태 리셋 및 다음 질문으로 이동
           dispatch({ type: 'SET_RECORDING_ID', payload: null });
           processNextQuestion();
         },
         onError: () => {
-          // 녹화 중지 실패해도 다음 질문으로 넘어가도록 처리
-          console.warn('녹화 중지에 실패했지만 다음 질문으로 진행합니다.');
           dispatch({ type: 'SET_RECORDING_ID', payload: null });
           processNextQuestion();
         }
       });
     } else {
-      // 녹화 ID가 없으면 바로 다음 질문으로
       processNextQuestion();
     }
   };
