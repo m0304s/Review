@@ -42,14 +42,60 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
 
   // PT: 웹소켓에서 분석완료 attemptId 수신 시 자동 이동
   useEffect(() => {
-    if (interviewType !== 'presentation') return;
+    if (interviewType !== 'presentation') {
+      console.log('🔍 [PT] 면접 타입이 presentation이 아님:', interviewType);
+      return;
+    }
+    
+    console.log('🔍 [PT] PT 면접 WebSocket 핸들러 등록 중...');
     const handleRealtime = (attemptId: string) => {
-      if (!attemptId) return;
-      setPtAttemptIds(prev => (prev.includes(attemptId) ? prev : [...prev, attemptId]));
+      console.log('🎯 [PT] WebSocket에서 attemptId 수신:', attemptId);
+      console.log('🎯 [PT] attemptId 타입:', typeof attemptId);
+      console.log('🎯 [PT] attemptId 길이:', attemptId?.length);
+      console.log('🎯 [PT] attemptId 원본값:', JSON.stringify(attemptId));
+      
+      if (!attemptId) {
+        console.warn('⚠️ [PT] attemptId가 비어있음');
+        return;
+      }
+      
+      console.log('📞 [PT] setPtAttemptIds 함수 호출 시작');
+      setPtAttemptIds(prev => {
+        console.log('🔄 [PT] 기존 ptAttemptIds:', prev);
+        console.log('🔄 [PT] 기존 ptAttemptIds 길이:', prev.length);
+        const isAlreadyIncluded = prev.includes(attemptId);
+        console.log('🔄 [PT] 이미 포함됨?', isAlreadyIncluded);
+        
+        if (isAlreadyIncluded) {
+          console.log('🔄 [PT] 이미 포함된 attemptId이므로 변경 없음');
+          return prev;
+        }
+        
+        const newIds = [...prev, attemptId];
+        console.log('🔄 [PT] 업데이트된 ptAttemptIds:', newIds);
+        console.log('🔄 [PT] 업데이트된 ptAttemptIds 길이:', newIds.length);
+        return newIds;
+      });
+      console.log('📞 [PT] setPtAttemptIds 함수 호출 완료');
     };
+    
+    console.log('🔌 [PT] WebSocket 연결 시작...');
     connect(handleRealtime);
-    return () => removeCallback(handleRealtime);
+    
+    return () => {
+      console.log('🔌 [PT] WebSocket 콜백 제거');
+      removeCallback(handleRealtime);
+    };
   }, [interviewType, connect, removeCallback]);
+
+  // PT attemptIds 상태 변화 감지
+  useEffect(() => {
+    console.log('🔄 [PT] ptAttemptIds 상태 변화 감지:', ptAttemptIds);
+    console.log('🔄 [PT] ptAttemptIds 길이:', ptAttemptIds.length);
+    if (ptAttemptIds.length > 0) {
+      console.log('🎉 [PT] ptAttemptIds에 데이터가 추가됨! 자동 이동 조건 확인...');
+    }
+  }, [ptAttemptIds]);
 
   useEffect(() => {
     if (interviewType !== 'presentation') return;

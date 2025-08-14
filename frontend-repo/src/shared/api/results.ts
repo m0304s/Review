@@ -107,7 +107,7 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
   
   console.log('📥 [PT] getPTFeedbackAPI Response:', response);
   console.log('📥 [PT] getPTFeedbackAPI Response Data:', response?.data || response);
-  console.log('📥 [PT] getPTFeedbackAPI Response Result:', response?.data?.result || response?.result);
+  console.log('📥 [PT] getPTFeedbackAPI Response Result:', (response?.data as any)?.result || (response as any)?.result);
   
   // getFeedbackAPI 호출 추가
   try {
@@ -115,14 +115,14 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
     const feedbackResponse = await getFeedbackAPI(ptAnswerAttemptUuid);
     console.log('📥 [PT] getFeedbackAPI Response:', feedbackResponse);
     console.log('📥 [PT] getFeedbackAPI Response Data:', feedbackResponse?.data || feedbackResponse);
-    console.log('📥 [PT] getFeedbackAPI Response Result:', feedbackResponse?.data?.result || feedbackResponse?.result);
+    console.log('📥 [PT] getFeedbackAPI Response Result:', (feedbackResponse?.data as any)?.result || (feedbackResponse as any)?.result);
   } catch (error) {
     console.error('❌ [PT] getFeedbackAPI Error:', error);
     console.error('❌ [PT] getFeedbackAPI Error Details:', {
-      message: error?.message,
-      status: error?.response?.status,
-      statusText: error?.response?.statusText,
-      data: error?.response?.data
+      message: (error as any)?.message,
+      status: (error as any)?.response?.status,
+      statusText: (error as any)?.response?.statusText,
+      data: (error as any)?.response?.data
     });
   }
   

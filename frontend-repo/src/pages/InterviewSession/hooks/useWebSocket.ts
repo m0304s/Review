@@ -88,15 +88,21 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
           `/topic/users/${userUuid}/analysis-results`,
           (message: IMessage) => {
             const result = JSON.parse(message.body);
-            console.log('📊 분석 결과 수신:', result);
+            console.log('📊 일반 분석 결과 수신:', result);
+            console.log('📊 일반 분석 결과 전체 구조:', JSON.stringify(result, null, 2));
             
-            // answerAttemptId 추출하여 콜백 호출 (recordingId도 확인)
-            const attemptId = result.answerAttemptId || result.recordingId;
+            // answerAttemptId 추출하여 콜백 호출 (다양한 필드명 체크)
+            const attemptId = result.answerAttemptId || result.recordingId || result.ptAnswerAttemptUuid || result.attemptId;
             if (attemptId && onAnalysisResult) {
-              console.log('🎯 추출된 attemptId:', attemptId);
+              console.log('🎯 일반 분석에서 추출된 attemptId:', attemptId);
+              console.log('🎯 콜백 함수 타입:', typeof onAnalysisResult);
+              console.log('🔄 [일반] onAnalysisResult 콜백 호출 시작...');
               onAnalysisResult(attemptId);
+              console.log('🔄 [일반] onAnalysisResult 콜백 호출 완료');
             } else {
-              console.warn('⚠️ answerAttemptId 또는 recordingId를 찾을 수 없습니다:', result);
+              console.warn('⚠️ 일반 분석에서 attemptId를 찾을 수 없습니다. 확인된 필드들:', Object.keys(result));
+              console.warn('⚠️ 일반 분석 전체 결과:', result);
+              console.warn('⚠️ onAnalysisResult 콜백 존재?', !!onAnalysisResult);
             }
           }
         );
@@ -107,7 +113,53 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
           (message: IMessage) => {
             const transcript = JSON.parse(message.body);
             console.log('📝 전사 결과 수신:', transcript);
+            console.log('📝 전사 결과 전체 구조:', JSON.stringify(transcript, null, 2));
             // 전사 결과는 AI 피드백 수집과 무관하므로 별도 처리 없음
+          }
+        );
+
+        // 5) PT 면접 전용 토픽 구독 시도
+        console.log('🎯 PT 전용 토픽 구독 시도...');
+        
+        // PT 피드백 분석 결과 구독
+        stompClient.subscribe(
+          `/topic/users/${userUuid}/pt-analysis-results`,
+          (message: IMessage) => {
+            const result = JSON.parse(message.body);
+            console.log('🎯 PT 전용 분석 결과 수신:', result);
+            console.log('🎯 PT 전용 분석 결과 전체 구조:', JSON.stringify(result, null, 2));
+            
+            const attemptId = result.ptAnswerAttemptUuid || result.answerAttemptId || result.recordingId || result.attemptId;
+            if (attemptId && onAnalysisResult) {
+              console.log('🎯 PT 전용 분석에서 추출된 attemptId:', attemptId);
+              console.log('🔄 [PT 전용] onAnalysisResult 콜백 호출 시작...');
+              onAnalysisResult(attemptId);
+              console.log('🔄 [PT 전용] onAnalysisResult 콜백 호출 완료');
+            } else {
+              console.warn('⚠️ PT 전용 분석에서 attemptId를 찾을 수 없습니다:', Object.keys(result));
+              console.warn('⚠️ onAnalysisResult 콜백 존재?', !!onAnalysisResult);
+            }
+          }
+        );
+
+        // PT 피드백 완료 알림 구독
+        stompClient.subscribe(
+          `/topic/users/${userUuid}/pt-feedback-completed`,
+          (message: IMessage) => {
+            const result = JSON.parse(message.body);
+            console.log('✅ PT 피드백 완료 알림 수신:', result);
+            console.log('✅ PT 피드백 완료 전체 구조:', JSON.stringify(result, null, 2));
+            
+            const attemptId = result.ptAnswerAttemptUuid || result.answerAttemptId || result.recordingId || result.attemptId;
+            if (attemptId && onAnalysisResult) {
+              console.log('✅ PT 피드백 완료에서 추출된 attemptId:', attemptId);
+              console.log('🔄 [PT 완료] onAnalysisResult 콜백 호출 시작...');
+              onAnalysisResult(attemptId);
+              console.log('🔄 [PT 완료] onAnalysisResult 콜백 호출 완료');
+            } else {
+              console.warn('⚠️ PT 완료에서 attemptId를 찾을 수 없습니다:', Object.keys(result));
+              console.warn('⚠️ onAnalysisResult 콜백 존재?', !!onAnalysisResult);
+            }
           }
         );
       } else {

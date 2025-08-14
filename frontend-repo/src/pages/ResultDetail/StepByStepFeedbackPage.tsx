@@ -1025,7 +1025,7 @@ export default function StepByStepFeedbackPage() {
                               <div className="text-gray-700">
                                 <p className="break-words whitespace-pre-wrap leading-relaxed">
                                   {/* API에서 제공되는 modelAnswer가 있으면 사용, 없으면 기본 안내 */}
-                                  {feedbackData.result.modelAnswer || (() => {
+                                  {(feedbackData.result as any).modelAnswer || (() => {
                                     // modelAnswer가 없는 경우 기본 예시 답안 구성
                                     const questionText = feedbackData.result.question || feedbackData.result.title || '이 질문';
                                     const intent = feedbackData.result.segment?.[0]?.intent || '역량과 경험';
