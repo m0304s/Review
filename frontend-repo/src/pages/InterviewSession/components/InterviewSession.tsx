@@ -17,6 +17,7 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 // import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
+import { useAuthStore } from '@/shared/store/authStore';
 import apiClient from '@/shared/api/client';
 import { getFeedbackAPI } from '@/shared/api/results';
 
@@ -161,6 +162,8 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     completeQuestion
     // endInterview
   } = useWebSocketStore();
+  
+  const { accessToken } = useAuthStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
@@ -248,30 +251,53 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     onError: (error: any) => console.error('🔥 녹화 중지 실패', error),
   });
 
-  // 페이지 이탈 시 녹화 중지 처리 (면접 종료 버튼과 동일한 로직 사용)
+  // 페이지 이탈 시 녹화 중지 처리
   useEffect(() => {
-    const handlePageLeave = () => {
-      if (currentRecordingId && !stopRecordingMutation.isPending) {
-        console.log('🚨 [페이지 이탈] 녹화 중지 요청:', currentRecordingId);
-        // handleNextQuestion과 동일한 로직 사용
-        stopRecordingMutation.mutate(currentRecordingId, {
-          onSuccess: () => {
-            dispatch({ type: 'SET_RECORDING_ID', payload: null });
-            console.log('✅ 페이지 이탈 시 녹화 중지 성공');
-          },
-          onError: () => {
-            console.error('❌ 페이지 이탈 시 녹화 중지 실패');
-          }
-        });
+    const sendRecordingStopBeacon = (recordingId: string) => {
+      // 브라우저 호환성 검사
+      if (!navigator.sendBeacon) {
+        // 폴백: 기존 방식 시도
+        if (!stopRecordingMutation.isPending) {
+          stopRecordingMutation.mutate(recordingId);
+        }
+        return;
+      }
+      
+      // Blob을 사용하여 JSON 데이터와 Content-Type 설정
+      const data = new Blob([JSON.stringify({ recordingId })], {
+        type: 'application/json'
+      });
+      
+      // sendBeacon으로 안전한 전송
+      const success = navigator.sendBeacon('/api/recordings/stop', data);
+      
+      if (success) {
+        console.log('🎬 녹화가 종료되었습니다.');
+        // 상태 즉시 업데이트 (서버 응답 대기 불필요)
+        dispatch({ type: 'SET_RECORDING_ID', payload: null });
+      } else {
+        // 폴백: 기존 방식 시도
+        if (!stopRecordingMutation.isPending) {
+          stopRecordingMutation.mutate(recordingId);
+        }
       }
     };
 
-    window.addEventListener('beforeunload', handlePageLeave);
+    const handleBeforeUnload = () => {
+      if (currentRecordingId) {
+        sendRecordingStopBeacon(currentRecordingId);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
-      window.removeEventListener('beforeunload', handlePageLeave);
-      // 컴포넌트 언마운트 시에도 동일한 로직 실행
-      handlePageLeave();
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      
+      // 컴포넌트 언마운트 시 녹화 중지 (페이지 이동 시)
+      if (currentRecordingId) {
+        sendRecordingStopBeacon(currentRecordingId);
+      }
     };
   }, [currentRecordingId, stopRecordingMutation]);
 
