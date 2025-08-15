@@ -165,6 +165,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
 
+
   const [searchParams] = useSearchParams();
   const storeKey = searchParams.get('storeKey') || '';
   const interviewUuidParam = searchParams.get('interviewUuid');
@@ -246,6 +247,33 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     },
     onError: (error: any) => console.error('🔥 녹화 중지 실패', error),
   });
+
+  // 페이지 이탈 시 녹화 중지 처리 (면접 종료 버튼과 동일한 로직 사용)
+  useEffect(() => {
+    const handlePageLeave = () => {
+      if (currentRecordingId && !stopRecordingMutation.isPending) {
+        console.log('🚨 [페이지 이탈] 녹화 중지 요청:', currentRecordingId);
+        // handleNextQuestion과 동일한 로직 사용
+        stopRecordingMutation.mutate(currentRecordingId, {
+          onSuccess: () => {
+            dispatch({ type: 'SET_RECORDING_ID', payload: null });
+            console.log('✅ 페이지 이탈 시 녹화 중지 성공');
+          },
+          onError: () => {
+            console.error('❌ 페이지 이탈 시 녹화 중지 실패');
+          }
+        });
+      }
+    };
+
+    window.addEventListener('beforeunload', handlePageLeave);
+
+    return () => {
+      window.removeEventListener('beforeunload', handlePageLeave);
+      // 컴포넌트 언마운트 시에도 동일한 로직 실행
+      handlePageLeave();
+    };
+  }, [currentRecordingId, stopRecordingMutation]);
 
   // 세션스토리지 우선 로딩
   useEffect(() => {
