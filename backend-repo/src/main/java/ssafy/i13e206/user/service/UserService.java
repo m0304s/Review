@@ -276,7 +276,9 @@ public class UserService {
 
     /** 인터뷰(iv)에 딸린 PTInterview→PTAnswerAttempt→Feedback 전부 삭제 */
     private void deletePT(Interview iv) {
-        ptInterviewRepository.findByInterview(iv).ifPresent(pt -> {
+        List<PTInterview> ptInterviews = ptInterviewRepository.findByInterview(iv);
+
+        ptInterviews.forEach(pt -> {
             ptAnswerAttemptRepository.findByPtInterview(pt).forEach(pta -> {
                 Feedback feedback = pta.getFeedback();
                 if (feedback != null) {

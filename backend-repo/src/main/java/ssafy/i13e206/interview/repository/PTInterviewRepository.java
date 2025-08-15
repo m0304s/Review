@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PTInterviewRepository extends JpaRepository<PTInterview, String> {
-    Optional<PTInterview> findByInterview(Interview interview);
+    List<PTInterview> findByInterview(Interview interview);
 
     Optional<PTInterview> findByInterview_InterviewUuid(String interviewUuid);
 
