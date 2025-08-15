@@ -249,54 +249,30 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   });
 
   // 페이지 이탈 시 녹화 중지 처리
+  const recordingIdRef = useRef<string | null>(null);
+  
+  // currentRecordingId 변경 시 ref 업데이트
   useEffect(() => {
-    const sendRecordingStopBeacon = (recordingId: string) => {
-      // 브라우저 호환성 검사
-      if (!navigator.sendBeacon) {
-        // 폴백: 기존 방식 시도
-        if (!stopRecordingMutation.isPending) {
-          stopRecordingMutation.mutate(recordingId);
-        }
-        return;
-      }
-      
-      // Blob을 사용하여 JSON 데이터와 Content-Type 설정
-      const data = new Blob([JSON.stringify({ recordingId })], {
-        type: 'application/json'
-      });
-      
-      // sendBeacon으로 안전한 전송
-      const success = navigator.sendBeacon('/api/recordings/stop', data);
-      
-      if (success) {
-        console.log('🎬 녹화가 종료되었습니다.');
-        // 상태 즉시 업데이트 (서버 응답 대기 불필요)
-        dispatch({ type: 'SET_RECORDING_ID', payload: null });
-      } else {
-        // 폴백: 기존 방식 시도
-        if (!stopRecordingMutation.isPending) {
-          stopRecordingMutation.mutate(recordingId);
-        }
-      }
-    };
-
-    const handleBeforeUnload = () => {
-      if (currentRecordingId) {
-        sendRecordingStopBeacon(currentRecordingId);
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
+    recordingIdRef.current = currentRecordingId;
+  }, [currentRecordingId]);
+  
+  useEffect(() => {
+    // 마운트 시점에만 실행, cleanup에서만 녹화 중지
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      
-      // 컴포넌트 언마운트 시 녹화 중지 (페이지 이동 시)
-      if (currentRecordingId) {
-        sendRecordingStopBeacon(currentRecordingId);
+      // 컴포넌트 언마운트 시에만 녹화 중지 (실제 페이지 이탈)
+      if (recordingIdRef.current) {
+        console.log('🎬 페이지 이탈로 인한 녹화 종료');
+        
+        // sendBeacon으로 안전한 전송
+        if (navigator.sendBeacon) {
+          const data = new Blob([JSON.stringify({ recordingId: recordingIdRef.current })], {
+            type: 'application/json'
+          });
+          navigator.sendBeacon('/api/recordings/stop', data);
+        }
       }
     };
-  }, [currentRecordingId, stopRecordingMutation]);
+  }, []); // 빈 의존성 배열로 마운트/언마운트 시에만 실행
 
   // 세션스토리지 우선 로딩
   useEffect(() => {
@@ -544,19 +520,28 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   // 세션이 성공적으로 연결되면 녹화를 시작 (중복 방지)
   useEffect(() => {
+    console.log('🔍 [녹화시작체크] session:', !!session, 'publisher:', !!publisher, 'questions:', questions.length);
+    
     if (session && publisher && questions.length > 0) {
       const sessionId = session.sessionId;
       const currentQuestion = questions[currentQuestionIndex];
       const questionId = currentQuestion?.id;
 
+      console.log('🔍 [녹화시작체크] sessionId:', sessionId, 'questionId:', questionId, 
+                  'recordingStarted:', recordingStarted[sessionId], 'currentRecordingId:', currentRecordingId);
+
       // 이미 이 세션에서 녹화를 시작했거나 현재 녹화 중이면 건너뛰기
       if (questionId && !recordingStarted[sessionId] && !currentRecordingId) {
-        console.log('🎥 녹화 시작 요청:', sessionId);
+        console.log('🎥 녹화 시작! sessionId:', sessionId, 'questionId:', questionId);
         setRecordingStarted(prev => ({ ...prev, [sessionId]: true }));
         startRecordingMutation.mutate({
-          interviewId: sessionId,
+          interviewId: sessionId, // ✅ 이 값이 OpenVidu sessionId와 일치하는지 확인 필요
         });
+      } else {
+        console.log('🔍 [녹화시작체크] 조건 미충족 - 녹화 시작하지 않음');
       }
+    } else {
+      console.log('🔍 [녹화시작체크] 필수 조건 미충족');
     }
   }, [session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId]);
 
