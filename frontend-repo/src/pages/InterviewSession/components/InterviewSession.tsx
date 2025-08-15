@@ -69,16 +69,18 @@ interface InterviewSessionProps {
 
 // ② 상태/리듀서
 interface InterviewState {
-  step: 'loading' | 'preparing' | 'answering' | 'complete';
+  step: 'loading' | 'preparing' | 'recording-prep' | 'answering' | 'complete';
   questions: ExpandedQ[]; // 전개된 질문 배열
   currentQuestionIndex: number;
   remainingTime: number;
   resultId: string | null;
   currentRecordingId: string | null; // ✅ 현재 녹화 ID 추가
+  isPreparingRecording: boolean; // ✅ 녹화 준비 중 상태 추가
 }
 
 type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
+  | { type: 'START_RECORDING_PREP' } // ✅ 녹화 준비 시작 액션 추가
   | { type: 'START_ANSWERING' }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
@@ -95,30 +97,58 @@ const TOTAL_ANSWER_TIME = 60;
 function interviewReducer(state: InterviewState, action: InterviewAction): InterviewState {
   switch (action.type) {
     case 'START_INTERVIEW':
-      return { ...state, questions: action.payload, step: 'preparing', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+      return { ...state, questions: action.payload, step: 'preparing', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null, isPreparingRecording: false };
+    case 'START_RECORDING_PREP':
+      return { ...state, step: 'recording-prep', isPreparingRecording: true };
     case 'START_ANSWERING':
-      return { ...state, step: 'answering' };
+      return { ...state, step: 'answering', isPreparingRecording: false };
     case 'NEXT_QUESTION':
       if (state.currentQuestionIndex < state.questions.length - 1) {
-        return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, step: 'preparing', remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+        const nextQuestionIndex = state.currentQuestionIndex + 1;
+        // ✅ 같은 세트 내의 꼬리질문이면 녹화ID 유지, 새로운 세트면 리셋
+        const currentSet = Math.floor(state.currentQuestionIndex / 3);
+        const nextSet = Math.floor(nextQuestionIndex / 3);
+        const shouldKeepRecording = currentSet === nextSet;
+        
+        return { 
+          ...state, 
+          currentQuestionIndex: nextQuestionIndex, 
+          step: 'preparing', 
+          remainingTime: TOTAL_ANSWER_TIME, 
+          currentRecordingId: shouldKeepRecording ? state.currentRecordingId : null, 
+          isPreparingRecording: false 
+        };
       }
       // 마지막 질문이면 complete로 이동 (세트 피드백은 별도 로직에서 처리)
-      return { ...state, step: 'complete', currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null, isPreparingRecording: false };
     case 'COMPLETE_INTERVIEW':
-      return { ...state, step: 'complete', currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null, isPreparingRecording: false };
     case 'COMPLETE':
-      return { ...state, step: 'complete', currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null, isPreparingRecording: false };
     case 'TICK':
       if (state.remainingTime > 0) {
         return { ...state, remainingTime: state.remainingTime - 1 };
       }
       // 시간이 다 되면 자동으로 다음 질문으로 (녹화 중지 로직은 핸들러에서 처리 필요)
       if (state.currentQuestionIndex < state.questions.length - 1) {
-        return { ...state, currentQuestionIndex: state.currentQuestionIndex + 1, step: 'preparing', remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+        const nextQuestionIndex = state.currentQuestionIndex + 1;
+        // ✅ 같은 세트 내의 꼬리질문이면 녹화ID 유지, 새로운 세트면 리셋
+        const currentSet = Math.floor(state.currentQuestionIndex / 3);
+        const nextSet = Math.floor(nextQuestionIndex / 3);
+        const shouldKeepRecording = currentSet === nextSet;
+        
+        return { 
+          ...state, 
+          currentQuestionIndex: nextQuestionIndex, 
+          step: 'preparing', 
+          remainingTime: TOTAL_ANSWER_TIME, 
+          currentRecordingId: shouldKeepRecording ? state.currentRecordingId : null, 
+          isPreparingRecording: false 
+        };
       }
-      return { ...state, step: 'complete', currentRecordingId: null };
+      return { ...state, step: 'complete', currentRecordingId: null, isPreparingRecording: false };
     case 'LOAD_QUESTIONS':
-      return { ...state, questions: action.payload, step: 'preparing', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+      return { ...state, questions: action.payload, step: 'preparing', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null, isPreparingRecording: false };
     case 'ADD_QUESTIONS': // ✅ 새로운 질문 추가 케이스
       return { ...state, questions: [...state.questions, ...action.payload] };
     case 'SET_RECORDING_ID': // ✅ 리듀서 로직 추가
@@ -126,7 +156,7 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
     case 'SET_RESULT_ID':
       return { ...state, resultId: action.payload };
     case 'SET_QUESTION_INDEX':
-      return { ...state, currentQuestionIndex: action.payload, step: 'preparing', remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+      return { ...state, currentQuestionIndex: action.payload, step: 'preparing', remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null, isPreparingRecording: false };
     default:
       return state;
   }
@@ -139,6 +169,7 @@ const initialState: InterviewState = {
   remainingTime: TOTAL_ANSWER_TIME,
   resultId: null,
   currentRecordingId: null, // ✅ 초기 상태 추가
+  isPreparingRecording: false, // ✅ 녹화 준비 상태 초기화
 };
 
 export default function InterviewSession({ interviewType, sessionId, initialAttemptIds }: InterviewSessionProps) {
@@ -148,7 +179,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const location = useLocation();
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
   const [answerAttemptIds, setAnswerAttemptIds] = useState<string[]>([]); // WebSocket에서 받은 answerAttemptId들
-  const [recordingStarted, setRecordingStarted] = useState<{[key: string]: boolean}>({}); // 각 세션별 녹화 시작 여부 추적
+  // ✅ recordingStarted 는 더 이상 필요하지 않음 (currentRecordingId로 대체)
   
   // 세트별 answerAttemptId 관리
   const [setAnswerAttempts, setSetAnswerAttempts] = useState<{[setIndex: number]: string[]}>({});
@@ -224,11 +255,16 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       const recordingId = data?.recordingId || data?.id; 
       if (recordingId) {
         dispatch({ type: 'SET_RECORDING_ID', payload: recordingId });
+        console.log('✨ 녹화 ID 설정 완료 - 자동 화면 전환 대기');
       } else {
         console.error('응답에서 recordingId를 찾을 수 없습니다.');
       }
     },
-    onError: (error: any) => console.error('🔥 녹화 시작 실패', error),
+    onError: (error: any) => {
+      console.error('🔥 녹화 시작 실패', error);
+      // 에러 시에도 녹화 준비 상태 해제
+      dispatch({ type: 'START_ANSWERING' });
+    },
   });
 
   // ✅ 녹화 중지 뮤테이션 추가
@@ -490,9 +526,9 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     };
   }, [questions.length, step, connectWebSocket, startInterview, totalSets, handleAnalysisResult]);
 
-  // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
+  // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성 (✅ recording-prep 단계도 포함)
   useEffect(() => {
-    if (questions.length === 0 || step !== 'answering') return;
+    if (questions.length === 0 || (step !== 'answering' && step !== 'recording-prep')) return;
 
     const currentQuestion = questions[currentQuestionIndex];
     const questionId = currentQuestion?.id?.toString();
@@ -518,32 +554,32 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     sessionManager();
   }, [currentQuestionIndex, questions, step]);
 
-  // 세션이 성공적으로 연결되면 녹화를 시작 (중복 방지)
+  // ✅ currentRecordingId 변경 시 자동 화면 전환
   useEffect(() => {
-    console.log('🔍 [녹화시작체크] session:', !!session, 'publisher:', !!publisher, 'questions:', questions.length);
-    
-    if (session && publisher && questions.length > 0) {
+    if (currentRecordingId && step === 'recording-prep') {
+      console.log('✨ 녹화 준비 완료 - answering 모드로 자동 전환');
+      dispatch({ type: 'START_ANSWERING' });
+    }
+  }, [currentRecordingId, step]);
+
+  // ✅ recording-prep 단계에서 녹화 시작 로직
+  useEffect(() => {
+    if (step === 'recording-prep' && session && publisher && questions.length > 0) {
       const sessionId = session.sessionId;
       const currentQuestion = questions[currentQuestionIndex];
       const questionId = currentQuestion?.id;
 
-      console.log('🔍 [녹화시작체크] sessionId:', sessionId, 'questionId:', questionId, 
-                  'recordingStarted:', recordingStarted[sessionId], 'currentRecordingId:', currentRecordingId);
+      console.log('🎥 recording-prep 단계에서 녹화 시작:', { sessionId, questionId, currentRecordingId });
 
-      // 이미 이 세션에서 녹화를 시작했거나 현재 녹화 중이면 건너뛰기
-      if (questionId && !recordingStarted[sessionId] && !currentRecordingId) {
-        console.log('🎥 녹화 시작! sessionId:', sessionId, 'questionId:', questionId);
-        setRecordingStarted(prev => ({ ...prev, [sessionId]: true }));
+      // 녹화가 아직 시작되지 않았고 뮤테이션이 진행 중이 아니면 녹화 시작
+      if (questionId && !currentRecordingId && !startRecordingMutation.isPending) {
+        console.log('🎥 녹화 시작 요청 - sessionId:', sessionId);
         startRecordingMutation.mutate({
-          interviewId: sessionId, // ✅ 이 값이 OpenVidu sessionId와 일치하는지 확인 필요
+          interviewId: sessionId,
         });
-      } else {
-        console.log('🔍 [녹화시작체크] 조건 미충족 - 녹화 시작하지 않음');
       }
-    } else {
-      console.log('🔍 [녹화시작체크] 필수 조건 미충족');
     }
-  }, [session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId]);
+  }, [step, session, publisher, questions.length, currentQuestionIndex, currentRecordingId]);
 
   // 타이머: answering 상태에서만 동작
   useEffect(() => {
@@ -783,10 +819,68 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
             <p className="text-2xl font-bold text-gray-800 mb-8 leading-relaxed">
               {cur.question}
             </p>
-            <Button onClick={() => dispatch({ type: 'START_ANSWERING' })} size="lg">
-              <Video className="mr-2" />
+            <Button 
+              onClick={() => dispatch({ type: 'START_RECORDING_PREP' })} 
+              size="lg"
+              className="min-w-[200px]"
+            >
+              <Video className="mr-2" size={20} />
               답변 시작
             </Button>
+          </motion.div>
+        </div>
+      );
+    }
+
+    if (step === 'recording-prep') {
+      return (
+        <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
+          <motion.div
+            key={`recording-prep-${currentQuestionIndex}`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="bg-white/90 backdrop-blur-lg p-10 rounded-2xl shadow-2xl max-w-3xl w-full"
+          >
+            <h2 className="text-sm font-semibold text-blue-600 mb-2">
+              {cur.kind === 'main' ? `질문 ${currentQuestionIndex + 1}` : `꼬리 질문 ${cur.followIndex}`}
+            </h2>
+            <p className="text-2xl font-bold text-gray-800 mb-6 leading-relaxed">
+              {cur.question}
+            </p>
+            
+            {/* 녹화 준비 상태 표시 */}
+            <div className="mb-8">
+              <Button 
+                size="lg"
+                disabled={true}
+                className="min-w-[200px] bg-gray-400 cursor-not-allowed"
+              >
+                <Loader className="mr-2 animate-spin" size={20} />
+                녹화 준비 중
+              </Button>
+            </div>
+
+            {/* 안내 메시지 */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.3, duration: 0.4 }}
+              className="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-lg"
+            >
+              <div className="flex items-center">
+                <div className="flex-shrink-0">
+                  <div className="w-5 h-5 bg-blue-400 rounded-full flex items-center justify-center">
+                    <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+                  </div>
+                </div>
+                <div className="ml-3">
+                  <p className="text-blue-800 font-medium">
+                    녹화 준비가 완료되면 자동으로 녹화가 시작됩니다
+                  </p>
+                </div>
+              </div>
+            </motion.div>
           </motion.div>
         </div>
       );
@@ -799,12 +893,27 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
           {publisher ? (
             <>
               <UserVideo streamManager={publisher} className="w-full h-full" />
+              
+              {/* 타이머 */}
               <div className="absolute top-4 left-4 bg-black/50 text-white p-3 rounded-lg shadow-lg flex items-center gap-2">
                 <Timer className="w-6 h-6" />
                 <p className="text-2xl font-mono font-bold">
                   {`${Math.floor(remainingTime / 60).toString().padStart(2, '0')}:${(remainingTime % 60).toString().padStart(2, '0')}`}
                 </p>
               </div>
+
+              {/* REC 표시 - 녹화 중일 때만 표시 */}
+              {currentRecordingId && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.3 }}
+                  className="absolute top-4 right-4 bg-red-600 text-white px-3 py-2 rounded-lg shadow-lg flex items-center gap-2"
+                >
+                  <div className="w-3 h-3 bg-red-400 rounded-full animate-pulse"></div>
+                  <span className="text-lg font-bold tracking-wider">REC</span>
+                </motion.div>
+              )}
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
