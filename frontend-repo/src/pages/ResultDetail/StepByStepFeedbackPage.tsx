@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Header from '@/shared/layout/Header';
@@ -297,11 +297,23 @@ export default function StepByStepFeedbackPage() {
     if (currentStep < dynamicAnswerAttemptIds.length - 1) {
       console.log(`🔀 [피드백페이지] 다음 단계로 이동: ${currentStep} → ${currentStep + 1}`);
       updateSearchParams(currentStep + 1);
+      
+      // 상단으로 부드럽게 스크롤
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
     } else if (!isAllQuestionsCompleted && currentStep < 2) {
       // 동적 배열이 부족하지만 더 질문이 있는 경우 (최대 3개까지)
       console.log(`>>> [StepByStep] 다음 질문 대기 중... (현재: ${currentStep + 1}/${totalInterviewSets * 3})`);
       console.log(`>>> [StepByStep] 동적 배열 길이: ${dynamicAnswerAttemptIds.length}, 이동 시도: ${currentStep + 1}`);
       updateSearchParams(currentStep + 1);
+      
+      // 상단으로 부드럽게 스크롤
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
     } else {
       console.log(`⚠️ [피드백페이지] 더 이상 이동할 수 없음: currentStep=${currentStep}, 동적배열길이=${dynamicAnswerAttemptIds.length}`);
     }
@@ -310,6 +322,12 @@ export default function StepByStepFeedbackPage() {
   const goToPreviousStep = () => {
     if (currentStep > 0) {
       updateSearchParams(currentStep - 1);
+      
+      // 상단으로 부드럽게 스크롤
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
     }
   };
 
@@ -527,14 +545,17 @@ export default function StepByStepFeedbackPage() {
     }
   }, [feedbackData, isPTInterview]);
 
-  // 현재 단계 변경 시 다음 피드백 상태 재계산 (단계 변경시만)
+  // 현재 단계 변경 시 다음 피드백 상태 재계산
   useEffect(() => {
     const nextStepAttemptId = dynamicAnswerAttemptIds[currentStep + 1];
     const isReady = !!nextStepAttemptId && !!availableFeedbacks[nextStepAttemptId];
     
-    console.log(`🔄 [피드백페이지] 단계 변경: ${currentStep}, 다음 단계 준비됨: ${isReady}`);
+    console.log(`🔄 [피드백페이지] 피드백 상태 재계산: currentStep=${currentStep}, nextStepAttemptId=${nextStepAttemptId}, isReady=${isReady}`);
+    console.log(`🔄 [피드백페이지] availableFeedbacks 키들:`, Object.keys(availableFeedbacks));
+    console.log(`🔄 [피드백페이지] dynamicAnswerAttemptIds:`, dynamicAnswerAttemptIds);
+    
     setNextFeedbackReady(isReady);
-  }, [currentStep]); // currentStep 변경시만 실행
+  }, [currentStep, availableFeedbacks, dynamicAnswerAttemptIds]); // 모든 관련 의존성 포함
 
   // WebSocket에서 실시간 피드백 받기
   const handleRealtimeFeedback = async (answerAttemptId: string) => {
@@ -593,6 +614,39 @@ export default function StepByStepFeedbackPage() {
       console.error('❌ [피드백페이지] 실시간 피드백 로드 실패:', error);
     }
   };
+
+  // 초기 피드백 로드 - URL에 있는 answerAttemptIds에 대한 피드백을 미리 시도
+  useEffect(() => {
+    if (isPTInterview || answerAttemptIds.length === 0) return;
+    
+    console.log('🔄 [피드백페이지] 초기 피드백 로드 시도:', answerAttemptIds);
+    
+    const loadInitialFeedbacks = async () => {
+      for (const attemptId of answerAttemptIds) {
+        if (availableFeedbacks[attemptId]) {
+          console.log('🔄 [피드백페이지] 이미 로드된 피드백:', attemptId);
+          continue;
+        }
+        
+        try {
+          console.log('🔄 [피드백페이지] 초기 피드백 로드 요청:', attemptId);
+          const response = await getFeedbackAPI(attemptId);
+          const feedbackData = response as unknown as FeedbackResponse;
+          
+          setAvailableFeedbacks(prev => ({
+            ...prev,
+            [attemptId]: feedbackData
+          }));
+          
+          console.log('✅ [피드백페이지] 초기 피드백 로드 완료:', attemptId);
+        } catch (error) {
+          console.log('⚠️ [피드백페이지] 초기 피드백 로드 실패 (정상 - 아직 준비되지 않음):', attemptId);
+        }
+      }
+    };
+    
+    loadInitialFeedbacks();
+  }, [answerAttemptIds, isPTInterview]); // availableFeedbacks는 의존성에서 제외 (무한 루프 방지)
 
   // WebSocket 연결 및 실시간 피드백 수신 (전역 연결 활용)
   useEffect(() => {
@@ -712,29 +766,31 @@ export default function StepByStepFeedbackPage() {
             </div>
           ) : (
             // 기존 진행 상황 (질문 단계 기반)
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center justify-between">
               {answerAttemptIds.slice(0, 3).map((_, step) => (
-                <div key={step} className="flex items-center flex-1">
-                  <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
-                    step <= currentStep 
-                      ? 'bg-blue-600 text-white' 
-                      : 'bg-gray-200 text-gray-600'
-                  }`}>
-                    {step + 1}
-                  </div>
-                  <div className="flex-1 ml-3">
-                    <p className={`text-sm font-medium ${
-                      step <= currentStep ? 'text-blue-600' : 'text-gray-500'
+                <React.Fragment key={step}>
+                  <div className="flex items-center">
+                    <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
+                      step <= currentStep 
+                        ? 'bg-blue-600 text-white' 
+                        : 'bg-gray-200 text-gray-600'
                     }`}>
-                      {getStepTitle(step)}
-                    </p>
+                      {step + 1}
+                    </div>
+                    <div className="ml-3">
+                      <p className={`text-sm font-medium whitespace-nowrap ${
+                        step <= currentStep ? 'text-blue-600' : 'text-gray-500'
+                      }`}>
+                        {getStepTitle(step)}
+                      </p>
+                    </div>
                   </div>
                   {step < Math.min(answerAttemptIds.length - 1, 2) && (
-                    <div className={`w-full h-1 mx-4 rounded ${
+                    <div className={`flex-1 h-1 mx-4 rounded ${
                       step < currentStep ? 'bg-blue-600' : 'bg-gray-200'
                     }`} />
                   )}
-                </div>
+                </React.Fragment>
               ))}
             </div>
           )}
@@ -769,9 +825,6 @@ export default function StepByStepFeedbackPage() {
               {getStepTitle(currentStep)}
               {!feedbackData && (
                 <span className="ml-2 text-sm text-orange-600">(분석 중...)</span>
-              )}
-              {!isPTInterview && nextFeedbackReady && currentStep < Math.min(answerAttemptIds.length - 1, 2) && (
-                <span className="ml-2 text-sm text-green-600">(다음 피드백 준비됨!)</span>
               )}
             </h3>
             <p className="text-blue-700">

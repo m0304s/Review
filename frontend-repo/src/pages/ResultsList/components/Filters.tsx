@@ -2,7 +2,7 @@
 import React from 'react';
 import type { InterviewType } from '@/shared/types/result';
 
-const interviewTypeOptions: InterviewType[] = ['직무', '인성', 'PT'];
+const interviewTypeOptions: InterviewType[] = ['인성', '직무', 'PT'];
 
 interface FiltersProps {
   searchTerm: string;
