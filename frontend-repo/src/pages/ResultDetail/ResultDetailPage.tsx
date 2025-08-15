@@ -464,7 +464,7 @@ export default function ResultDetailPage() {
             
             {/* 질문 네비게이션 인디케이터 */}
             <div className="flex justify-center space-x-3 mb-6">
-              {questionGroups.map((group, index) => (
+              {questionGroups.map((_, index) => (
                 <button
                   key={index}
                   onClick={() => goToQuestion(index)}
@@ -473,9 +473,9 @@ export default function ResultDetailPage() {
                       ? 'bg-blue-600 text-white shadow-md scale-105' 
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-800'
                   }`}
-                  aria-label={`질문 ${group.mainQuestion.questionNumber}로 이동`}
+                  aria-label={`질문 ${index + 1}로 이동`}
                 >
-                  Q{group.mainQuestion.questionNumber}
+                  Q{index + 1}
                 </button>
               ))}
             </div>

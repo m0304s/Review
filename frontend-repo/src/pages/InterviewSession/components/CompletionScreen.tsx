@@ -144,8 +144,11 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
 
   const interviewTypeMap: Record<string, string> = {
     behavioral: '인성',
-    tech: '직무',
+    tech: '직무', 
     presentation: 'PT',
+    TENACITY: '인성',
+    JOB: '직무',
+    PT: 'PT',
   };
   const koreanInterviewType = interviewTypeMap[interviewType] || interviewType;
 
