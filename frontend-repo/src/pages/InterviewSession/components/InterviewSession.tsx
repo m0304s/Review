@@ -17,7 +17,6 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 // import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
-import { useAuthStore } from '@/shared/store/authStore';
 import apiClient from '@/shared/api/client';
 import { getFeedbackAPI } from '@/shared/api/results';
 
@@ -162,8 +161,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     completeQuestion
     // endInterview
   } = useWebSocketStore();
-  
-  const { accessToken } = useAuthStore();
 
   const [state, dispatch] = useReducer(interviewReducer, initialState);
   const { step, questions, currentQuestionIndex, remainingTime, resultId, currentRecordingId } = state;
