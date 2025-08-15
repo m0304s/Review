@@ -235,7 +235,9 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
   };
 
   const canNavigate = !!resultId && (
-    interviewType === 'presentation' ? ptAttemptIds.length > 0 : (answerAttemptIds && answerAttemptIds.length > 0)
+    interviewType === 'presentation' 
+      ? ptAttemptIds.length > 0
+      : (answerAttemptIds && answerAttemptIds.length > 0)
   );
 
   return (

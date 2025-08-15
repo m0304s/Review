@@ -548,13 +548,21 @@ export default function StepByStepFeedbackPage() {
   // 현재 단계 변경 시 다음 피드백 상태 재계산
   useEffect(() => {
     const nextStepAttemptId = dynamicAnswerAttemptIds[currentStep + 1];
+    // 다음 질문의 attemptId가 있고, 피드백도 로드되어 있어야 준비 완료
     const isReady = !!nextStepAttemptId && !!availableFeedbacks[nextStepAttemptId];
     
-    console.log(`🔄 [피드백페이지] 피드백 상태 재계산: currentStep=${currentStep}, nextStepAttemptId=${nextStepAttemptId}, isReady=${isReady}`);
+    // 세트 내에서만 확인 (0, 1, 2 = 첫 세트)
+    const currentSetIndex = Math.floor(currentStep / 3);
+    const nextStepInSameSet = Math.floor((currentStep + 1) / 3) === currentSetIndex;
+    
+    // 같은 세트 내에서만 다음 질문 버튼 활성화 체크
+    const finalReady = nextStepInSameSet ? isReady : false;
+    
+    console.log(`🔄 [피드백페이지] 피드백 상태 재계산: currentStep=${currentStep}, nextStepAttemptId=${nextStepAttemptId}, isReady=${isReady}, finalReady=${finalReady}`);
     console.log(`🔄 [피드백페이지] availableFeedbacks 키들:`, Object.keys(availableFeedbacks));
     console.log(`🔄 [피드백페이지] dynamicAnswerAttemptIds:`, dynamicAnswerAttemptIds);
     
-    setNextFeedbackReady(isReady);
+    setNextFeedbackReady(finalReady);
   }, [currentStep, availableFeedbacks, dynamicAnswerAttemptIds]); // 모든 관련 의존성 포함
 
   // WebSocket에서 실시간 피드백 받기
@@ -1230,7 +1238,7 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                       variant={nextFeedbackReady ? "primary" : "outline"}
                       onClick={goToNextStep}
                       className={`flex items-center ${nextFeedbackReady ? 'bg-green-600 hover:bg-green-700' : ''}`}
-                      disabled={isAllQuestionsCompleted}
+                      disabled={isAllQuestionsCompleted || (!nextFeedbackReady && currentStep < 2)}
                     >
                       {isLastQuestionInSet && !isLastSet 
                         ? `다음 질문 세트 생성 (${currentSet + 2}/${totalInterviewSets})`
