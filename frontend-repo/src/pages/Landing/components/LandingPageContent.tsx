@@ -40,7 +40,7 @@ const LandingPageContent = ({ setActiveSection }: { setActiveSection: (section: 
       { id: 'hero', inView: heroInView },
       { id: 'features', inView: featuresInView },
       { id: 'how-to-0', inView: howto0InView },
-      { id: 'how-to-1', iniview: howto1InView },
+      { id: 'how-to-1', inView: howto1InView },
       { id: 'how-to-2', inView: howto2InView },
       { id: 'testimonials', inView: testimonialsInView },
       { id: 'cta-section', inView: ctaInView },

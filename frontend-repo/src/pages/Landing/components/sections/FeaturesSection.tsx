@@ -33,34 +33,41 @@ const FeaturesSection = memo(forwardRef<HTMLElement>((_, ref) => {
         viewport={{ once: true, amount: 0.5 }}
         variants={stagger}
       >
-        <div className="max-w-7xl mx-auto px-8 text-center">
-          <motion.p variants={fadeInUp} className="text-indigo-600 font-bold mb-2">
+        <div 
+          className="max-w-6xl mx-auto px-6 text-center" 
+          style={{ 
+            paddingTop: '5rem',
+            transform: 'scale(0.9)',
+            transformOrigin: 'center top'
+          }}
+        >
+          <motion.p variants={fadeInUp} className="text-indigo-600 font-bold text-base mb-3">
             맞춤형 면접 유형
           </motion.p>
-          <motion.h2 variants={fadeInUp} className="text-5xl font-bold text-gray-900 mb-12">
+          <motion.h2 variants={fadeInUp} className="text-4xl font-bold text-gray-900 mb-10">
             어떤 면접이든 Re:View와 함께
           </motion.h2>
 
           <motion.div
             variants={fadeInUp}
-            className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch"
+            className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch"
           >
             {featuresData.map((feature) => (
               <motion.button
                 variants={fadeInUp}
                 key={feature.title}
                 onClick={() => setSelectedFeature(feature)}
-                className="group bg-white p-8 rounded-xl shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-2 border-2 border-transparent hover:border-blue-500 text-left h-full flex flex-col"
+                className="group bg-white p-6 rounded-xl shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-2 border-2 border-transparent hover:border-blue-500 text-left h-full flex flex-col"
               >
-                <div className="overflow-hidden rounded-xl mb-6">
+                <div className="overflow-hidden rounded-xl mb-4">
                   <img
                     src={feature.imgSrc}
                     alt={feature.alt}
-                    className="w-full h-72 md:h-80 object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
-                <h3 className="text-3xl font-semibold mb-3">{feature.title}</h3>
-                <p className="text-gray-600 text-lg leading-relaxed flex-1">
+                <h3 className="text-xl font-semibold mb-3">{feature.title}</h3>
+                <p className="text-gray-600 text-base leading-relaxed flex-1">
                   {feature.description}
                 </p>
               </motion.button>
