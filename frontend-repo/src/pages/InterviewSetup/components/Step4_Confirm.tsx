@@ -3,10 +3,12 @@
 
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useInterviewSetupStore } from '../InterviewSetupStore';
 import Button from '@/shared/components/Button';
 import { Clock } from 'lucide-react';
 import InfoItem from './InfoItem'; // InfoItem 컴포넌트를 import
+import * as DocumentsAPI from '@/shared/api/documents';
 
 export default function Step4_Confirm() {
   const navigate = useNavigate();
@@ -21,6 +23,13 @@ export default function Step4_Confirm() {
     setQuestionCount,
     uploadInterviewFiles,
   } = useInterviewSetupStore();
+
+  // 기존 파일 목록 조회
+  const { data: documents } = useQuery({
+    queryKey: ['userDocuments'],
+    queryFn: DocumentsAPI.getUserDocumentsAPI,
+    staleTime: 5 * 60 * 1000, // 5분
+  });
 
   const interviewTypeMap: { [key: string]: string } = {
     'behavioral': '인성 면접',
@@ -76,7 +85,13 @@ export default function Step4_Confirm() {
 
   const getFileName = (docState: { file: File | null, uuid: string | null }): string | null => {
     if (docState.file) return docState.file.name;
-    if (docState.uuid) return `기존 파일 (${docState.uuid.substring(0, 8)}...)`;
+    if (docState.uuid) {
+      const selectedDoc = documents?.find(d => d.fileUuid === docState.uuid);
+      if (selectedDoc) {
+        return `${selectedDoc.company} / ${selectedDoc.job}.pdf`;
+      }
+      return `기존 파일 (${docState.uuid.substring(0, 8)}...)`;
+    }
     return '없음';
   };
 

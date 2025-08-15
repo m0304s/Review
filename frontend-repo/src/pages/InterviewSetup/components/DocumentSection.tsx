@@ -55,7 +55,7 @@ export default function DocumentSection({
       const selectedDoc = documents?.find(d => d.fileUuid === documentState.uuid);
       return (
         <div className="mt-2 text-sm text-blue-600">
-          선택된 파일: {selectedDoc?.company} - {selectedDoc?.job}.pdf (기존 파일)
+          선택된 파일: {selectedDoc?.company} / {selectedDoc?.job}.pdf (기존 파일)
         </div>
       );
     }
