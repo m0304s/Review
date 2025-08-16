@@ -174,28 +174,142 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const generatedNextRef = useRef(false);
   const generateInFlightRef = useRef(false);
   const [totalSets, setTotalSets] = useState<number>(3);
+  const [retrySetIndex, setRetrySetIndex] = useState<number | null>(null);
 
   // 재시도 진입 시 전달된 attemptIds 로그 (필요 시 추후 로직에 활용)
   useEffect(() => {
     if (initialAttemptIds && initialAttemptIds.length > 0) {
       console.log('🔁 재시도 진입 - 전달된 attemptIds:', initialAttemptIds);
+    } else {
+      // 리트라이 모드가 아니면 retrySetIndex 초기화
+      setRetrySetIndex(null);
     }
   }, [initialAttemptIds]);
 
-  // 재시도 모드인 경우, attemptIds의 피드백에서 질문 텍스트를 가져와 질문 리스트 생성 후 answering 상태로 진입
+  // 재시도 모드인 경우, SessionStorage의 원본 질문 데이터를 사용하여 질문 리스트 생성 후 answering 상태로 진입
   useEffect(() => {
     if (!isRetryMode) return;
     if (questions.length > 0 || step === 'answering') return;
-    (async () => {
+    if (!storeKey) return;
+
+    try {
+      // SessionStorage에서 원본 질문 데이터 로드
+      const raw = sessionStorage.getItem(storeKey);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
+          console.log('🔄 리트라이: SessionStorage에서 원본 질문 데이터 로드');
+          
+          // 원본 질문 데이터를 ExpandedQ 형태로 변환
+          const expanded = expandQuestions(toFullQs(saved.questions));
+          
+          // 리트라이할 세트의 질문만 필터링 (retrySetIndex에 따라 동적 선택)
+          const targetSetIndex = retrySetIndex ?? 0; // fallback to first set
+          let startQuestionIndex = targetSetIndex * 3;
+          let endQuestionIndex = startQuestionIndex + 3;
+          
+          // 세트 인덱스 경계 조건 검증 (최대 5세트)
+          const maxSets = Math.ceil(expanded.length / 3);
+          if (targetSetIndex >= maxSets) {
+            console.error(`🔄 리트라이 에러: 세트 ${targetSetIndex + 1}이 존재하지 않음 (최대 세트: ${maxSets})`);
+            console.warn('🔄 피드백 기반 로직으로 fallback');
+            loadQuestionsFromFeedback();
+            return;
+          }
+          
+          // 질문 범위 경계 조건 검증 및 자동 조정
+          if (endQuestionIndex > expanded.length) {
+            console.warn(`🔄 세트 ${targetSetIndex + 1}의 질문 범위 조정 필요 (요청: ${endQuestionIndex}, 실제: ${expanded.length})`);
+            endQuestionIndex = expanded.length;
+            startQuestionIndex = Math.max(0, endQuestionIndex - 3);
+            console.log(`🔄 범위 자동 조정: ${startQuestionIndex}-${endQuestionIndex - 1}`);
+          }
+          
+          // initialAttemptIds 배열 길이 검증 (리트라이 모드에서는 변경되지 않는 원본 배열 사용)
+          if (endQuestionIndex > initialAttemptIds!.length) {
+            console.error(`🔄 리트라이 에러: initialAttemptIds 배열 길이 부족 (필요: ${endQuestionIndex}, 실제: ${initialAttemptIds!.length})`);
+            console.warn('🔄 피드백 기반 로직으로 fallback');
+            loadQuestionsFromFeedback();
+            return;
+          }
+          
+          // 해당 세트에 해당하는 initialAttemptIds 추출 (중요: 리트라이 시에는 원본 attemptIds 사용)
+          const availableAttemptIds = initialAttemptIds!.slice(startQuestionIndex, endQuestionIndex);
+          
+          console.log(`🔄 리트라이 데이터 검증:`);
+          console.log(`  - 대상 세트: ${targetSetIndex + 1}`);
+          console.log(`  - 질문 범위: ${startQuestionIndex}-${endQuestionIndex - 1}`);
+          console.log(`  - 추출된 attemptIds:`, availableAttemptIds);
+          console.log(`  - initialAttemptIds 전체:`, initialAttemptIds!);
+          
+          // attemptIds 길이 검증
+          if (availableAttemptIds.length < 3) {
+            console.error(`🔄 리트라이 에러: 세트 ${targetSetIndex + 1}의 attemptIds 부족 (필요: 3개, 실제: ${availableAttemptIds.length}개)`);
+            console.warn('🔄 피드백 기반 로직으로 fallback');
+            loadQuestionsFromFeedback();
+            return;
+          }
+          
+          console.log(`🔄 리트라이 대상: 세트 ${targetSetIndex + 1} (질문 인덱스 ${startQuestionIndex}-${endQuestionIndex - 1})`);
+          console.log(`🔄 해당 세트 attemptIds:`, availableAttemptIds);
+          
+          const retryQuestions = expanded.slice(startQuestionIndex, endQuestionIndex).map((expandedQ, idx) => ({
+            ...expandedQ,
+            id: availableAttemptIds[idx], // 해당 세트의 올바른 attemptId로 교체하여 녹화 연동
+          }));
+          
+          console.log('🔄 리트라이 질문 구성:', retryQuestions);
+          dispatch({ type: 'LOAD_QUESTIONS', payload: retryQuestions });
+        } else {
+          console.warn('🔄 리트라이: SessionStorage에 질문 데이터 없음, 피드백에서 로드 시도');
+          // fallback: 기존 피드백 기반 로직
+          loadQuestionsFromFeedback();
+        }
+      } else {
+        console.warn('🔄 리트라이: SessionStorage 데이터 없음, 피드백에서 로드 시도');
+        // fallback: 기존 피드백 기반 로직
+        loadQuestionsFromFeedback();
+      }
+    } catch (e) {
+      console.error('🔄 리트라이: SessionStorage 로드 실패, 피드백에서 로드 시도:', e);
+      // fallback: 기존 피드백 기반 로직
+      loadQuestionsFromFeedback();
+    }
+
+    // 피드백에서 질문을 로드하는 fallback 함수 (에러 복구 강화)
+    async function loadQuestionsFromFeedback() {
       try {
-        const targetIds = initialAttemptIds!.slice(0, 3);
+        // 리트라이 세트에 맞는 targetIds 계산
+        const currentRetrySetIndex = retrySetIndex ?? 0;
+        const startIndex = currentRetrySetIndex * 3;
+        const endIndex = startIndex + 3;
+        
+        // initialAttemptIds 범위 검증
+        if (endIndex > initialAttemptIds!.length) {
+          console.error(`🔄 Fallback 에러: attemptIds 범위 초과 (요청: ${endIndex}, 실제: ${initialAttemptIds!.length})`);
+          // 최후의 수단: 첫 3개 사용
+          const fallbackIds = initialAttemptIds!.slice(0, Math.min(3, initialAttemptIds!.length));
+          const fallbackItems: ExpandedQ[] = fallbackIds.map((id, idx) => ({
+            id,
+            question: `${idx === 0 ? '본질문' : `꼬리질문 ${idx}`} (비상 복구)`,
+            kind: idx === 0 ? 'main' : 'follow',
+            parentId: idx === 0 ? undefined : fallbackIds[0],
+            followIndex: idx === 0 ? undefined : idx,
+          }));
+          dispatch({ type: 'LOAD_QUESTIONS', payload: fallbackItems });
+          return;
+        }
+        
+        const targetIds = initialAttemptIds!.slice(startIndex, endIndex);
+        console.log(`🔄 Fallback: 세트 ${currentRetrySetIndex + 1} 피드백 로드 시도`, targetIds);
+        
         const feedbacks = await Promise.all(
-          targetIds.map(async (id) => {
+          targetIds.map(async (id, idx) => {
             try {
               const res: any = await getFeedbackAPI(id);
               return res?.result || res;
             } catch (e) {
-              console.warn('피드백 로드 실패, placeholder 사용:', id, e);
+              console.warn(`피드백 로드 실패 (${idx + 1}/3):`, id, e);
               return null;
             }
           })
@@ -203,17 +317,36 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
         const items: ExpandedQ[] = targetIds.map((id, idx) => ({
           id,
-          question: feedbacks[idx]?.question || feedbacks[idx]?.title || (idx === 0 ? '본질문 (재시도)' : `꼬리질문 ${idx} (재시도)`),
+          question: feedbacks[idx]?.question || feedbacks[idx]?.title || 
+                   (idx === 0 ? `본질문 ${currentRetrySetIndex + 1} (재시도)` : `꼬리질문 ${startIndex + idx} (재시도)`),
           kind: idx === 0 ? 'main' : 'follow',
           parentId: idx === 0 ? undefined : targetIds[0],
           followIndex: idx === 0 ? undefined : idx,
         }));
+        
+        console.log(`🔄 Fallback 완료: 세트 ${currentRetrySetIndex + 1}`, items);
         dispatch({ type: 'LOAD_QUESTIONS', payload: items });
       } catch (e) {
-        console.error('재시도 질문 구성 실패:', e);
+        console.error('🔄 Fallback 완전 실패:', e);
+        // 최최후의 수단: 기본 placeholder
+        const emergencyItems: ExpandedQ[] = [
+          { id: 'emergency-1', question: '면접 질문을 불러오는 중 오류가 발생했습니다.', kind: 'main' },
+          { id: 'emergency-2', question: '잠시 후 다시 시도해주세요.', kind: 'follow', parentId: 'emergency-1', followIndex: 1 },
+          { id: 'emergency-3', question: '문제가 지속되면 관리자에게 문의하세요.', kind: 'follow', parentId: 'emergency-1', followIndex: 2 },
+        ];
+        dispatch({ type: 'LOAD_QUESTIONS', payload: emergencyItems });
       }
-    })();
-  }, [isRetryMode, initialAttemptIds, questions.length, step]);
+    }
+  }, [isRetryMode, initialAttemptIds, questions.length, step, storeKey]);
+  
+  // retrySetIndex 변경 시에만 리트라이 질문 로딩 (무한 루프 방지)
+  useEffect(() => {
+    if (!isRetryMode || retrySetIndex === null) return;
+    if (questions.length > 0) return; // 이미 질문이 로드되었으면 스킵
+    
+    console.log(`🔄 retrySetIndex 변경으로 질문 재로딩: 세트 ${retrySetIndex + 1}`);
+    // 여기서는 별도 로직 없이 위의 useEffect가 처리하도록 함
+  }, [isRetryMode, retrySetIndex, questions.length]);
 
   // ✅ 녹화 시작 뮤테이션 수정
   const startRecordingMutation = useMutation({
@@ -497,9 +630,9 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     const currentQuestion = questions[currentQuestionIndex];
     const questionId = currentQuestion?.id?.toString();
 
-    // 재시도 모드면 attemptIds로 세션 참여, 아니면 기존 questionId 사용
-    const retrySessionId = isRetryMode ? initialAttemptIds![currentQuestionIndex] : null;
-    const newSessionId = (retrySessionId || questionId)?.toString();
+    // 재시도 모드면 리트라이 질문의 ID로 세션 참여, 아니면 기존 questionId 사용
+    // 리트라이 모드에서는 questions에 이미 올바른 attemptId가 id로 설정되어 있음
+    const newSessionId = questionId?.toString();
 
     if (!newSessionId) {
       console.error(`[Error] 질문 ${currentQuestionIndex + 1}의 세션ID를 계산할 수 없습니다.`);
@@ -544,6 +677,14 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       console.log('🔍 [녹화시작체크] 필수 조건 미충족');
     }
   }, [session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId]);
+  
+  // 면접 완료 시 리트라이 상태 정리
+  useEffect(() => {
+    if (step === 'complete') {
+      console.log('🏁 면접 완료 - 리트라이 상태 정리');
+      setRetrySetIndex(null);
+    }
+  }, [step]);
 
   // 타이머: answering 상태에서만 동작
   useEffect(() => {
@@ -564,10 +705,29 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   };
 
   const handleRetrySet = () => {
-    if (showSetFeedback === null) return;
-    
-    const setIndex = showSetFeedback;
-    console.log(`🔄 세트 ${setIndex + 1} 리트라이 시작`);
+      if (showSetFeedback === null) {
+        console.error('🔄 리트라이 에러: showSetFeedback이 null입니다');
+        return;
+      }
+      
+      const setIndex = showSetFeedback;
+      console.log(`🔄 세트 ${setIndex + 1} 리트라이 시작`);
+      
+      // 세트 인덱스 유효성 검증 (최대 5세트)
+      if (setIndex < 0 || setIndex >= 5) {
+        console.error(`🔄 리트라이 에러: 잘못된 세트 인덱스 ${setIndex} (유효 범위: 0-4)`);
+        alert('잘못된 세트입니다. 다시 시도해주세요.');
+        return;
+      }
+      
+      // 현재 질문 수 기반 최대 세트 계산
+      const maxSetsBasedOnQuestions = Math.ceil(questions.length / 3);
+      if (setIndex >= maxSetsBasedOnQuestions) {
+        console.error(`🔄 리트라이 에러: 세트 ${setIndex + 1}이 현재 질문 수(${questions.length})를 초과함`);
+        alert('해당 세트의 질문이 아직 생성되지 않았습니다.');
+        return;
+      }
+      
     
     // 해당 세트의 answerAttemptIds 초기화
     setSetAnswerAttempts(prev => ({
@@ -584,14 +744,21 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       return newIds;
     });
     
-    // 해당 세트의 첫 번째 질문으로 이동
-    const targetQuestionIndex = setIndex * 3;
-    dispatch({ type: 'SET_QUESTION_INDEX', payload: targetQuestionIndex });
+    // 리트라이할 세트 인덱스 저장
+    setRetrySetIndex(setIndex);
+    
+    // 해당 세트의 첫 번째 질문으로 이동 (세트 시작 인덱스 계산)
+    const retryQuestionIndex = setIndex * 3;
+    dispatch({ type: 'SET_QUESTION_INDEX', payload: retryQuestionIndex });
+    
+    // 녹화 상태 초기화
+    setRecordingStarted({});
+    dispatch({ type: 'SET_RECORDING_ID', payload: null });
     
     // 모달 닫기
     setShowSetFeedback(null);
     
-    console.log(`🔄 세트 ${setIndex + 1} 질문 ${targetQuestionIndex + 1}로 이동`);
+    console.log(`🔄 세트 ${setIndex + 1} 리트라이 설정 완료, 질문 인덱스 0으로 초기화`);
   };
 
   // 다음 질문 세트 생성 API 호출 함수
