@@ -66,7 +66,7 @@ pipeline {
                 }
             }
         }
-        stage('Inject application.yml') {
+        stage('Inject application-prod.yml') {
             when { expression { env.ACTUAL_BRANCH in ['main-be'] } }
             steps {
                 withCredentials([file(credentialsId: 'application-prod.yml', variable: 'APP_YML')]) {
@@ -82,7 +82,7 @@ pipeline {
             }
         }
 
-        stage('Inject application-docker.yml') {
+        stage('Inject application-docker-prod.yml') {
             when { expression { env.ACTUAL_BRANCH in ['main-be'] } }
             steps {
                 withCredentials([file(credentialsId: 'application-docker-prod.yml', variable: 'APP_YML_DOCKER')]) {
