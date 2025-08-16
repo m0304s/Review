@@ -78,29 +78,45 @@ const FeaturesSection = memo(forwardRef<HTMLElement>((_, ref) => {
 
       <Modal isOpen={!!selectedFeature} onClose={() => setSelectedFeature(null)} size="5xl">
         {selectedFeature && (
-        <div className="grid md:grid-cols-2 gap-10 p-4">
-          <div className="md:col-span-1">
-            <img
-              src={selectedFeature.imgSrc}
-              alt={selectedFeature.alt}
-              className="w-full h-[450px] object-cover rounded-xl shadow-lg"
-            />
+        <div className="p-6">
+          <h2 className="text-3xl font-bold mb-8 text-center text-gray-900">{selectedFeature.modalContent.title}</h2>
+          <div className="grid md:grid-cols-2 gap-8">
+            {/* 좌측: 일반 면접 정보 */}
+            <div className="bg-gray-50 p-6 rounded-xl">
+              <h3 className="text-xl font-bold mb-3 text-blue-600">{selectedFeature.modalContent.leftContent.title}</h3>
+              <p className="text-gray-700 mb-4 leading-relaxed">{selectedFeature.modalContent.leftContent.description}</p>
+              <ul className="space-y-2">
+                {selectedFeature.modalContent.leftContent.points.map((point, index) => (
+                  <li key={index} className="flex items-start">
+                    <span className="text-blue-500 mr-2 mt-1">•</span>
+                    <span className="text-gray-700">{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            
+            {/* 우측: Re:View 특화 기능 */}
+            <div className="bg-blue-50 p-6 rounded-xl">
+              <h3 className="text-xl font-bold mb-3 text-indigo-600">{selectedFeature.modalContent.rightContent.title}</h3>
+              <p className="text-gray-700 mb-4 leading-relaxed">{selectedFeature.modalContent.rightContent.description}</p>
+              <ul className="space-y-2">
+                {selectedFeature.modalContent.rightContent.points.map((point, index) => (
+                  <li key={index} className="flex items-start">
+                    <span className="text-indigo-500 mr-2 mt-1">✓</span>
+                    <span className="text-gray-700">{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <div className="md:col-span-1 flex flex-col">
-            <h2 className="text-4xl font-bold mb-5 text-gray-900">{selectedFeature.modalContent.title}</h2>
-            <div className="space-y-4 text-lg text-gray-700 leading-relaxed">
-              {selectedFeature.modalContent.details.map((detail, index) => (
-                <p key={index}>{detail}</p>
-              ))}
-            </div>
-            <div className="mt-auto pt-6 border-t border-gray-200">
-              <button
-                onClick={() => setSelectedFeature(null)}
-                className="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition-colors w-full font-semibold text-lg"
-              >
-                닫기
-              </button>
-            </div>
+          
+          <div className="mt-8 text-center">
+            <button
+              onClick={() => setSelectedFeature(null)}
+              className="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+            >
+              닫기
+            </button>
           </div>
         </div>
         )}

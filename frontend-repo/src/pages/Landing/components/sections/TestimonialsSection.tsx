@@ -8,7 +8,11 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 
-const TestimonialsSection = memo(forwardRef<HTMLElement>((_, ref) => {
+interface TestimonialsSectionProps {
+  isNearFooter?: boolean;
+}
+
+const TestimonialsSection = memo(forwardRef<HTMLElement, TestimonialsSectionProps>(({ isNearFooter = false }, ref) => {
   return (
     <section ref={ref} id="testimonials" className="h-screen bg-gray-50 snap-start flex items-center">
       <div className="max-w-6xl mx-auto px-6 text-center">
@@ -20,7 +24,9 @@ const TestimonialsSection = memo(forwardRef<HTMLElement>((_, ref) => {
             spaceBetween={30}
             slidesPerView={1}
             loop={true}
-            autoplay={{ delay: 5000, disableOnInteraction: false }}
+            autoplay={isNearFooter ? false : { delay: 5000, disableOnInteraction: true, pauseOnMouseEnter: true }}
+            touchStartPreventDefault={false}
+            allowTouchMove={true}
             breakpoints={{ 768: { slidesPerView: 2, spaceBetween: 30 }, 1024: { slidesPerView: 3, spaceBetween: 40 } }}
             className="!pb-12"
           >

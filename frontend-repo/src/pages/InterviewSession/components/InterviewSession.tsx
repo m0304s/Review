@@ -69,7 +69,7 @@ interface InterviewSessionProps {
 
 // ② 상태/리듀서
 interface InterviewState {
-  step: 'loading' | 'preparing' | 'answering' | 'complete';
+  step: 'loading' | 'preparing' | 'waiting_recording' | 'answering' | 'complete';
   questions: ExpandedQ[]; // 전개된 질문 배열
   currentQuestionIndex: number;
   remainingTime: number;
@@ -79,6 +79,7 @@ interface InterviewState {
 
 type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
+  | { type: 'START_RECORDING_WAIT' }
   | { type: 'START_ANSWERING' }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }
@@ -96,6 +97,8 @@ function interviewReducer(state: InterviewState, action: InterviewAction): Inter
   switch (action.type) {
     case 'START_INTERVIEW':
       return { ...state, questions: action.payload, step: 'preparing', currentQuestionIndex: 0, remainingTime: TOTAL_ANSWER_TIME, currentRecordingId: null };
+    case 'START_RECORDING_WAIT':
+      return { ...state, step: 'waiting_recording' };
     case 'START_ANSWERING':
       return { ...state, step: 'answering' };
     case 'NEXT_QUESTION':
@@ -227,8 +230,14 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       } else {
         console.error('응답에서 recordingId를 찾을 수 없습니다.');
       }
+      // 녹화 시작 응답 후 answering 상태로 전환
+      dispatch({ type: 'START_ANSWERING' });
     },
-    onError: (error: any) => console.error('🔥 녹화 시작 실패', error),
+    onError: (error: any) => {
+      console.error('🔥 녹화 시작 실패', error);
+      // 녹화 시작 실패 시 preparing 상태로 되돌리기
+      dispatch({ type: 'START_INTERVIEW', payload: questions });
+    },
   });
 
   // ✅ 녹화 중지 뮤테이션 추가
@@ -466,7 +475,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지 (PT 포함)
   useEffect(() => {
     // 질문이 있고 면접이 시작 상태일 때 WebSocket 연결 및 면접 시작
-    if (questions.length > 0 && step === 'answering') {
+    if (questions.length > 0 && (step === 'waiting_recording' || step === 'answering')) {
       console.log('🔌 면접 시작 - 전역 WebSocket 연결');
       console.log('📞 handleAnalysisResult 콜백 함수:', typeof handleAnalysisResult);
       
@@ -492,7 +501,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
-    if (questions.length === 0 || step !== 'answering') return;
+    if (questions.length === 0 || step === 'loading' || step === 'preparing' || step === 'complete' || step === 'answering') return;
 
     const currentQuestion = questions[currentQuestionIndex];
     const questionId = currentQuestion?.id?.toString();
@@ -518,32 +527,30 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     sessionManager();
   }, [currentQuestionIndex, questions, step]);
 
-  // 세션이 성공적으로 연결되면 녹화를 시작 (중복 방지)
+  // waiting_recording 상태에서 세션이 준비되면 녹화 시작
   useEffect(() => {
-    console.log('🔍 [녹화시작체크] session:', !!session, 'publisher:', !!publisher, 'questions:', questions.length);
+    console.log('🔍 [녹화시작체크] step:', step, 'session:', !!session, 'publisher:', !!publisher, 'questions:', questions.length);
     
-    if (session && publisher && questions.length > 0) {
+    if (step === 'waiting_recording' && session && publisher && questions.length > 0) {
       const sessionId = session.sessionId;
       const currentQuestion = questions[currentQuestionIndex];
       const questionId = currentQuestion?.id;
 
-      console.log('🔍 [녹화시작체크] sessionId:', sessionId, 'questionId:', questionId, 
+      console.log('🔍 [녹화대기→시작] sessionId:', sessionId, 'questionId:', questionId, 
                   'recordingStarted:', recordingStarted[sessionId], 'currentRecordingId:', currentRecordingId);
 
       // 이미 이 세션에서 녹화를 시작했거나 현재 녹화 중이면 건너뛰기
-      if (questionId && !recordingStarted[sessionId] && !currentRecordingId) {
-        console.log('🎥 녹화 시작! sessionId:', sessionId, 'questionId:', questionId);
+      if (questionId && !recordingStarted[sessionId] && !currentRecordingId && !startRecordingMutation.isPending) {
+        console.log('🎥 녹화 대기 중 녹화 시작! sessionId:', sessionId, 'questionId:', questionId);
         setRecordingStarted(prev => ({ ...prev, [sessionId]: true }));
         startRecordingMutation.mutate({
-          interviewId: sessionId, // ✅ 이 값이 OpenVidu sessionId와 일치하는지 확인 필요
+          interviewId: sessionId,
         });
       } else {
-        console.log('🔍 [녹화시작체크] 조건 미충족 - 녹화 시작하지 않음');
+        console.log('🔍 [녹화대기→시작] 조건 미충족 - 녹화 시작하지 않음');
       }
-    } else {
-      console.log('🔍 [녹화시작체크] 필수 조건 미충족');
     }
-  }, [session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId]);
+  }, [step, session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId, startRecordingMutation.isPending]);
 
   // 타이머: answering 상태에서만 동작
   useEffect(() => {
@@ -767,7 +774,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
     const cur = questions[currentQuestionIndex];
 
-    if (step === 'preparing') {
+    if (step === 'preparing' || step === 'waiting_recording') {
       return (
         <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
           <motion.div
@@ -783,73 +790,172 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
             <p className="text-2xl font-bold text-gray-800 mb-8 leading-relaxed">
               {cur.question}
             </p>
-            <Button onClick={() => dispatch({ type: 'START_ANSWERING' })} size="lg">
-              <Video className="mr-2" />
-              답변 시작
-            </Button>
+            
+            {/* 시작 버튼 또는 녹화 대기 안내 */}
+            {step === 'preparing' ? (
+              <Button 
+                onClick={() => dispatch({ type: 'START_RECORDING_WAIT' })} 
+                size="lg"
+                disabled={startRecordingMutation.isPending}
+              >
+                <Video className="mr-2" />
+                답변 시작
+              </Button>
+            ) : (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 bg-blue-50 border border-blue-200 rounded-lg"
+              >
+                <div className="flex items-center justify-center mb-2">
+                  <Loader className="w-5 h-5 animate-spin text-blue-600 mr-2" />
+                  <span className="text-blue-700 font-medium">녹화 시작 중...</span>
+                </div>
+                <p className="text-sm text-blue-600">
+                  녹화가 시작될 때까지 잠시만 기다려주세요
+                </p>
+                <div className="mt-2 text-xs text-blue-500">
+                  {session ? '✓ 세션 연결됨' : '○ 세션 연결 중...'} • {publisher ? '✓ 카메라 준비됨' : '○ 카메라 준비 중...'}
+                </div>
+              </motion.div>
+            )}
           </motion.div>
         </div>
       );
     }
 
-    // answering step
+
+    // answering step - 카메라 화면이 메인
     return (
-      <div className="w-full h-full flex items-center justify-center">
-        <div className="relative w-full max-w-5xl aspect-video rounded-lg overflow-hidden shadow-lg bg-black">
-          {publisher ? (
-            <>
-              <UserVideo streamManager={publisher} className="w-full h-full" />
-              <div className="absolute top-4 left-4 bg-black/50 text-white p-3 rounded-lg shadow-lg flex items-center gap-2">
-                <Timer className="w-6 h-6" />
-                <p className="text-2xl font-mono font-bold">
-                  {`${Math.floor(remainingTime / 60).toString().padStart(2, '0')}:${(remainingTime % 60).toString().padStart(2, '0')}`}
-                </p>
-              </div>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="absolute bottom-4 right-4"
-              >
-                <button
-                  onClick={handleNextQuestion}
-                  disabled={stopRecordingMutation.isPending}
-                  className="bg-blue-600 text-white h-14 px-6 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center disabled:bg-gray-500 shadow-lg"
+      <div className="w-full h-full bg-white flex flex-col items-center justify-center p-8">
+        {/* 상단 질문 바 - 글래스 효과 */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-4xl mb-6 bg-blue-50/90 backdrop-blur-lg p-6 rounded-2xl shadow-lg border border-blue-200/50"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-semibold text-blue-600">
+              {cur.kind === 'main' ? `질문 ${currentQuestionIndex + 1}` : `꼬리 질문 ${cur.followIndex}`}
+            </span>
+            <span className="text-sm font-medium text-blue-600">
+              {currentQuestionIndex + 1} / {questions.length}
+            </span>
+          </div>
+          <p className="text-lg font-bold text-gray-800 leading-relaxed">
+            {cur.question}
+          </p>
+        </motion.div>
+
+        {/* 메인 카메라 화면 - 70% 크기, 뷰파인더 스타일 */}
+        <div className="relative w-full max-w-4xl" style={{width: '70%'}}>
+          <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-gray-300">
+            {publisher ? (
+              <>
+                <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
+                
+                {/* 뷰파인더 모서리 프레임 */}
+                <div className="absolute inset-0 pointer-events-none">
+                  <div className="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-white/80"></div>
+                  <div className="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-white/80"></div>
+                  <div className="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-white/80"></div>
+                  <div className="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-white/80"></div>
+                </div>
+
+                {/* REC 표시 - 좌상단 */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="absolute top-4 left-4 bg-black/70 text-white px-3 py-2 rounded-lg backdrop-blur-sm"
                 >
-                  {stopRecordingMutation.isPending ? (
-                    <Loader className="animate-spin mr-2" />
-                  ) : (
-                    <Video className="mr-2" />
-                  )}
-                  다음으로
-                </button>
-              </motion.div>
-            </>
-          ) : (
-            <div className="w-full h-full bg-gray-800 flex items-center justify-center">
-              <div className="text-center text-gray-200">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-2"></div>
-                <p>카메라 초기화 중...</p>
+                  <div className="flex items-center gap-2">
+                    <motion.div
+                      animate={{ scale: [1, 1.2, 1] }}
+                      transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+                      className="w-2 h-2 bg-red-500 rounded-full"
+                    />
+                    <span className="text-sm font-bold">REC</span>
+                  </div>
+                </motion.div>
+
+                {/* 타이머 - 우상단 */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="absolute top-4 right-4 bg-black/70 text-white px-3 py-2 rounded-lg backdrop-blur-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <Timer className="w-4 h-4" />
+                    <span className="text-xl font-mono font-bold">
+                      {`${Math.floor(remainingTime / 60).toString().padStart(2, '0')}:${(remainingTime % 60).toString().padStart(2, '0')}`}
+                    </span>
+                  </div>
+                </motion.div>
+
+                {/* 다음 버튼 - 우하단 */}
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="absolute bottom-4 right-4"
+                >
+                  <button
+                    onClick={handleNextQuestion}
+                    disabled={stopRecordingMutation.isPending}
+                    className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-500 text-white h-12 px-6 rounded-lg text-base font-semibold transition-colors flex items-center justify-center shadow-lg"
+                  >
+                    {stopRecordingMutation.isPending ? (
+                      <Loader className="animate-spin mr-2 w-4 h-4" />
+                    ) : (
+                      <Video className="mr-2 w-4 h-4" />
+                    )}
+                    {currentQuestionIndex < questions.length - 1 ? '다음' : '완료'}
+                  </button>
+                </motion.div>
+              </>
+            ) : (
+              <div className="w-full h-full bg-gray-900 flex items-center justify-center">
+                <div className="text-center text-white">
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                    className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full mx-auto mb-3"
+                  />
+                  <p className="text-base">카메라 초기화 중...</p>
+                </div>
               </div>
-            </div>
-          )}
-          {subscribers.map((sub) => (
-            <div key={sub.stream.streamId} className="hidden">
-              <UserVideo streamManager={sub} />
-            </div>
-          ))}
+            )}
+          </div>
         </div>
+
+        {/* 숨겨진 구독자 비디오 */}
+        {subscribers.map((sub) => (
+          <div key={sub.stream.streamId} className="hidden">
+            <UserVideo streamManager={sub} />
+          </div>
+        ))}
       </div>
     );
   };
 
   return (
     <>
-      <div className="w-full h-screen text-white p-8 flex flex-col">
-        <header className="w-full max-w-7xl mx-auto">
-          <ProgressBar currentStep={currentQuestionIndex + 1} totalSteps={questions.length || 1} />
-        </header>
-        <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">{renderContent()}</main>
-      </div>
+      {step === 'answering' ? (
+        <div className="w-full h-screen">
+          {renderContent()}
+        </div>
+      ) : (
+        <div className="w-full h-screen text-white p-8 flex flex-col">
+          <header className="w-full max-w-7xl mx-auto">
+            <ProgressBar 
+              currentStep={currentQuestionIndex + 1} 
+              totalSteps={questions.length || 1}
+              currentQuestion={undefined}
+              questionType={questions[currentQuestionIndex]?.kind === 'main' ? `질문 ${currentQuestionIndex + 1}` : `꼬리 질문 ${questions[currentQuestionIndex]?.followIndex}`}
+            />
+          </header>
+          <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">{renderContent()}</main>
+        </div>
+      )}
       
       {/* 세트 피드백 모달 */}
       <SetFeedbackModal

@@ -10,7 +10,11 @@ import { heroSlidesData } from '../../landingPageData';
 import 'swiper/css';
 import 'swiper/css/effect-fade';
 
-const HeroSection = memo(forwardRef<HTMLElement>((_, ref) => {
+interface HeroSectionProps {
+  isNearFooter?: boolean;
+}
+
+const HeroSection = memo(forwardRef<HTMLElement, HeroSectionProps>(({ isNearFooter = false }, ref) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const swiperRef = useRef<SwiperInstance | null>(null);
 
@@ -37,7 +41,9 @@ const HeroSection = memo(forwardRef<HTMLElement>((_, ref) => {
         spaceBetween={0}
         slidesPerView={1}
         loop={true}
-        autoplay={{ delay: 7000, disableOnInteraction: false }}
+        autoplay={isNearFooter ? false : { delay: 7000, disableOnInteraction: true, pauseOnMouseEnter: true }}
+        touchStartPreventDefault={false}
+        allowTouchMove={true}
         effect="fade"
         onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
         className="h-full w-full"

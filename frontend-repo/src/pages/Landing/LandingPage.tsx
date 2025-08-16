@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { useInView } from 'react-intersection-observer';
 import Header from '@/shared/layout/Header';
 import Footer from '@/shared/layout/Footer';
 import LandingPageContent from '@/pages/Landing/components/LandingPageContent';
@@ -8,6 +9,7 @@ const LandingPage = () => {
   const mainRef = useRef<HTMLElement>(null);
   const [showTopButton, setShowTopButton] = useState(false);
   const [activeSection, setActiveSection] = useState('hero');
+  const { ref: footerRef, inView: footerInView } = useInView({ threshold: 0.3 });
 
   const handleScroll = () => {
     if (mainRef.current) {
@@ -28,10 +30,12 @@ const LandingPage = () => {
       <main
         ref={mainRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-scroll snap-y snap-mandatory"
+        className="flex-1 overflow-y-scroll snap-y snap-mandatory scroll-smooth"
       >
-        <LandingPageContent setActiveSection={setActiveSection} />
-        <Footer />
+        <LandingPageContent setActiveSection={setActiveSection} footerInView={footerInView} />
+        <section id="footer" className="snap-start" ref={footerRef}>
+          <Footer />
+        </section>
       </main>
       <ScrollToTopButton isVisible={showTopButton} onClick={scrollToTop} />
     </div>

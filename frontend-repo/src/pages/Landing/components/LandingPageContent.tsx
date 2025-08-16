@@ -13,7 +13,13 @@ import CtaSection from './sections/CtaSection';
 
 import { howToSectionsData } from '../landingPageData';
 
-const LandingPageContent = ({ setActiveSection }: { setActiveSection: (section: string) => void }) => {
+const LandingPageContent = ({ 
+  setActiveSection, 
+  footerInView 
+}: { 
+  setActiveSection: (section: string) => void;
+  footerInView: boolean;
+}) => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuthStore();
   const [activeInternal, setActiveInternal] = useState('hero');
@@ -57,8 +63,8 @@ const LandingPageContent = ({ setActiveSection }: { setActiveSection: (section: 
 
   return (
     <>
-      {activeInternal !== 'hero' && activeInternal !== 'cta-section' && <SideNav activeSection={activeInternal} />}
-      <HeroSection ref={heroRef} />
+      {activeInternal !== 'hero' && activeInternal !== 'cta-section' && activeInternal !== 'footer' && <SideNav activeSection={activeInternal} />}
+      <HeroSection ref={heroRef} isNearFooter={ctaInView || footerInView} />
       <FeaturesSection ref={featuresRef} />
       <div id="how-to">
         {howToSectionsData.map((data, index) => (
@@ -72,7 +78,7 @@ const LandingPageContent = ({ setActiveSection }: { setActiveSection: (section: 
           </section>
         ))}
       </div>
-      <TestimonialsSection ref={testimonialsRef} />
+      <TestimonialsSection ref={testimonialsRef} isNearFooter={ctaInView || footerInView} />
       <CtaSection ref={ctaRef} onStartClick={handleStartInterview} />
     </>
   );
