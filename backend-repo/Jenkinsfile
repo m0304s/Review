@@ -36,7 +36,7 @@ pipeline {
         }
 
         stage('Inject application.yml') {
-            when { expression { env.ACTUAL_BRANCH in ['develop-be','main-be'] } }
+            when { expression { env.ACTUAL_BRANCH in ['develop-be'] } }
             steps {
                 withCredentials([file(credentialsId: 'application.yml', variable: 'APP_YML')]) {
                     echo "📄 Copying secret application.yml into resources"
@@ -52,9 +52,40 @@ pipeline {
         }
 
         stage('Inject application-docker.yml') {
-            when { expression { env.ACTUAL_BRANCH in ['develop-be','main-be'] } }
+            when { expression { env.ACTUAL_BRANCH in ['develop-be'] } }
             steps {
                 withCredentials([file(credentialsId: 'application-docker.yml', variable: 'APP_YML_DOCKER')]) {
+                    echo "📄 Copying secret application-docker.yml into resources"
+                    sh '''
+                        # 리소스 폴더가 없으면 생성
+                        mkdir -p backend-repo/src/main/resources
+                        chmod -R u+w backend-repo/src/main/resources
+                        # application.yml 덮어쓰기
+                        cp "$APP_YML_DOCKER" backend-repo/src/main/resources/application-docker.yml
+                    '''
+                }
+            }
+        }
+        stage('Inject application.yml') {
+            when { expression { env.ACTUAL_BRANCH in ['main-be'] } }
+            steps {
+                withCredentials([file(credentialsId: 'application-prod.yml', variable: 'APP_YML')]) {
+                    echo "📄 Copying secret application.yml into resources"
+                    sh '''
+                        # 리소스 폴더가 없으면 생성
+                        mkdir -p backend-repo/src/main/resources
+                        chmod -R u+w backend-repo/src/main/resources
+                        # application.yml 덮어쓰기
+                        cp "$APP_YML" backend-repo/src/main/resources/application.yml
+                    '''
+                }
+            }
+        }
+
+        stage('Inject application-docker.yml') {
+            when { expression { env.ACTUAL_BRANCH in ['main-be'] } }
+            steps {
+                withCredentials([file(credentialsId: 'application-docker-prod.yml', variable: 'APP_YML_DOCKER')]) {
                     echo "📄 Copying secret application-docker.yml into resources"
                     sh '''
                         # 리소스 폴더가 없으면 생성
