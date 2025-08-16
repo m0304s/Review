@@ -45,7 +45,7 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
   console.log('🔑 Access Token 존재:', !!accessToken);
   console.log('👤 User ID:', userId);
   console.log('🆔 User UUID:', userUuid);
-  console.log('🌐 연결 URL:', 'https://i13e206.p.ssafy.io:8445/ws-stomp');
+  console.log('🌐 연결 URL:', 'https://i13e206.p.ssafy.io/ws-stomp');
   
   // 토큰이나 userUuid가 없으면 경고 로그 출력
   if (!accessToken) {
@@ -59,7 +59,7 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
   const stompClient = new Client({
     // SockJS 로 프록시
     webSocketFactory: () => {
-      const sockjs = new SockJS('https://i13e206.p.ssafy.io:8445/ws-stomp');
+      const sockjs = new SockJS('https://i13e206.p.ssafy.io/ws-stomp');
       return sockjs;
     },
     // CONNECT 할 때 보낼 헤더
@@ -198,7 +198,7 @@ export function connectWebSocket(onAnalysisResult?: (answerAttemptId: string) =>
     onWebSocketError: (evt: any) => {
       console.error('❌ WebSocket 에러:', evt);
       console.error('❌ WebSocket 에러 타입:', evt.type);
-      console.error('❌ WebSocket 연결 URL:', 'https://i13e206.p.ssafy.io:8445/ws-stomp');
+      console.error('❌ WebSocket 연결 URL:', 'https://i13e206.p.ssafy.io/ws-stomp');
     },
     // WebSocket 연결이 끊어졌을 때
     onWebSocketClose: (evt: any) => {
