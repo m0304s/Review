@@ -34,6 +34,7 @@ interface FeedbackResponse {
     title?: string; // PT 면접에만 있음
     situation?: string; // PT 면접에만 있음
     whiteboard?: string; // PT 면접에만 있음
+    modelAnswer?: string; // AI 예시 답안
   };
 }
 
@@ -49,6 +50,7 @@ interface PTFeedbackResponse {
     transcript: string;
     videoPath?: string; // PT 비디오 경로
     whiteboard?: string; // PT 화이트보드 이미지
+    modelAnswer?: string; // AI 예시 답안
     expression: Array<{
       second: number;
       expression: string;
@@ -64,10 +66,23 @@ interface PTFeedbackResponse {
 
 // PT 피드백 데이터를 일반 피드백 형식으로 변환하는 함수
 const convertPTToFeedbackResponse = (
-  ptData: PTFeedbackResponse,
+  ptData: PTFeedbackResponse | any,
   attemptIndex: number = 0
 ): FeedbackResponse => {
-  const presentation = ptData.presentationFeedbacks[attemptIndex];
+  console.log('🔄 [PT] convertPTToFeedbackResponse 호출, ptData:', ptData);
+  
+  // WebSocket에서 온 실제 피드백 데이터인 경우 (이미 FeedbackResponse 형식)
+  if (ptData && ptData.feedbackType === 'PT' && ptData.modelAnswer) {
+    console.log('🔄 [PT] 이미 변환된 피드백 데이터 감지, 직접 반환');
+    return {
+      status: 200,
+      message: 'success',
+      result: ptData
+    };
+  }
+  
+  // 기존 PTFeedbackResponse 형식인 경우
+  const presentation = ptData.presentationFeedbacks?.[attemptIndex];
   
   return {
     status: 200,
@@ -78,12 +93,13 @@ const convertPTToFeedbackResponse = (
         || (ptData as any)?.videoPath 
         || (ptData as any)?.videoUrl 
         || '',
-      segment: presentation?.segment || [],
-      transcript: presentation?.transcript || '',
-      expressions: presentation?.expression || [],
-      title: ptData.ptTitle,
-      situation: ptData.ptSituation,
+      segment: presentation?.segment || (ptData as any)?.segment || [],
+      transcript: presentation?.transcript || (ptData as any)?.transcript || '',
+      expressions: presentation?.expression || (ptData as any)?.expressions || [],
+      title: ptData.ptTitle || (ptData as any)?.title,
+      situation: ptData.ptSituation || (ptData as any)?.situation,
       whiteboard: presentation?.whiteboard, // PT 화이트보드 이미지
+      modelAnswer: presentation?.modelAnswer || (ptData as any)?.modelAnswer || '', // PT modelAnswer 추가
     }
   };
 };
@@ -510,6 +526,18 @@ export default function StepByStepFeedbackPage() {
 
   // 현재 단계에 해당하는 answerAttemptId (동적 배열 사용)
   const currentAnswerAttemptId = dynamicAnswerAttemptIds[currentStep] || null;
+  
+  console.log('🔍 [PT] WebSocket 관련 상태:', {
+    currentAnswerAttemptId,
+    availableFeedbacks: Object.keys(availableFeedbacks),
+    currentFeedbackData: currentAnswerAttemptId ? availableFeedbacks[currentAnswerAttemptId] : null,
+    hasModelAnswerInWebSocket: currentAnswerAttemptId && availableFeedbacks[currentAnswerAttemptId]?.result?.modelAnswer
+  });
+  
+  // PT 면접에서 WebSocket 데이터가 있으면 그걸 사용
+  if (isPTInterview && currentAnswerAttemptId && availableFeedbacks[currentAnswerAttemptId]) {
+    console.log('🔍 [PT] WebSocket에서 받은 피드백 데이터:', availableFeedbacks[currentAnswerAttemptId]);
+  }
 
   // 현재 단계의 피드백 데이터 가져오기
   const currentFeedbackData = currentAnswerAttemptId ? availableFeedbacks[currentAnswerAttemptId] : null;
@@ -530,10 +558,24 @@ export default function StepByStepFeedbackPage() {
     enabled: !!currentAnswerAttemptId && !currentFeedbackData && !isPTInterview,
   });
 
-  // PT면접인 경우 PT 데이터를 변환하여 사용, 아니면 기존 로직 사용
-  const feedbackData = isPTInterview && ptFeedbackData 
-    ? convertPTToFeedbackResponse(ptFeedbackData, currentStep)
-    : (currentFeedbackData || fallbackFeedbackData);
+  // PT면접인 경우에도 WebSocket 데이터(modelAnswer 포함)를 우선 사용, 없으면 PT API 데이터 사용
+  let feedbackData = currentFeedbackData || fallbackFeedbackData || 
+    (isPTInterview && ptFeedbackData ? convertPTToFeedbackResponse(ptFeedbackData, currentStep) : null);
+  
+  // PT 면접에서 WebSocket 데이터가 있으면 modelAnswer를 직접 확인하여 수정
+  if (isPTInterview && currentFeedbackData && currentFeedbackData.result) {
+    console.log('🔍 [PT] WebSocket 데이터 확인:', currentFeedbackData.result);
+    feedbackData = currentFeedbackData;
+  }
+  
+  console.log('🔍 [PT] 데이터 우선순위 확인:', {
+    currentFeedbackData: !!currentFeedbackData,
+    fallbackFeedbackData: !!fallbackFeedbackData,
+    ptFeedbackData: !!ptFeedbackData,
+    isPTInterview,
+    finalFeedbackData: !!feedbackData,
+    modelAnswer: feedbackData?.result?.modelAnswer
+  });
 
   // 디버깅: 피드백 데이터 로그
   useEffect(() => {
@@ -748,7 +790,7 @@ export default function StepByStepFeedbackPage() {
         <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-semibold text-gray-800">
-              {isPTInterview ? '시도 진행 상황' : '진행 상황'}
+              {isPTInterview ? '진행 상황' : '진행 상황'}
             </h2>
             <span className="text-sm text-gray-600">
               {isPTInterview 
@@ -1089,19 +1131,24 @@ export default function StepByStepFeedbackPage() {
                       // AI 답변 탭 콘텐츠
                       <div className="space-y-6">
                         {/* AI 예시 답안 */}
-                        <div className="bg-amber-50 border border-amber-200 shadow-sm rounded-lg p-6">
+                        <div className="bg-indigo-50 border border-indigo-200 shadow-sm rounded-lg p-6">
                           <div className="flex items-start space-x-3">
-                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center">
-                              <Lightbulb className="w-4 h-4 text-amber-700" />
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center">
+                              <Lightbulb className="w-4 h-4 text-indigo-700" />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-amber-300">
+                              <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-indigo-300">
                                 AI 예시 답안
                               </h4>
                               <div className="text-gray-700">
                                 <p className="break-words whitespace-pre-wrap leading-relaxed">
                                   {/* API에서 제공되는 modelAnswer가 있으면 사용, 없으면 기본 안내 */}
-                                  {(feedbackData.result as any).modelAnswer || (() => {
+                                  {(() => {
+                                    console.log('🔍 [PT] feedbackData 구조:', feedbackData);
+                                    console.log('🔍 [PT] modelAnswer 확인:', feedbackData.result.modelAnswer);
+                                    console.log('🔍 [PT] result 전체:', feedbackData.result);
+                                    return feedbackData.result.modelAnswer;
+                                  })() || (() => {
                                     // modelAnswer가 없는 경우 기본 예시 답안 구성
                                     const questionText = feedbackData.result.question || feedbackData.result.title || '이 질문';
                                     const intent = feedbackData.result.segment?.[0]?.intent || '역량과 경험';

@@ -37,7 +37,7 @@ export default function FilteredResults({ results }: FilteredResultsProps) {
   return (
     <>
       <Card className="mb-8">
-        <h2 className="text-lg font-semibold text-gray-800 mb-4">면접 결과 검색</h2>
+        <h2 className="text-lg font-semibold text-gray-800 mb-4">면접 결과 검색</h2>
         <Filters 
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}

@@ -114,7 +114,7 @@ export default function PTAnswerAttemptToggle({
                 </div>
                 <div className="flex items-start">
                   <span className="text-indigo-600 font-bold mr-2">•</span>
-                  <span><span className="font-semibold text-indigo-600">{mostFrequentIntent}</span>를 중심으로 설명했어요</span>
+                  <span><span className="font-semibold text-indigo-600">{mostFrequentIntent}</span> 중심으로 설명했어요</span>
                 </div>
               </div>
             );
@@ -268,15 +268,15 @@ export default function PTAnswerAttemptToggle({
           <div className="space-y-6">
             {/* FeedbackSources - 경험들을 활용할 수 있어요! */}
             {feedback.feedbackSources && Object.keys(feedback.feedbackSources).length > 0 && (
-              <div className="bg-emerald-50 border border-emerald-200 shadow-sm rounded-lg p-6">
+              <div className="bg-slate-50 border border-slate-200 shadow-sm rounded-lg p-6">
                 <div className="flex items-start space-x-3">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center">
-                    <Award className="w-4 h-4 text-emerald-700" />
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+                    <Award className="w-4 h-4 text-slate-700" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-emerald-300">
+                    <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-slate-300">
                       <h4 className="text-lg font-semibold text-gray-900">
-                        {username || '지원자'}님의 경험들을 활용할 수 있어요!
+                        <span className="text-gray-900 font-bold">{username || '지원자'}</span>님의 경험들을 활용할 수 있어요!
                       </h4>
                       <div className="relative group">
                         <div className="w-5 h-5 rounded-full bg-gray-100 border border-gray-300 flex items-center justify-center cursor-help">
@@ -290,14 +290,45 @@ export default function PTAnswerAttemptToggle({
                       </div>
                     </div>
                     <div className="text-gray-700 leading-relaxed">
-                      {Object.entries(feedback.feedbackSources).map(([index, source]) => (
-                        <div key={index} className="mb-4 last:mb-0">
-                          <p className="font-medium text-gray-900 mb-1">• {source.sourceType}:</p>
-                          <div className="pl-3 mb-2 whitespace-pre-line break-words">
-                            {source.citedContent.replace(/\\n/g, '\n').replace(/\\/g, '')}
+                      {(() => {
+                        const getSourceTypeLabel = (sourceType: string) => {
+                          switch (sourceType) {
+                            case 'resume':
+                              return '지원서';
+                            case 'portfolio':
+                              return '포트폴리오';
+                            case 'script':
+                              return '스크립트';
+                            default:
+                              return sourceType;
+                          }
+                        };
+
+                        // sourceType별로 그룹화
+                        const groupedSources = Object.entries(feedback.feedbackSources).reduce((acc, [, source]) => {
+                          const sourceType = source.sourceType;
+                          if (!acc[sourceType]) {
+                            acc[sourceType] = [];
+                          }
+                          acc[sourceType].push(source.citedContent);
+                          return acc;
+                        }, {} as Record<string, string[]>);
+
+                        return Object.entries(groupedSources).map(([sourceType, contents]) => (
+                          <div key={sourceType} className="mb-6 last:mb-0">
+                            <p className="font-medium text-gray-900 mb-3">• <span className="font-bold">{getSourceTypeLabel(sourceType)}</span>에서 드러나는 경험</p>
+                            <div className="pl-3 space-y-2">
+                              {contents.map((content, index) => (
+                                <div key={index} className="bg-indigo-100 border-l-4 border-indigo-400 p-3 rounded-r-md">
+                                  <div className="whitespace-pre-line break-words text-sm leading-relaxed text-indigo-800">
+                                    {content.replace(/\\n/g, '\n').replace(/\\/g, '')}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ));
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -305,13 +336,13 @@ export default function PTAnswerAttemptToggle({
             )}
             
             {/* AI 예시 답안 */}
-            <div className="bg-amber-50 border border-amber-200 shadow-sm rounded-lg p-6">
+            <div className="bg-indigo-50 border border-indigo-200 shadow-sm rounded-lg p-6">
               <div className="flex items-start space-x-3">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center">
-                  <Lightbulb className="w-4 h-4 text-amber-700" />
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center">
+                  <Lightbulb className="w-4 h-4 text-indigo-700" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-amber-300">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-indigo-300">
                     AI 예시 답안
                   </h4>
                   <div className="text-gray-700">
