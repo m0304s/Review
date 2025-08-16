@@ -61,7 +61,7 @@ public class InterviewHistoryService {
                 .questionCount(questionDtos.size());
 
         if (interview.getInterviewType() == InterviewType.PT) {
-            List<PTInterview> ptList = ptInterviewRepository.findAllByInterview_InterviewUuidOrderByCreatedAtDesc(interview.getInterviewUuid());
+            List<PTInterview> ptList = ptInterviewRepository.findAllByInterview_InterviewUuidOrderByCreatedAtAsc(interview.getInterviewUuid());
 
             List<PTInterviewDetailResponseDto> ptDetails = ptList.stream().map(pt -> {
                 List<RetryDto> ptRetries = ptAnswerAttemptRepository
@@ -70,9 +70,11 @@ public class InterviewHistoryService {
                         .map(this::mapToRetryDtoForPT)
                         .collect(Collectors.toList());
 
-                List<QuestionDto> ptQuestions = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumber(interview.getInterviewUuid())
+                List<QuestionDto> ptQuestions = questionRepository.findByInterview_InterviewUuidOrderByQuestionNumber(
+                                interview.getInterviewUuid())
                         .stream()
                         .map(q -> new QuestionDto(q.getQuestionNumber(), q.getQuestion(), Collections.emptyList()))
+                        .sorted((q1, q2) -> Integer.compare(q1.questionNumber(), q2.questionNumber()))
                         .collect(Collectors.toList());
 
                 return PTInterviewDetailResponseDto.builder()
