@@ -5,6 +5,13 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 COPY package.json pnpm-lock.yaml* ./
 RUN pnpm install
 COPY . .
+
+# 🔥 Jenkins에서 설정한 환경변수를 빌드 시점에 받아옵니다
+ARG VITE_API_BASE_URL
+
+# 🔥 ARG로 받은 값을 ENV로 설정 (Vite 빌드 과정에서 사용됨)
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
 RUN pnpm run build
 
 # 2) 배포 스테이지: Nginx
