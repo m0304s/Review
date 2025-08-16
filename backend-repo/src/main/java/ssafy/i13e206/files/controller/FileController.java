@@ -1,7 +1,9 @@
 package ssafy.i13e206.files.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -24,7 +26,8 @@ public class FileController {
 
     private final FileService fileService;
 
-    @PostMapping("")
+    @Operation(summary = "파일 업로드", description = "PDF 형식의 이력서 및 포트폴리오 파일을 업로드합니다. 이력서는 필수입니다.")
+    @PostMapping(value = "", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<List<FileResponseDto>>> uploadFiles(
             @AuthenticationPrincipal UserDetails userDetails,
             @ModelAttribute FileRequestDto req
@@ -39,8 +42,6 @@ public class FileController {
             MultipartFile file = files.get(i);
             String typeStr = fileTypes.get(i);
 
-            if (file == null || file.isEmpty()) continue;
-
             if (file.getContentType() == null || !file.getContentType().equals("application/pdf")) {
                 return ResponseEntity
                         .status(HttpStatus.BAD_REQUEST)
@@ -48,21 +49,9 @@ public class FileController {
             }
 
             FileType fileType = FileType.valueOf(typeStr.toUpperCase());
-
-            if (fileType == FileType.RESUME) {
-                hasResume = true;
-            }
-
             FileResponseDto uploaded = fileService.uploadAndSaveFile(file, req, fileType, userDetails);
             uploadedFiles.add(uploaded);
         }
-
-        if (!hasResume) {
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error(400, "이력서 파일은 필수입니다."));
-        }
-
         return ResponseEntity.ok(ApiResponse.success("파일이 성공적으로 업로드되었습니다.", uploadedFiles));
     }
 

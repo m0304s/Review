@@ -13,51 +13,72 @@ java {
 	}
 }
 
+ext {
+	set('springAiVersion', "1.0.0")
+}
+
 repositories {
 	mavenCentral()
+	maven { url 'https://repo.spring.io/milestone' }
 }
 
 dependencies {
-	dependencies {
-		// --- Spring Boot Starters ---
-		implementation 'org.springframework.boot:spring-boot-starter-web'
-		implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-		implementation 'org.springframework.boot:spring-boot-starter-security'
-		implementation 'org.springframework.boot:spring-boot-starter-validation'
-		implementation 'org.springframework.boot:spring-boot-starter-actuator'
-		implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-		implementation 'org.springframework.boot:spring-boot-starter-cache'
-		implementation 'org.springframework.session:spring-session-data-redis'
-		implementation 'org.springframework.boot:spring-boot-starter-mail'
-		implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
-		developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	// --- Spring Boot Starters ---
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'        // Jedis client 사용 시 필요
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
+	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+	implementation 'org.springframework.boot:spring-boot-starter-websocket'
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 
-		// --- Database ---
-		runtimeOnly 'com.mysql:mysql-connector-j'
+	// --- Database ---
+	runtimeOnly 'com.mysql:mysql-connector-j'
 
-		// --- JWT (JSON Web Token) ---
-		implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
-		runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
-		runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
+	// --- JWT ---
+	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
 
-		// --- API Documentation (Swagger) ---
-		implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.5.0'
+	// --- Swagger ---
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.5.0'
 
-		// --- Utilities (Lombok) ---
-		compileOnly 'org.projectlombok:lombok'
-		annotationProcessor 'org.projectlombok:lombok'
+	// --- Lombok ---
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
 
-		// --- Testing ---
-		testImplementation 'org.springframework.boot:spring-boot-starter-test'
-		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// --- Testing ---
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-		// --- Mail & AWS ---
-		implementation 'org.springframework.cloud:spring-cloud-starter-aws:2.2.6.RELEASE'
-		implementation 'org.springframework.boot:spring-boot-starter-mail'
+	// --- Kafka & STOMP ---
+	implementation 'org.springframework.kafka:spring-kafka'
 
-		// --- Kafka & STOMP ---
-		implementation 'org.springframework.kafka:spring-kafka'
-		implementation 'org.springframework.boot:spring-boot-starter-websocket'
+	// --- Spring AI ---
+	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+	implementation 'org.springframework.ai:spring-ai-advisors-vector-store'
+	implementation 'org.springframework.ai:spring-ai-redis-store'
+	implementation 'org.springframework.ai:spring-ai-starter-vector-store-redis'
+
+	// --- Redis client for Vector Store ---
+	implementation 'redis.clients:jedis:5.1.0'
+
+	// --- PDF parsing etc. ---
+	implementation 'org.apache.pdfbox:pdfbox:2.0.29'
+
+	// --- Mail & AWS ---
+	implementation 'org.springframework.cloud:spring-cloud-starter-aws:2.2.6.RELEASE'
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
+
+	implementation 'org.springframework.session:spring-session-data-redis'
+}
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.ai:spring-ai-bom:${springAiVersion}"
 	}
 }
 
@@ -65,6 +86,6 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
-jar {    //Plain Jar 생성 방지
+jar {
 	enabled = false
 }
