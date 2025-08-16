@@ -128,7 +128,7 @@ public class SecurityConfig {
     public CookieSerializer cookieSerializer() {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
         serializer.setSameSite("None");
-        serializer.setUseSecureCookie(true); // HTTPS 환경에서는 이 설정을 활성화하는 것이 좋습니다.
+        serializer.setUseSecureCookie(true);
         return serializer;
     }
 }
