@@ -198,7 +198,8 @@ export default function StepByStepFeedbackPage() {
         const attemptPart = parts[1];
         if (attemptPart) {
           const parsed = parseInt(attemptPart, 10);
-          attemptNumber = isNaN(parsed) ? 1 : parsed + 1;
+          // 리트라이 시도 번호를 그대로 사용 (userId가 붙은 번호)
+          attemptNumber = isNaN(parsed) ? 1 : parsed;
         }
       }
       
@@ -1074,16 +1075,14 @@ export default function StepByStepFeedbackPage() {
                                 >
                                   <source src={(() => {
                                     let videoSrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
-                                    // PT 리트라이의 경우 비디오 경로에서 ~1 접미사 제거 (원본 비디오 파일 참조)
-                                    if (isPTInterview && currentAnswerAttemptId?.includes('~') && videoSrc) {
-                                      const originalPath = videoSrc;
-                                      videoSrc = videoSrc.replace(/~\d+/g, '');
-                                      console.log('🔧 [PT] 리트라이 비디오 경로 수정:', {
-                                        originalPath,
-                                        correctedPath: videoSrc,
-                                        currentAnswerAttemptId
-                                      });
-                                    }
+                                    console.log('🎥 [PT] 비디오 경로 디버깅:', {
+                                      isPTInterview,
+                                      currentAnswerAttemptId,
+                                      originalVideoPath: videoSrc
+                                    });
+                                    
+                                    // PT 면접에서는 API에서 받은 비디오 경로를 그대로 사용
+                                    // 리트라이 시에도 서버에서 올바른 비디오 경로를 제공해야 함
                                     return videoSrc;
                                   })()} type="video/mp4" />
                                   브라우저가 비디오를 지원하지 않습니다.
