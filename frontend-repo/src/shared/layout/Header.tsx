@@ -77,7 +77,7 @@ const Header = ({ onLogoClick, activeSection }: HeaderProps) => {
                 onClick={() => handleProtectedNavigation('/profile')}
                 className={`${linkColorClasses} ${hoverColorClasses} cursor-pointer`}
               >
-                내 기록
+                마이 페이지
               </button>
               <button
                 onClick={handleLogout}

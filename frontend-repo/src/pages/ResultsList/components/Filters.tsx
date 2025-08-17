@@ -39,7 +39,7 @@ export default function Filters({
       <div className="grid grid-cols-1">
         <input
           type="text"
-          placeholder="면접 제목으로 검색..."
+          placeholder="기업명, 직무로 검색"
           value={searchTerm}
           onChange={handleSearchChange}
           className={inputStyles}

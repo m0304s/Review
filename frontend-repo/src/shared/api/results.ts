@@ -117,12 +117,25 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
     console.log('📥 [PT] getFeedbackAPI Response Data:', feedbackResponse?.data || feedbackResponse);
     console.log('📥 [PT] getFeedbackAPI Response Result:', (feedbackResponse?.data as any)?.result || (feedbackResponse as any)?.result);
 
-    // 비디오 경로 병합: PT 응답에 비디오 경로가 없으면 일반 피드백의 비디오 경로를 보강
+    // modelAnswer가 있는 응답을 우선 사용
     const fbResult = (feedbackResponse as any)?.result || (feedbackResponse as any)?.data?.result || {};
+    const ptResult = (response as any)?.result || (response as any)?.data?.result || {};
+    
+    console.log('🔍 [PT] fbResult (일반 피드백):', fbResult);
+    console.log('🔍 [PT] fbResult.modelAnswer:', fbResult?.modelAnswer);
+    console.log('🔍 [PT] ptResult (PT 전용):', ptResult);
+    console.log('🔍 [PT] ptResult.modelAnswer:', ptResult?.modelAnswer);
+    
+    // modelAnswer가 있는 응답을 우선 사용
+    if (fbResult?.modelAnswer && !ptResult?.modelAnswer) {
+      console.log('✅ [PT] 일반 피드백 API에서 modelAnswer 발견, 이를 사용함');
+      return feedbackResponse; // modelAnswer가 있는 일반 피드백 응답 사용
+    }
+    
+    // 비디오 경로 병합: PT 응답에 비디오 경로가 없으면 일반 피드백의 비디오 경로를 보강
     const fbVideoPath = fbResult?.videoPath || fbResult?.videoUrl;
-    const resObj = (response as any)?.result || (response as any)?.data?.result;
-    if (resObj && fbVideoPath && !resObj.videoPath) {
-      resObj.videoPath = fbVideoPath;
+    if (ptResult && fbVideoPath && !ptResult.videoPath) {
+      ptResult.videoPath = fbVideoPath;
       console.log('🔗 [PT] videoPath merged from getFeedbackAPI:', fbVideoPath);
     }
   } catch (error) {

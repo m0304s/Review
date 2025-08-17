@@ -20,9 +20,15 @@ export default function FilteredResults({ results }: FilteredResultsProps) {
 
   const filteredResults = useMemo(() => {
     return results
-      .filter(result => 
-        searchTerm === '' || (result.title && result.title.toLowerCase().includes(searchTerm.toLowerCase()))
-      )
+      .filter(result => {
+        if (searchTerm === '') return true;
+        const searchLower = searchTerm.toLowerCase();
+        return (
+          (result.title && result.title.toLowerCase().includes(searchLower)) ||
+          result.enterpriseName.toLowerCase().includes(searchLower) ||
+          result.position.toLowerCase().includes(searchLower)
+        );
+      })
       .filter(result => 
         selectedTypes.length === 0 || selectedTypes.includes(result.interviewType)
       );

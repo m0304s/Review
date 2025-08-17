@@ -5,7 +5,7 @@ import Header from '@/shared/layout/Header';
 import { motion } from 'framer-motion';
 import { PartyPopper, BarChart3 } from 'lucide-react';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 
 interface CompletionScreenProps {
   resultId: string | null;
@@ -17,7 +17,6 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
   const navigate = useNavigate();
   const { interviewInProgress, totalQuestions, completedQuestions, connect, removeCallback } = useWebSocketStore();
   const [ptAttemptIds, setPtAttemptIds] = useState<string[]>([]);
-  const navigatedRef = useRef(false);
 
   // 디버그: 프롭스 확인
   console.log('🔍 CompletionScreen 렌더링 - 받은 props:');
@@ -97,50 +96,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     }
   }, [ptAttemptIds]);
 
-  useEffect(() => {
-    if (interviewType !== 'presentation') return;
-    if (!resultId) return;
-    if (ptAttemptIds.length === 0) return;
-    if (navigatedRef.current) return;
-    navigatedRef.current = true;
-    // WS에서 받은 첫 attempt UUID (형식: ptUuid~attemptNumber)
-    const attemptUuid = ptAttemptIds[0];
-    // attemptNumber는 웹소켓의 attemptUuid에서 추출
-    const attemptNumber = (() => {
-      if (typeof attemptUuid === 'string' && attemptUuid.includes('~')) {
-        const part = attemptUuid.split('~')[1];
-        const n = parseInt(part, 10);
-        return Number.isNaN(n) ? 1 : n + 1; // 빈 접미사: 1회, '~1': 2회
-      }
-      return 1;
-    })();
-    // 총 세트 수(sessionStorage 저장) 전달
-    let totalSets = 0;
-    try {
-      const raw = sessionStorage.getItem(`REVIEW_SESSION_${resultId}`);
-      if (raw) {
-        const saved = JSON.parse(raw);
-        if (typeof saved?.totalInterviewSets === 'number' && saved.totalInterviewSets > 0) {
-          totalSets = saved.totalInterviewSets;
-        }
-      }
-    } catch {}
-    // 현재 세트 인덱스(세션 저장), 기본 1
-    let currentSet = 1;
-    try {
-      const v = sessionStorage.getItem(`REVIEW_PT_SET_INDEX_${resultId}`);
-      const n = v ? parseInt(v, 10) : 1;
-      currentSet = Number.isNaN(n) ? 1 : n;
-    } catch {}
-
-    // PT 면접도 StepByStepFeedbackPage로 이동하도록 수정
-    const targetUrl = `/results/${resultId}/feedback?step=0&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}&attempt=${attemptNumber}`;
-    if (totalSets > 0) {
-      navigate(`${targetUrl}&count=${totalSets}&set=${currentSet}`);
-    } else {
-      navigate(targetUrl);
-    }
-  }, [interviewType, resultId, ptAttemptIds, navigate]);
+  // PT 면접 자동 이동 제거 - 이제 버튼 클릭으로만 이동
 
   const interviewTypeMap: Record<string, string> = {
     behavioral: '인성',
@@ -297,15 +253,13 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
                       <>
                         <p>AI 피드백 수집: {collectedCount}개 완료</p>
                         {collectedCount > 0 && (
-                          <p className="text-green-600 mt-1">✅ 각 질문별 상세 피드백을 확인할 수 있습니다!</p>
+                          <p className="text-green-600 mt-1">
+                            ✅ {interviewType === 'presentation' ? 'PT 상세 피드백' : '각 질문별 상세 피드백'}을 확인할 수 있습니다!
+                          </p>
                         )}
                       </>
                     );
                   })()}
-                  {/* 기존 표시 유지 (조건부 메시지) */}
-                  {((interviewType !== 'presentation' && (answerAttemptIds?.length || 0) > 0) || (interviewType === 'presentation' && ptAttemptIds.length > 0)) && (
-                    <p className="text-green-600 mt-1">✅ 각 질문별 상세 피드백을 확인할 수 있습니다!</p>
-                  )}
                 </div>
               )}
             </motion.div>
