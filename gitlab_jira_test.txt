@@ -1,0 +1,13 @@
+Jira & GitLab 연동 및 Smart Commit 테스트 완료
+
+Smart Commit
+- GitLab 커밋 메시지에 Jira 이슈 키와 명령어를 입력하여 이슈 상태 변경, 댓글 추가, 작업 시간 기록 등을 자동으로 수행하는 기능.
+
+기본 사용 형식
+<이슈 키> <명령어> <메시지>
+
+명령어 예시
+- git commit -m "S13P11E206-51 #in-progress 연동 테스트 완료"
+
+
+- #comment #time #in-progress #done

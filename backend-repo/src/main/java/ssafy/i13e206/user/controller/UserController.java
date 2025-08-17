@@ -2,8 +2,10 @@ package ssafy.i13e206.user.controller;
 
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,6 +20,7 @@ import ssafy.i13e206.user.dto.response.IdDuplicateResponse;
 import ssafy.i13e206.user.dto.response.MyPageResponseDto;
 import ssafy.i13e206.user.service.UserService;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/user")
@@ -40,7 +43,7 @@ public class UserController {
     @PostMapping("/signup/verify")
     public ResponseEntity<ApiResponse<EmailSendResponse>> verifyEmail(@Valid @RequestBody VerifyRequest verifyRequest) throws Exception {
         try {
-            EmailSendResponse emailVerificationResponse = userService.sendSimpleMessage(verifyRequest);
+            EmailSendResponse emailVerificationResponse = userService.sendEmailVerification(verifyRequest.getEmail());
             return ResponseEntity.ok(ApiResponse.success("인증 코드가 이메일로 전송되었습니다.", emailVerificationResponse));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -51,7 +54,7 @@ public class UserController {
     @PostMapping("/signup/code")
     public ResponseEntity<ApiResponse<EmailVerificationResponse>> codeEmail(@RequestBody EmailVerificationRequest emailVerificationRequest) throws Exception {
         try {
-            boolean isVerified = userService.verifyCode(emailVerificationRequest.getCode()); // 인증 코드 확인
+            boolean isVerified = userService.verifyEmailCode(emailVerificationRequest.getEmail(), emailVerificationRequest.getCode()); // 인증 코드 확인
             EmailVerificationResponse emailVerificationResponse = new EmailVerificationResponse(emailVerificationRequest.getEmail(), isVerified);
             return ResponseEntity.ok(ApiResponse.success("인증 코드가 확인되었습니다.", emailVerificationResponse));
         } catch (Exception e) {
@@ -73,19 +76,23 @@ public class UserController {
     }
 
     @DeleteMapping("/mypage")
-    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails, HttpServletRequest request) {
-        try {
-            String accessToken = resolveToken(request);
-            if (accessToken == null) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(ApiResponse.error(401, "인증 토큰이 존재하지 않습니다."));
-            }
+    public ResponseEntity<ApiResponse<?>> deleteUser(@AuthenticationPrincipal UserDetails userDetails, HttpServletRequest request, HttpServletResponse response) {
+        String accessToken = resolveToken(request);
+        if (accessToken == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error(401, "인증 토큰이 존재하지 않습니다."));
+        }
 
-            userService.deleteUser(userDetails.getUsername(), accessToken);
+        try {
+            userService.deleteUser(userDetails.getUsername(), accessToken, response);
             return ResponseEntity.ok(ApiResponse.success("회원 탈퇴가 정상적으로 처리되었습니다.", null));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error(404, e.getMessage()));
         } catch (Exception e) {
+            log.error("▶▶▶ 회원 탈퇴 중 예외 발생:", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ApiResponse.error(500, "server error!"));
+                    .body(ApiResponse.error(500, "서버 내부 오류"));
         }
     }
 

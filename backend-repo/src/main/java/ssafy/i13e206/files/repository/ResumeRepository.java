@@ -11,4 +11,7 @@ public interface ResumeRepository extends JpaRepository<Resume, String> {
     List<Resume> findByUser(User user);
 
     Optional<Resume> findByResumeUuid(String resumeUuid);
+
+    void deleteByUser(User user);
+
 }

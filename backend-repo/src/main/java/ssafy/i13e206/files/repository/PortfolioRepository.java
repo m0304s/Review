@@ -11,4 +11,6 @@ public interface PortfolioRepository  extends JpaRepository<Portfolio, String> {
     List<Portfolio> findByUser(User user);
 
     Optional<Portfolio> findByPortfolioUuid(String portfolioUuid);
+
+    void deleteByUser(User user);
 }
