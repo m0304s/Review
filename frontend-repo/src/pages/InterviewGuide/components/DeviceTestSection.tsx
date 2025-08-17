@@ -109,27 +109,66 @@ export default function DeviceTestSection({ onReadyChange }: DeviceTestSectionPr
   }, [onReadyChange]);
 
   return (
-    <div className="w-full bg-gray-50 p-6 rounded-xl border border-gray-200">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">카메라 확인</h3>
-          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner">
+    <div className="w-full bg-gradient-to-r from-gray-50 to-blue-50 p-8 rounded-2xl border border-gray-200 shadow-sm">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="flex flex-col items-center space-y-4">
+          <div className="flex items-center space-x-2 mb-2">
+            <div className={`w-3 h-3 rounded-full ${
+              camError ? 'bg-red-500 animate-pulse' : 'bg-green-500'
+            }`}></div>
+            <h3 className="text-xl font-bold text-gray-800">카메라 확인</h3>
+          </div>
+          <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-lg border-4 border-white">
             {camError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{camError}</div>
+              ? <div className="w-full h-full flex flex-col items-center justify-center text-red-400 p-6 text-center">
+                  <div className="text-4xl mb-3">📹</div>
+                  <div className="text-sm leading-relaxed">{camError}</div>
+                </div>
               : <video ref={videoRef} autoPlay muted className="w-full h-full object-cover scale-x-[-1]"></video>
             }
           </div>
+          {!camError && (
+            <div className="flex items-center text-green-600 text-sm font-medium">
+              <div className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+              카메라 연결 완료
+            </div>
+          )}
         </div>
         
-        <div className="flex flex-col items-center">
-          <h3 className="text-lg font-semibold text-gray-700 mb-3">마이크 확인</h3>
-          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-inner flex items-center justify-center">
+        <div className="flex flex-col items-center space-y-4">
+          <div className="flex items-center space-x-2 mb-2">
+            <div className={`w-3 h-3 rounded-full ${
+              micError ? 'bg-red-500 animate-pulse' : 'bg-green-500'
+            }`}></div>
+            <h3 className="text-xl font-bold text-gray-800">마이크 확인</h3>
+          </div>
+          <div className="w-full aspect-video bg-gradient-to-br from-gray-900 to-black rounded-2xl overflow-hidden shadow-lg border-4 border-white flex items-center justify-center relative">
             {micError 
-              ? <div className="w-full h-full flex items-center justify-center text-red-500 p-4 text-center text-sm">{micError}</div>
-              : <canvas ref={canvasRef} className="w-full h-24"></canvas>
+              ? <div className="w-full h-full flex flex-col items-center justify-center text-red-400 p-6 text-center">
+                  <div className="text-4xl mb-3">🎤</div>
+                  <div className="text-sm leading-relaxed">{micError}</div>
+                </div>
+              : <>
+                  <canvas ref={canvasRef} className="w-full h-32"></canvas>
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <div className="flex items-center justify-center space-x-2">
+                      <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                      <span className="text-white text-xs font-medium">소리 입력 감지 중</span>
+                    </div>
+                  </div>
+                </>
             }
           </div>
-          <p className="text-sm text-gray-500 mt-3">마이크에 소리가 입력되면 위 그래프가 움직입니다.</p>
+          {!micError ? (
+            <div className="flex items-center text-green-600 text-sm font-medium">
+              <div className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+              마이크 연결 완료
+            </div>
+          ) : (
+            <p className="text-sm text-gray-600 text-center max-w-xs">
+              마이크에 소리가 입력되면 상단 그래프가 움직입니다.
+            </p>
+          )}
         </div>
       </div>
     </div>
