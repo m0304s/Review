@@ -47,7 +47,7 @@ export default function PTAnswerAttemptToggle({
   // onTimelineClick,
   animateEmotions
 }: PTAnswerAttemptToggleProps) {
-  const [selectedAttempt] = useState(0);
+  const [selectedAttempt, setSelectedAttempt] = useState(0);
   const [selectedTab, setSelectedTab] = useState<'attitude' | 'content'>('attitude');
   const { username } = useAuthStore();
 
@@ -65,7 +65,24 @@ export default function PTAnswerAttemptToggle({
 
   return (
     <div className="space-y-6">
-      {/* 답변 시도 탭 제거 (회차 표기 숨김) */}
+      {/* PT 답변 시도 탭 (인성/직무 면접과 동일한 패턴) */}
+      {feedbacks.length > 1 && (
+        <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
+          {feedbacks.map((_, attemptIndex) => (
+            <button
+              key={attemptIndex}
+              onClick={() => setSelectedAttempt(attemptIndex)}
+              className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+                selectedAttempt === attemptIndex
+                  ? 'bg-white text-indigo-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {attemptIndex + 1}회차
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 감정 요약 - PT용으로 조정 */}
       {feedback.segments && feedback.segments.length > 0 && (
@@ -207,9 +224,21 @@ export default function PTAnswerAttemptToggle({
                     <FileText className="w-4 h-4 text-blue-700" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-blue-300">
-                      지원자 답변
-                    </h4>
+                    <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-blue-300">
+                      <h4 className="text-lg font-semibold text-gray-900">
+                        지원자 답변
+                      </h4>
+                      <div className="relative group">
+                        <div className="w-5 h-5 rounded-full bg-gray-100 border border-gray-300 flex items-center justify-center cursor-help">
+                          <Info className="w-3 h-3 text-gray-500" />
+                        </div>
+                        {/* 툴팁 */}
+                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                          각 문장이 어떤 의도인지 마우스를 대고 확인해보세요.
+                          <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-800 rotate-45"></div>
+                        </div>
+                      </div>
+                    </div>
                     <div className="text-gray-700">
                       {/* 분석된 텍스트 (segments가 있으면 사용, 없으면 일반 전사) */}
                       {feedback.segments && feedback.segments.length > 0 ? (

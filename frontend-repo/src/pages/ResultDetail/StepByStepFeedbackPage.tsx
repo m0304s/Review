@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb }
 interface FeedbackResponse {
   status: number;
   message: string;
+  modelAnswer?: string; // WebSocket 응답에서 최상위 레벨에 있는 modelAnswer
   result: {
     feedbackType: 'PT' | 'NORMAL';
     videoPath: string;
@@ -34,7 +35,7 @@ interface FeedbackResponse {
     title?: string; // PT 면접에만 있음
     situation?: string; // PT 면접에만 있음
     whiteboard?: string; // PT 면접에만 있음
-    modelAnswer?: string; // AI 예시 답안
+    modelAnswer?: string; // API 응답에서 result 안에 있는 modelAnswer
   };
 }
 
@@ -70,13 +71,17 @@ const convertPTToFeedbackResponse = (
   attemptIndex: number = 0
 ): FeedbackResponse => {
   console.log('🔄 [PT] convertPTToFeedbackResponse 호출, ptData:', ptData);
+  console.log('🔄 [PT] ptData.feedbackType:', ptData?.feedbackType);
+  console.log('🔄 [PT] ptData.modelAnswer:', ptData?.modelAnswer);
+  console.log('🔄 [PT] attemptIndex:', attemptIndex);
   
   // WebSocket에서 온 실제 피드백 데이터인 경우 (이미 FeedbackResponse 형식)
   if (ptData && ptData.feedbackType === 'PT' && ptData.modelAnswer) {
-    console.log('🔄 [PT] 이미 변환된 피드백 데이터 감지, 직접 반환');
+    console.log('🔄 [PT] 이미 변환된 피드백 데이터 감지, modelAnswer 포함하여 반환');
     return {
       status: 200,
       message: 'success',
+      modelAnswer: ptData.modelAnswer, // 최상위에 modelAnswer 추가
       result: ptData
     };
   }
@@ -87,6 +92,7 @@ const convertPTToFeedbackResponse = (
   return {
     status: 200,
     message: 'success',
+    modelAnswer: presentation?.modelAnswer || (ptData as any)?.modelAnswer || '', // 최상위에 modelAnswer 추가
     result: {
       feedbackType: 'PT',
       videoPath: presentation?.videoPath 
@@ -202,6 +208,8 @@ export default function StepByStepFeedbackPage() {
     
     if (ptApiData) {
       console.log('🔄 [PT] PT 데이터 업데이트:', ptApiData);
+      console.log('🔄 [PT] ptApiData.modelAnswer:', ptApiData?.modelAnswer);
+      console.log('🔄 [PT] ptApiData.feedbackType:', ptApiData?.feedbackType);
       setPtFeedbackData(ptApiData);
     }
   }, [isFromPTRoute, interviewData?.interviewType, ptApiData]);
@@ -559,8 +567,18 @@ export default function StepByStepFeedbackPage() {
   });
 
   // PT면접인 경우에도 WebSocket 데이터(modelAnswer 포함)를 우선 사용, 없으면 PT API 데이터 사용
+  console.log('🔄 [PT] feedbackData 구성 시작:', {
+    isPTInterview,
+    currentFeedbackData: !!currentFeedbackData,
+    fallbackFeedbackData: !!fallbackFeedbackData,
+    ptFeedbackData: !!ptFeedbackData,
+    currentStep
+  });
+  
   let feedbackData = currentFeedbackData || fallbackFeedbackData || 
     (isPTInterview && ptFeedbackData ? convertPTToFeedbackResponse(ptFeedbackData, currentStep) : null);
+    
+  console.log('🔄 [PT] feedbackData 구성 완료:', feedbackData);
   
   // PT 면접에서 WebSocket 데이터가 있으면 modelAnswer를 직접 확인하여 수정
   if (isPTInterview && currentFeedbackData && currentFeedbackData.result) {
@@ -581,11 +599,16 @@ export default function StepByStepFeedbackPage() {
   useEffect(() => {
     if (feedbackData) {
       console.log('🎥 [피드백페이지] 피드백 데이터:', feedbackData);
+      console.log('🎥 [피드백페이지] feedbackData.modelAnswer (최상위):', feedbackData.modelAnswer);
+      console.log('🎥 [피드백페이지] feedbackData.result?.modelAnswer:', feedbackData.result?.modelAnswer);
       console.log('🎥 [피드백페이지] videoPath:', feedbackData.result?.videoPath);
       console.log('🎥 [피드백페이지] expressions:', feedbackData.result?.expressions?.length || 0, '개');
       console.log('🎥 [피드백페이지] isPTInterview:', isPTInterview);
+      console.log('🎥 [피드백페이지] currentFeedbackData:', currentFeedbackData);
+      console.log('🎥 [피드백페이지] availableFeedbacks keys:', Object.keys(availableFeedbacks));
+      console.log('🎥 [피드백페이지] currentAnswerAttemptId:', currentAnswerAttemptId);
     }
-  }, [feedbackData, isPTInterview]);
+  }, [feedbackData, isPTInterview, currentFeedbackData, availableFeedbacks, currentAnswerAttemptId]);
 
   // 현재 단계 변경 시 다음 피드백 상태 재계산
   useEffect(() => {
@@ -616,11 +639,16 @@ export default function StepByStepFeedbackPage() {
         originalAnswerAttemptIds: answerAttemptIds,
         dynamicAnswerAttemptIds,
         nextStepAttemptId: dynamicAnswerAttemptIds[currentStep + 1],
-        nextFeedbackReady
+        nextFeedbackReady,
+        isPTInterview
       });
       
       const response = await getFeedbackAPI(answerAttemptId);
       const feedbackData = response as unknown as FeedbackResponse;
+      
+      console.log('🔍 [WebSocket] 최종 feedbackData:', feedbackData);
+      console.log('🔍 [WebSocket] modelAnswer 최상위:', feedbackData.modelAnswer);
+      console.log('🔍 [WebSocket] modelAnswer result 안:', feedbackData.result?.modelAnswer);
       
       // 피드백을 저장
       setAvailableFeedbacks(prev => ({
@@ -703,13 +731,16 @@ export default function StepByStepFeedbackPage() {
     console.log('🔌 피드백 페이지 - WebSocket 연결 상태 확인:');
     console.log('  - answerAttemptIds.length:', answerAttemptIds.length);
     console.log('  - answerAttemptIds:', answerAttemptIds);
+    console.log('  - isPTInterview:', isPTInterview);
+    console.log('  - ptUuidParam:', ptUuidParam);
     
-    if (answerAttemptIds.length > 0) {
-      console.log('🔌 피드백 페이지 - 전역 WebSocket 연결 및 콜백 추가');
+    // PT 면접의 경우 answerAttemptIds가 비어있을 수 있으므로 다른 조건 사용
+    if (isPTInterview || answerAttemptIds.length > 0) {
+      console.log('🔌 피드백 페이지 - 전역 WebSocket 연결 및 콜백 추가 (PT 면접 포함)');
       // 이미 연결되어 있다면 콜백만 추가, 없다면 연결 후 콜백 추가
       connectWebSocket(handleRealtimeFeedback);
     } else {
-      console.log('⚠️ 피드백 페이지 - answerAttemptIds가 비어있어 WebSocket 연결하지 않음');
+      console.log('⚠️ 피드백 페이지 - 연결 조건을 만족하지 않아 WebSocket 연결하지 않음');
     }
 
     // 컴포넌트 언마운트 시 콜백만 제거 (연결은 유지)
@@ -717,7 +748,7 @@ export default function StepByStepFeedbackPage() {
       console.log('🔌 피드백 페이지 - 콜백 제거 (연결 유지)');
       removeCallback(handleRealtimeFeedback);
     };
-  }, [answerAttemptIds.length, connectWebSocket, removeCallback]);
+  }, [answerAttemptIds.length, isPTInterview, connectWebSocket, removeCallback]);
 
 
 
@@ -1146,8 +1177,9 @@ export default function StepByStepFeedbackPage() {
                                   {(() => {
                                     console.log('🔍 [PT] feedbackData 구조:', feedbackData);
                                     console.log('🔍 [PT] modelAnswer 확인:', feedbackData.result.modelAnswer);
+                                    console.log('🔍 [PT] modelAnswer 확인:', feedbackData.modelAnswer || feedbackData.result?.modelAnswer);
                                     console.log('🔍 [PT] result 전체:', feedbackData.result);
-                                    return feedbackData.result.modelAnswer;
+                                    return feedbackData.modelAnswer || feedbackData.result?.modelAnswer;
                                   })() || (() => {
                                     // modelAnswer가 없는 경우 기본 예시 답안 구성
                                     const questionText = feedbackData.result.question || feedbackData.result.title || '이 질문';
