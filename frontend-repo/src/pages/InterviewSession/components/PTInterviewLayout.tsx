@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useReducer, useCallback } from 'react';
+import { useEffect, useMemo, useReducer, useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
-import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, Loader } from 'lucide-react';
+import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, Loader, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tldraw } from '@tldraw/tldraw';
 import '@tldraw/tldraw/tldraw.css';
@@ -30,7 +30,7 @@ interface PTData {
 
 // Reducer
 interface PTState {
-  phase: 'loading' | 'preparing' | 'presenting' | 'complete';
+  phase: 'loading' | 'preparing' | 'waiting_presentation' | 'presenting' | 'complete';
   ptData: PTData | null;
   prepTime: number;
   presTime: number;
@@ -40,6 +40,7 @@ interface PTState {
 
 type PTAction =
   | { type: 'SET_DATA'; payload: PTData }
+  | { type: 'START_RECORDING_WAIT' }
   | { type: 'START_PRESENTATION' }
   | { type: 'FINISH_PRESENTATION'; payload?: string[] } // 답변 시도 ID들 전달
   | { type: 'TICK_PREP' }
@@ -65,6 +66,8 @@ function ptReducer(state: PTState, action: PTAction): PTState {
         presTime: action.payload.presentationTime,
         phase: 'preparing',
       };
+    case 'START_RECORDING_WAIT':
+      return { ...state, phase: 'waiting_presentation' };
     case 'START_PRESENTATION':
       return { ...state, phase: 'presenting' };
     case 'FINISH_PRESENTATION':
@@ -84,6 +87,7 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   const [searchParams] = useSearchParams();
   const [state, dispatch] = useReducer(ptReducer, initialState);
   const { phase, ptData, prepTime, presTime, recordingId } = state;
+  const [isCameraVisible, setIsCameraVisible] = useState(true);
 
   // 리트라이 모드 감지 (인성/직무와 동일한 패턴)
   const isRetryMode = initialAttemptIds.length > 0;
@@ -194,8 +198,16 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
         dispatch({ type: 'SET_RECORDING_ID', payload: newRecordingId });
         console.log('✅ PT 녹화 시작 성공:', newRecordingId);
       }
+      // 녹화 시작 성공 시 발표 상태로 전환
+      dispatch({ type: 'START_PRESENTATION' });
     },
-    onError: (e) => console.error('🔥 PT 녹화 시작 실패', e),
+    onError: (e) => {
+      console.error('🔥 PT 녹화 시작 실패', e);
+      // 녹화 시작 실패 시 준비 상태로 되돌리기
+      if (state.phase === 'waiting_presentation') {
+        dispatch({ type: 'SET_DATA', payload: ptData! });
+      }
+    },
   });
 
   const stopRecordingMutation = useMutation({
@@ -260,16 +272,20 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   }, [phase, prepTime, presTime, handlePresentationFinish]);
 
   const handleStartPresentation = () => {
-    dispatch({ type: 'START_PRESENTATION' });
+    dispatch({ type: 'START_RECORDING_WAIT' });
   };
 
-  // 발표 시작 시 녹화 자동 시작
+  // waiting_presentation 상태에서 녹화 자동 시작 (직무/인성 면접과 동일한 패턴)
   useEffect(() => {
-    if (phase === 'presenting' && session && publisher && !recordingId && !startRecordingMutation.isPending) {
-      console.log('🎥 PT 발표 시작, 녹화를 시작합니다.');
+    console.log('🔍 [PT 녹화시작체크] phase:', phase, 'session:', !!session, 'publisher:', !!publisher, 'recordingId:', recordingId);
+    
+    if (phase === 'waiting_presentation' && session && publisher && !recordingId && !startRecordingMutation.isPending) {
+      console.log('🎥 PT 녹화 대기 중 녹화 시작!');
       startRecordingMutation.mutate(session.sessionId);
+    } else {
+      console.log('🔍 [PT 녹화시작체크] 조건 미충족 - 녹화 시작하지 않음');
     }
-  }, [phase, session, publisher, recordingId, startRecordingMutation]);
+  }, [phase, session, publisher, recordingId, startRecordingMutation.isPending]);
 
   const remainingTime = phase === 'preparing' ? prepTime : presTime;
   const timerText = phase === 'preparing' ? '준비 시간' : '발표 시간';
@@ -329,45 +345,78 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
             transition={{ duration: 0.5 }}
             className="flex-grow flex flex-col gap-6 p-6 rounded-2xl bg-white/70 backdrop-blur-lg shadow-2xl border border-white/30"
           >
-            {/* User Video */}
-            <div className="aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300">
-              {publisher ? (
-                <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <p className="text-gray-400">카메라 준비 중...</p>
-                </div>
-              )}
-            </div>
-            <div className="flex items-center justify-center -mt-3 space-x-4 text-sm font-semibold">
-              <div className="flex items-center text-green-600">
-                <Mic className="w-4 h-4" />
-                <span className="ml-1">마이크 입력 확인됨</span>
-              </div>
-              <AnimatePresence>
-                {phase === 'presenting' && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center text-red-600"
-                  >
-                    <motion.div
-                      animate={{ scale: [1, 1.2, 1] }}
-                      transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                      className="w-3 h-3 bg-red-600 rounded-full mr-2"
-                    />
-                    <span>REC</span>
-                  </motion.div>
+            {/* Camera Toggle Button */}
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-lg font-semibold text-gray-900">화상 피드</h3>
+              <button
+                onClick={() => setIsCameraVisible(!isCameraVisible)}
+                className="flex items-center px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                {isCameraVisible ? (
+                  <>
+                    <EyeOff className="w-4 h-4 mr-1" />
+                    숨기기
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-4 h-4 mr-1" />
+                    보이기
+                  </>
                 )}
-              </AnimatePresence>
+              </button>
             </div>
+
+            {/* User Video */}
+            <AnimatePresence>
+              {isCameraVisible && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="mb-1"
+                >
+                  <div className="aspect-video w-full rounded-lg overflow-hidden bg-gray-900 border-2 border-gray-300">
+                    {publisher ? (
+                      <UserVideo streamManager={publisher} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <p className="text-gray-400">카메라 준비 중...</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-center mt-2 space-x-4 text-sm font-semibold">
+                    <div className="flex items-center text-green-600">
+                      <Mic className="w-4 h-4" />
+                      <span className="ml-1">마이크 입력 확인됨</span>
+                    </div>
+                    <AnimatePresence>
+                      {phase === 'presenting' && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="flex items-center text-red-600"
+                        >
+                          <motion.div
+                            animate={{ scale: [1, 1.2, 1] }}
+                            transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+                            className="w-3 h-3 bg-red-600 rounded-full mr-2"
+                          />
+                          <span>REC</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Timer */}
             <div className="text-center">
-              <p className="text-lg font-semibold text-gray-700">{timerText}</p>
-              <div className="flex items-center justify-center text-4xl font-bold text-gray-800 font-mono tracking-widest mt-1">
-                {phase === 'preparing' ? <Hourglass className="w-8 h-8 mr-2 text-yellow-600" /> : <Timer className="w-8 h-8 mr-2 text-red-500" />}
+              <p className="text-base font-semibold text-gray-700">{timerText}</p>
+              <div className="flex items-center justify-center text-2xl font-bold text-gray-800 font-mono tracking-wide mt-1">
+                {phase === 'preparing' ? <Hourglass className="w-6 h-6 mr-2 text-yellow-600" /> : <Timer className="w-6 h-6 mr-2 text-red-500" />}
                 <span>{minutes}:{seconds}</span>
               </div>
             </div>
@@ -379,8 +428,12 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
                 문제 설명
               </h3>
               <div className="flex-grow space-y-2 text-gray-600 overflow-y-auto pr-2">
-                <p className="font-bold text-gray-800">{ptData.problemTitle}</p>
-                <p className="text-sm leading-relaxed">{ptData.problemDescription}</p>
+                <p className={`font-bold text-gray-800 ${!isCameraVisible ? 'text-lg' : 'text-base'}`}>
+                  {ptData.problemTitle}
+                </p>
+                <p className={`leading-relaxed ${!isCameraVisible ? 'text-base' : 'text-sm'}`}>
+                  {ptData.problemDescription}
+                </p>
               </div>
             </div>
 
@@ -390,6 +443,20 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
                 <Button onClick={handlePresentationFinish} size="lg" className="w-full bg-blue-600 hover:bg-blue-700" disabled={stopRecordingMutation.isPending}>
                   <Video className="mr-2" /> 발표 완료 및 제출
                 </Button>
+              ) : phase === 'waiting_presentation' ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="p-4 bg-blue-50 border border-blue-200 rounded-lg"
+                >
+                  <div className="flex items-center justify-center mb-2">
+                    <Loader className="w-5 h-5 animate-spin text-blue-600 mr-2" />
+                    <span className="text-blue-700 font-medium">녹화 시작 중...</span>
+                  </div>
+                  <p className="text-sm text-blue-600 text-center">
+                    녹화가 시작될 때까지 잠시만 기다려주세요
+                  </p>
+                </motion.div>
               ) : (
                 <Button onClick={handleStartPresentation} size="lg" className="w-full bg-green-600 hover:bg-green-700" disabled={startRecordingMutation.isPending}>
                   <PlayCircle className="mr-2" /> 발표 시작
