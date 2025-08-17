@@ -9,14 +9,14 @@
 
 ## 📑 목차
 1. [🚀 프로젝트 소개](#intro)
-2. [🛠️ 기술 스택](#기술-스택)
-3. [💡 주요 기능](#주요-기능)
-4. [📂 시스템 아키텍처](#시스템-아키텍처)
-5. [⚙️ 실행 방법](#실행-방법)
-6. [🖥️ 서비스 화면](#서비스-화면)
-7. [👨‍👩‍👧‍👦 개발 팀 소개](#개발-팀-소개)
-8. [🗓️ 개발 일정](#개발-일정)
-9. [📝 산출물](#산출물)
+2. [🛠️ 기술 스택](#tech)
+3. [💡 주요 기능](#func)
+4. [📂 시스템 아키텍처](#arch)
+5. [⚙️ 실행 방법](#meth)
+6. [🖥️ 서비스 화면](#view)
+7. [👨‍👩‍👧‍👦 개발 팀 소개](#team)
+8. [🗓️ 개발 일정](#date)
+9. [📝 산출물](#output)
 
 
 ## 🚀 프로젝트 소개 <a id="intro"></a>
@@ -34,7 +34,7 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 
 🔗 [서비스 바로가기](https://i13e206.p.ssafy.io/)
 
-## 🛠️ 기술 스택
+## 🛠️ 기술 스택 <a id="tech"></a>
 
 ### Frontend
 - React, TypeScript, Vite
@@ -66,7 +66,7 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 
 ---
 
-## 💡 주요 기능
+## 💡 주요 기능 <a id="func"></a>
 
 | 기능 | 설명 |
 |------|------|
@@ -80,7 +80,7 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 
 ---
 
-## 📂 시스템 아키텍처
+## 📂 시스템 아키텍처 <a id="arch"></a>
 
 아래 다이어그램은 서비스의 인프라 및 통신 구조를 보여줍니다.  
 
@@ -94,7 +94,7 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 
 ---
 
-## ⚙️ 실행 방법
+## ⚙️ 실행 방법 <a id="meth"></a>
 
 ### 1. 환경 변수 설정
 ```bash
@@ -126,25 +126,25 @@ docker-compose up -d
 
 ---
 
-## 🖥️ 서비스 화면
+## 🖥️ 서비스 화면 <a id="view"></a>
 - (추가 예정: 로그인 / 면접 진행 / 결과 리포트 / 화이트보드 화면 GIF 및 이미지)
 
 ---
 
-## 👨‍👩‍👧‍👦 개발 팀 소개
+## 👨‍👩‍👧‍👦 개발 팀 소개 <a id="team"></a>
 | 사진                                                       | 이름  | 역할           | GitHub                                   |
 | -------------------------------------------------------- | --- | ------------ | ---------------------------------------- |
-| <img src="https://github.com/silence102.png" width="120"/>  | 김민석 | `FE`         | [@minseok](https://github.com/silence102)   |
+| <img src="https://github.com/silence102.png" width="120"/>  | 김민석 | `FE`         | [@silence102](https://github.com/silence102)   |
 | <img src="https://github.com/in.png" width="120"/>       | 권인  | `FE`         | [@in](https://github.com/in)             |
 | <img src="https://github.com/heejae.png" width="120"/>   | 박희재 | `FE`         | [@heejae](https://github.com/heejae)     |
-| <img src="https://github.com/ahyun.png" width="120"/>    | 이아현 | `BE`         | [@ahyun](https://github.com/ahyun)       |
+| <img src="https://github.com/yuju9.png" width="120"/>    | 이아현 | `BE`         | [@yuju9](https://github.com/yuju9)       |
 | <img src="https://github.com/heesan.png" width="120"/>   | 이희산 | `BE`         | [@heesan](https://github.com/heesan)     |
 | <img src="https://github.com/minseok2.png" width="120"/> | 최민석 | `BE` `Infra` | [@minseok2](https://github.com/minseok2) |
 
 
 ---
 
-## 🗓️ 개발 일정
+## 🗓️ 개발 일정 <a id="date"></a>
 
 - **1주차 (7/14 ~ 7/20)**: 프로젝트 기획
 - **2주차 (7/21 ~ 7/27)**: 설계 및 구체화
@@ -156,7 +156,7 @@ docker-compose up -d
 
 ---
 
-## 📝 산출물
+## 📝 산출물 <a id="output"></a>
 
 🔗 [요구사항 명세서](https://www.notion.so/232ab603db8b81f3b381fe4a22510014)
 🔗 [와이어프레임](https://readdy.link/preview/471eb4e1-f504-4698-86ad-bea71a42e256/1294241)
