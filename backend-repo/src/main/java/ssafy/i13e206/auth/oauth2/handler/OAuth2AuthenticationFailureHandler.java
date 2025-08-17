@@ -20,7 +20,7 @@ public class OAuth2AuthenticationFailureHandler extends SimpleUrlAuthenticationF
         log.error("소셜 로그인 인증에 실패하였습니다: {}", exception.getMessage());
 
         // 리액트 앱의 콜백 URL로 에러 정보를 담아 리다이렉트
-        String targetUrl = UriComponentsBuilder.fromUriString("https://i13e206.p.ssafy.io:8445/auth/callback")
+        String targetUrl = UriComponentsBuilder.fromUriString("https://i13e206.p.ssafy.io/auth/callback")
                 .queryParam("error", exception.getLocalizedMessage())
                 .build()
                 .encode(StandardCharsets.UTF_8)
