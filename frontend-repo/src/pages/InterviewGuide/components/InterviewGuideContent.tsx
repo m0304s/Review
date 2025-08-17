@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle, AlertTriangle, Play, ChevronRight, Clock, Target } from 'lucide-react';
+import { CheckCircle, AlertTriangle, Play, Clock, Target, Loader } from 'lucide-react';
 
 import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
@@ -125,6 +125,7 @@ export default function InterviewGuideContent() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [lastStorageKey, setLastStorageKey] = useState<string | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
 
   // --- URL 파라미터 수집 ---
   const typeParam = searchParams.get('type') || 'tech';        // 'tech' | 'behavioral' | 'presentation'
@@ -183,6 +184,8 @@ export default function InterviewGuideContent() {
       console.warn('>>> [Start] 장비 미준비 → 중단');
       return;
     }
+
+    setIsStarting(true);
 
     // payload 구성(있는 값만 포함)
     const payload: Record<string, any> = { interviewType: backendInterviewType };
@@ -281,6 +284,8 @@ export default function InterviewGuideContent() {
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
       alert('면접 세션 생성에 실패했습니다.');
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -415,23 +420,39 @@ export default function InterviewGuideContent() {
                 <div className="space-y-4">
                   <motion.button
                     onClick={handleStartInterview}
-                    className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-white bg-blue-600 rounded-lg shadow-lg hover:bg-blue-700 hover:shadow-xl transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-300"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
+                    disabled={isStarting}
+                    className={`group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-white rounded-lg shadow-lg transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-300 ${
+                      isStarting 
+                        ? 'bg-blue-500 cursor-not-allowed' 
+                        : 'bg-blue-600 hover:bg-blue-700 hover:shadow-xl'
+                    }`}
+                    whileHover={!isStarting ? { scale: 1.02 } : {}}
+                    whileTap={!isStarting ? { scale: 0.98 } : {}}
                   >
-                    <Play className="mr-3 w-6 h-6" />
-                    면접 시작하기
+                    {isStarting ? (
+                      <>
+                        <Loader className="mr-3 w-6 h-6 animate-spin" />
+                        세션 생성 중...
+                      </>
+                    ) : (
+                      <>
+                        <Play className="mr-3 w-6 h-6" />
+                        면접 시작하기
+                      </>
+                    )}
                   </motion.button>
                   
-                  <motion.div 
-                    className="flex items-center justify-center text-blue-600 text-sm font-medium"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.4 }}
-                  >
-                    <CheckCircle className="w-4 h-4 mr-2" />
-                    모든 준비가 완료되었습니다
-                  </motion.div>
+                  {!isStarting && (
+                    <motion.div 
+                      className="flex items-center justify-center text-blue-600 text-sm font-medium"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.4 }}
+                    >
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      모든 준비가 완료되었습니다
+                    </motion.div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4">
