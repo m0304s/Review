@@ -124,11 +124,13 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
         const feedbackRes = await getFeedbackAPI(attemptId);
         const feedback = (feedbackRes as any)?.result || (feedbackRes as any)?.data?.result || feedbackRes;
         
+        console.log('📥 [PT] 기존 피드백 데이터:', feedback);
         
         // 2. PT 리트라이 API로 새로운 attemptId 생성
         const retryRes = await getPTRetryAPI(interviewUuid);
         const retryData = (retryRes as any)?.result || (retryRes as any)?.data?.result || retryRes;
         
+        console.log('📥 [PT] 리트라이 API 응답:', retryData);
         
         if (retryData?.ptInterview?.[0]) {
           const newAttempt = retryData.ptInterview[0];
@@ -140,7 +142,7 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
             resultId: newAttempt.id, // 새로운 attemptId를 resultId로 사용
           };
           
-          console.log('✅ [PT] 리트라이 모드 데이터 설정 완료');
+          console.log('✅ [PT] 리트라이 모드 데이터 설정 완료:', data);
           dispatch({ type: 'SET_DATA', payload: data });
         }
       } catch (e) {
@@ -205,11 +207,9 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   // OpenVidu 세션은 questionUuid로 즉시 조인 (PT 데이터 로딩과 무관)
   useEffect(() => {
     if (openViduSessionId) {
-      console.log('🔗 PT 세션 연결 시작:', openViduSessionId);
       joinSession(openViduSessionId);
     }
     return () => {
-      console.log('🔗 PT 세션 연결 해제');
       leaveSession();
     };
   }, [joinSession, leaveSession, openViduSessionId]);
@@ -229,11 +229,9 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
     // WebSocket 진행 상태: 질문 완료 처리 (서버가 answerAttemptId를 전송하도록 트리거)
     wsCompleteQuestion();
     
-    console.log('🔗 PT 발표 완료 - 세션 연결 해제');
     await leaveSession();
     
-    // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket으로 answerAttemptIds 수집)
-    // 빈 배열을 전달하면 InterviewSession이 자체 수집된 answerAttemptIds 사용
+    // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket 처리 및 CompletionScreen 렌더링)
     if (onComplete) {
       onComplete([]);
     }
