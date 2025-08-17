@@ -133,15 +133,24 @@ export default function StepByStepFeedbackPage() {
   const [ptFeedbackData, setPtFeedbackData] = useState<PTFeedbackResponse | null>(null);
   const [isPTInterview, setIsPTInterview] = useState(false);
   
-  // URL 파라미터에서 answerAttemptIds 배열 파싱
-  const attemptIdsParam = searchParams.get('attemptIds');
-  const answerAttemptIds = attemptIdsParam ? attemptIdsParam.split(',') : [];
-  
   // PT 면접 감지: URL 파라미터 또는 면접 타입으로 판단
   const ptUuidParam = searchParams.get('ptUuid') || searchParams.get('attemptUuid');
   const isFromPTRoute = window.location.pathname.includes('/pt-feedback') || 
                        window.location.pathname.includes('/pt-steps') ||
                        !!ptUuidParam;
+
+  // URL 파라미터에서 answerAttemptIds 배열 파싱 - PT 면접은 ptUuid 사용
+  const attemptIdsParam = searchParams.get('attemptIds');
+  const answerAttemptIds = isFromPTRoute && ptUuidParam 
+    ? [ptUuidParam] // PT 면접: ptUuid를 attemptId로 사용
+    : (attemptIdsParam ? attemptIdsParam.split(',') : []);
+
+  console.log('🔍 [PT] answerAttemptIds 설정:', {
+    isFromPTRoute,
+    ptUuidParam,
+    attemptIdsParam,
+    finalAnswerAttemptIds: answerAttemptIds
+  });
 
   // 면접 기본 정보 로드
   const { 
