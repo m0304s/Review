@@ -358,14 +358,16 @@ export default function StepByStepFeedbackPage() {
   // 재시도하기: 현재 URL의 attemptIds, count, 면접 타입을 그대로 들고 세션으로 이동
   const handleRetry = () => {
     if (isPTInterview) {
-      // PT 재시도 - PTStepByStepPage의 재시도 로직과 동일
+      // PT 재시도 - 인성/직무와 동일한 패턴으로 attemptIds 전달
       if (!interviewUuid) return;
       const totalSets = parseInt(searchParams.get('count') || '1');
       const currentSet = parseInt(searchParams.get('set') || '1');
+      const currentPtUuid = ptUuidParam || searchParams.get('ptUuid');
       
       const params = new URLSearchParams();
       params.set('type', 'presentation');
       params.set('interviewUuid', interviewUuid);
+      if (currentPtUuid) params.set('attemptIds', currentPtUuid); // 핵심: 리트라이 감지를 위한 attemptIds 추가
       params.set('count', String(totalSets));
       params.set('storeKey', `REVIEW_SESSION_${interviewUuid}`);
       params.set('set', String(currentSet));

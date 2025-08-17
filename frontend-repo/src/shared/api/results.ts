@@ -152,6 +152,21 @@ export const getPTFeedbackAPI = async (ptAnswerAttemptUuid: string, attemptNumbe
 };
 
 /**
+ * PT 리트라이 API - 동일한 문제를 새로운 attemptId로 재시도
+ * URL: GET /api/interview/pt/retry/{interviewUuid}
+ */
+export const getPTRetryAPI = async (interviewUuid: string) => {
+  const url = `/api/interview/pt/retry/${interviewUuid}`;
+  console.log('🚀 [PT] PT Retry API Request:', { method: 'GET', url, interviewUuid });
+  
+  const response = await apiClient.get(url);
+  console.log('📥 [PT] PT Retry API Response:', response);
+  console.log('📥 [PT] PT Retry API Response Data:', response?.data || response);
+  
+  return response;
+};
+
+/**
  * 다음 PT 문제 생성 API
  * body: { ptUuid: string }
  */

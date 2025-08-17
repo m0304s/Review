@@ -474,16 +474,25 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
 
   // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지 (PT 포함)
   useEffect(() => {
-    // 질문이 있고 면접이 시작 상태일 때 WebSocket 연결 및 면접 시작
-    if (questions.length > 0 && (step === 'waiting_recording' || step === 'answering')) {
+    // 인성/직무: 질문이 있고 면접이 시작 상태일 때 WebSocket 연결
+    // PT: interviewType이 presentation일 때 WebSocket 연결 (PTInterviewLayout에서 WebSocket 처리 필요)
+    const shouldConnectWebSocket = 
+      (questions.length > 0 && (step === 'waiting_recording' || step === 'answering')) ||
+      (interviewType === 'presentation');
+      
+    if (shouldConnectWebSocket) {
       console.log('🔌 면접 시작 - 전역 WebSocket 연결');
       console.log('📞 handleAnalysisResult 콜백 함수:', typeof handleAnalysisResult);
       
-      // 총 질문 수 계산: 사용자 설정 InterviewSet 수 * 각 세트당 3개 질문 (주질문 1개 + 꼬리질문 2개)
-      const totalQuestionsCount = totalSets * 3; // 각 InterviewSet당 3개 질문
+      // 총 질문 수 계산
+      const totalQuestionsCount = interviewType === 'presentation' 
+        ? 1 // PT는 1개 질문
+        : totalSets * 3; // 인성/직무는 각 InterviewSet당 3개 질문
+        
       console.log(`📊 면접 정보:`);
+      console.log(`  - 면접 타입: ${interviewType}`);
       console.log(`  - 사용자 설정 InterviewSet 수: ${totalSets}`);
-      console.log(`  - 예상 총 질문 수: ${totalQuestionsCount} (${totalSets} 세트 × 3개)`);
+      console.log(`  - 예상 총 질문 수: ${totalQuestionsCount}`);
       console.log(`  - 현재 로드된 질문 수: ${questions.length}`);
       
       startInterview(totalQuestionsCount);
@@ -497,7 +506,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       console.log('🔌 InterviewSession 언마운트 - 콜백 유지 (분석 결과 수신 대기)');
       // removeCallback은 하지 않음 - CompletionScreen에서도 분석 결과를 받아야 함
     };
-  }, [questions.length, step, connectWebSocket, startInterview, totalSets, handleAnalysisResult]);
+  }, [questions.length, step, connectWebSocket, startInterview, totalSets, handleAnalysisResult, interviewType]);
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
@@ -749,7 +758,23 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     }
   };
 
-  if (interviewType === 'presentation') return <PTInterviewLayout sessionId={mySessionId} />;
+  // PT 완료 시 콜백 처리
+  const handlePTComplete = useCallback((ptAnswerAttemptIds: string[]) => {
+    console.log('✅ [PT] PT 완료 콜백 수신:', ptAnswerAttemptIds);
+    // PT 완료 시 InterviewSession의 complete 상태로 전환
+    dispatch({ type: 'COMPLETE' });
+  }, []);
+
+  // PT 면접이지만 complete 상태가 아닐 때만 PTInterviewLayout 렌더링
+  if (interviewType === 'presentation' && step !== 'complete') {
+    return <PTInterviewLayout 
+      sessionId={mySessionId} 
+      initialAttemptIds={initialAttemptIds} 
+      onComplete={handlePTComplete}
+    />;
+  }
+  
+  // 모든 타입의 면접이 완료되면 CompletionScreen 렌더링 (PT 포함)
   if (step === 'complete') {
     console.log('🔍 InterviewSession - CompletionScreen으로 전달하는 데이터:');
     console.log('  - resultId:', resultId);

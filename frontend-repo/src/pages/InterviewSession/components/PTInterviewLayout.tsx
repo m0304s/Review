@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useReducer, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
@@ -12,9 +12,12 @@ import '@tldraw/tldraw/tldraw.css';
 import { useMutation } from '@tanstack/react-query';
 import { startRecording, stopRecording } from '@/pages/InterviewSession/api/interview';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
+import { getFeedbackAPI, getPTRetryAPI } from '@/shared/api/results';
 
 interface PTLayoutProps {
   sessionId: string; // 이제 questionUuid를 받습니다
+  initialAttemptIds?: string[]; // 리트라이 모드 감지를 위한 attemptIds
+  onComplete?: (answerAttemptIds: string[]) => void; // 완료 시 상위 컴포넌트에 전달
 }
 
 interface PTData {
@@ -32,12 +35,13 @@ interface PTState {
   prepTime: number;
   presTime: number;
   recordingId: string | null;
+  answerAttemptIds: string[]; // CompletionScreen에 전달할 답변 시도 ID들
 }
 
 type PTAction =
   | { type: 'SET_DATA'; payload: PTData }
   | { type: 'START_PRESENTATION' }
-  | { type: 'FINISH_PRESENTATION' }
+  | { type: 'FINISH_PRESENTATION'; payload?: string[] } // 답변 시도 ID들 전달
   | { type: 'TICK_PREP' }
   | { type: 'TICK_PRES' }
   | { type: 'SET_RECORDING_ID'; payload: string | null };
@@ -48,6 +52,7 @@ const initialState: PTState = {
   prepTime: 0,
   presTime: 0,
   recordingId: null,
+  answerAttemptIds: [],
 };
 
 function ptReducer(state: PTState, action: PTAction): PTState {
@@ -63,7 +68,7 @@ function ptReducer(state: PTState, action: PTAction): PTState {
     case 'START_PRESENTATION':
       return { ...state, phase: 'presenting' };
     case 'FINISH_PRESENTATION':
-      return { ...state, phase: 'complete' };
+      return { ...state, phase: 'complete', answerAttemptIds: action.payload || [] };
     case 'TICK_PREP':
       return { ...state, prepTime: state.prepTime > 0 ? state.prepTime - 1 : 0 };
     case 'TICK_PRES':
@@ -75,18 +80,20 @@ function ptReducer(state: PTState, action: PTAction): PTState {
   }
 }
 
-export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
-  const navigate = useNavigate();
+export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], onComplete }: PTLayoutProps) {
   const [searchParams] = useSearchParams();
   const [state, dispatch] = useReducer(ptReducer, initialState);
   const { phase, ptData, prepTime, presTime, recordingId } = state;
+
+  // 리트라이 모드 감지 (인성/직무와 동일한 패턴)
+  const isRetryMode = initialAttemptIds.length > 0;
 
   // PT는 questionUuid를 세션 ID로 그대로 사용
   const openViduSessionId = useMemo(() => sessionId, [sessionId]);
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
   const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
-  const { connect: connectWebSocket, startInterview: wsStartInterview, completeQuestion: wsCompleteQuestion } = useWebSocketStore();
+  const { startInterview: wsStartInterview, completeQuestion: wsCompleteQuestion } = useWebSocketStore();
 
   // URL/store에서 interviewUuid 복원 (결과 페이지 이동 등 보조용)
   const interviewUuid = useMemo(() => {
@@ -104,8 +111,50 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     }
   }, [searchParams]);
 
-  // 시작 응답 저장 데이터에서 PT 상세(title/situation 등) 복원
+  // 리트라이 모드에서 기존 문제 정보 복원 (인성/직무와 동일한 패턴)
   useEffect(() => {
+    if (!isRetryMode || !initialAttemptIds.length) return;
+    
+    (async () => {
+      try {
+        console.log('🔄 [PT] 리트라이 모드: 기존 문제 정보 복원 시작');
+        const attemptId = initialAttemptIds[0];
+        
+        // 1. 기존 피드백에서 문제 정보 가져오기
+        const feedbackRes = await getFeedbackAPI(attemptId);
+        const feedback = (feedbackRes as any)?.result || (feedbackRes as any)?.data?.result || feedbackRes;
+        
+        console.log('📥 [PT] 기존 피드백 데이터:', feedback);
+        
+        // 2. PT 리트라이 API로 새로운 attemptId 생성
+        const retryRes = await getPTRetryAPI(interviewUuid);
+        const retryData = (retryRes as any)?.result || (retryRes as any)?.data?.result || retryRes;
+        
+        console.log('📥 [PT] 리트라이 API 응답:', retryData);
+        
+        if (retryData?.ptInterview?.[0]) {
+          const newAttempt = retryData.ptInterview[0];
+          const data: PTData = {
+            problemTitle: feedback?.title || newAttempt.title || '문제 제목',
+            problemDescription: feedback?.situation || newAttempt.situation || '문제 설명',
+            preparationTime: 60,
+            presentationTime: 300,
+            resultId: newAttempt.id, // 새로운 attemptId를 resultId로 사용
+          };
+          
+          console.log('✅ [PT] 리트라이 모드 데이터 설정 완료:', data);
+          dispatch({ type: 'SET_DATA', payload: data });
+        }
+      } catch (e) {
+        console.error('❌ [PT] 리트라이 모드 데이터 로드 실패:', e);
+        // 실패 시 일반 모드로 폴백
+        fallbackToNormalMode();
+      }
+    })();
+  }, [isRetryMode, initialAttemptIds, interviewUuid]);
+
+  // 일반 모드 또는 폴백 시 시작 응답 저장 데이터에서 PT 상세 복원
+  const fallbackToNormalMode = () => {
     const storeKey = searchParams.get('storeKey');
     if (!storeKey) return;
     try {
@@ -129,7 +178,13 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     } catch (e) {
       console.error('PT 데이터 로드 실패:', e);
     }
-  }, [searchParams]);
+  };
+
+  // 일반 모드에서 데이터 로드
+  useEffect(() => {
+    if (isRetryMode) return; // 리트라이 모드에서는 위의 로직 사용
+    fallbackToNormalMode();
+  }, [searchParams, isRetryMode]);
 
   const startRecordingMutation = useMutation({
     mutationFn: (interviewId: string) => startRecording(interviewId),
@@ -159,40 +214,31 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     };
   }, [joinSession, leaveSession, openViduSessionId]);
 
-  // PT 진행 동안 WebSocket을 지속 연결: 발표 시작 시 연결 및 진행 상태 설정(총 1문항)
+  // PT 진행 동안 WebSocket 상태 설정: 발표 시작 시 진행 상태 설정(총 1문항)
   useEffect(() => {
     if (phase === 'presenting') {
       wsStartInterview(1);
-      connectWebSocket();
     }
-  }, [phase, wsStartInterview, connectWebSocket]);
+  }, [phase, wsStartInterview]);
 
   const handlePresentationFinish = useCallback(async () => {
     if (recordingId) {
       await stopRecordingMutation.mutateAsync(recordingId);
     }
-    // WebSocket 진행 상태: 질문 완료 처리
+    
+    // WebSocket 진행 상태: 질문 완료 처리 (서버가 answerAttemptId를 전송하도록 트리거)
     wsCompleteQuestion();
+    
     await leaveSession();
-    dispatch({ type: 'FINISH_PRESENTATION' });
-    // CompletionScreen으로 이동. 여기서 WebSocket으로 answerAttemptId를 수신하고, attemptNumber는 ptUuid별로 관리
-    const qs = new URLSearchParams();
-    if (interviewUuid) qs.set('resultId', interviewUuid);
-    qs.set('type', 'presentation');
-    // PT attemptNumber 추적: REVIEW_PT_ATTEMPT_<ptUuid>
-    try {
-      const ptUuid = openViduSessionId; // 현재 문제의 questionUuid
-      if (ptUuid) {
-        const key = `REVIEW_PT_ATTEMPT_${ptUuid}`;
-        const cur = parseInt(sessionStorage.getItem(key) || '0', 10);
-        const nextAttempt = Number.isNaN(cur) ? 1 : cur + 1;
-        sessionStorage.setItem(key, String(nextAttempt));
-        qs.set('attempt', String(nextAttempt));
-        qs.set('attemptUuid', ptUuid);
-      }
-    } catch {}
-    navigate(`/interview/completion?${qs.toString()}`);
-  }, [leaveSession, navigate, recordingId, stopRecordingMutation, ptData, interviewUuid, wsCompleteQuestion]);
+    
+    // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket 처리 및 CompletionScreen 렌더링)
+    if (onComplete) {
+      onComplete([]);
+    }
+    
+    // 로컬 상태도 complete로 변경
+    dispatch({ type: 'FINISH_PRESENTATION', payload: [] });
+  }, [leaveSession, recordingId, stopRecordingMutation, wsCompleteQuestion, onComplete]);
 
   // 타이머 로직
   useEffect(() => {
@@ -241,12 +287,24 @@ export default function PTInterviewLayout({ sessionId }: PTLayoutProps) {
     );
   }
 
-  if (phase === 'complete' || !ptData) {
+  if (phase === 'complete') {
+    // PT 완료 시 상위 컴포넌트(InterviewSession)에서 CompletionScreen 처리
     return (
       <div className="flex-grow flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-2xl font-bold">발표가 종료되었습니다.</h2>
-          <p>결과 페이지로 이동합니다...</p>
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          <p className="text-lg mb-2">발표 완료 처리 중...</p>
+        </div>
+      </div>
+    );
+  }
+  
+  if (!ptData) {
+    return (
+      <div className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+          <p className="text-lg mb-2">PT 면접 데이터 로딩 중...</p>
         </div>
       </div>
     );

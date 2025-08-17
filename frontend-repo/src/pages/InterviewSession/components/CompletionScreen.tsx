@@ -4,7 +4,6 @@ import Button from '@/shared/components/Button';
 import { motion } from 'framer-motion';
 import { PartyPopper, BarChart3 } from 'lucide-react';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
-import { useState } from 'react';
 
 interface CompletionScreenProps {
   resultId: string | null;
@@ -14,8 +13,7 @@ interface CompletionScreenProps {
 
 export default function CompletionScreen({ resultId, interviewType, answerAttemptIds }: CompletionScreenProps) {
   const navigate = useNavigate();
-  const { interviewInProgress, totalQuestions, completedQuestions, connect, removeCallback } = useWebSocketStore();
-  const [ptAttemptIds, setPtAttemptIds] = useState<string[]>([]);
+  const { interviewInProgress, totalQuestions, completedQuestions } = useWebSocketStore();
 
   // 디버그: 프롭스 확인
   console.log('🔍 CompletionScreen 렌더링 - 받은 props:');
@@ -38,64 +36,8 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     }
   }, [interviewInProgress, completedQuestions, totalQuestions, answerAttemptIds.length]);
 
-  // PT: 웹소켓에서 분석완료 attemptId 수신 시 자동 이동
-  useEffect(() => {
-    if (interviewType !== 'presentation') {
-      console.log('🔍 [PT] 면접 타입이 presentation이 아님:', interviewType);
-      return;
-    }
-    
-    console.log('🔍 [PT] PT 면접 WebSocket 핸들러 등록 중...');
-    const handleRealtime = (attemptId: string) => {
-      console.log('🎯 [PT] WebSocket에서 attemptId 수신:', attemptId);
-      console.log('🎯 [PT] attemptId 타입:', typeof attemptId);
-      console.log('🎯 [PT] attemptId 길이:', attemptId?.length);
-      console.log('🎯 [PT] attemptId 원본값:', JSON.stringify(attemptId));
-      
-      if (!attemptId) {
-        console.warn('⚠️ [PT] attemptId가 비어있음');
-        return;
-      }
-      
-      console.log('📞 [PT] setPtAttemptIds 함수 호출 시작');
-      setPtAttemptIds(prev => {
-        console.log('🔄 [PT] 기존 ptAttemptIds:', prev);
-        console.log('🔄 [PT] 기존 ptAttemptIds 길이:', prev.length);
-        const isAlreadyIncluded = prev.includes(attemptId);
-        console.log('🔄 [PT] 이미 포함됨?', isAlreadyIncluded);
-        
-        if (isAlreadyIncluded) {
-          console.log('🔄 [PT] 이미 포함된 attemptId이므로 변경 없음');
-          return prev;
-        }
-        
-        const newIds = [...prev, attemptId];
-        console.log('🔄 [PT] 업데이트된 ptAttemptIds:', newIds);
-        console.log('🔄 [PT] 업데이트된 ptAttemptIds 길이:', newIds.length);
-        return newIds;
-      });
-      console.log('📞 [PT] setPtAttemptIds 함수 호출 완료');
-    };
-    
-    console.log('🔌 [PT] WebSocket 연결 시작...');
-    connect(handleRealtime);
-    
-    return () => {
-      console.log('🔌 [PT] WebSocket 콜백 제거');
-      removeCallback(handleRealtime);
-    };
-  }, [interviewType, connect, removeCallback]);
-
-  // PT attemptIds 상태 변화 감지
-  useEffect(() => {
-    console.log('🔄 [PT] ptAttemptIds 상태 변화 감지:', ptAttemptIds);
-    console.log('🔄 [PT] ptAttemptIds 길이:', ptAttemptIds.length);
-    if (ptAttemptIds.length > 0) {
-      console.log('🎉 [PT] ptAttemptIds에 데이터가 추가됨! 자동 이동 조건 확인...');
-    }
-  }, [ptAttemptIds]);
-
-  // PT 면접 자동 이동 제거 - 이제 버튼 클릭으로만 이동
+  // PT: PTInterviewLayout에서 이미 WebSocket 처리를 완료하고 answerAttemptIds로 전달했으므로
+  // CompletionScreen에서는 별도의 WebSocket 처리 불필요
 
   const interviewTypeMap: Record<string, string> = {
     behavioral: '인성',
@@ -113,12 +55,11 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     console.log('  - answerAttemptIds:', answerAttemptIds);
     console.log('  - answerAttemptIds.length:', answerAttemptIds?.length);
     
-    const mergedIds = interviewType === 'presentation' && ptAttemptIds.length > 0 ? ptAttemptIds : answerAttemptIds;
-    if (resultId && mergedIds && mergedIds.length > 0) {
+    if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
       // answerAttemptIds를 URL 파라미터로 전달
-      const attemptIdsParam = mergedIds.join(',');
+      const attemptIdsParam = answerAttemptIds.join(',');
       if (interviewType === 'presentation') {
-        const attemptUuid = mergedIds[0];
+        const attemptUuid = answerAttemptIds[0];
         const attemptNumber = (() => {
           if (typeof attemptUuid === 'string' && attemptUuid.includes('~')) {
             const part = attemptUuid.split('~')[1];
@@ -168,8 +109,8 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
         const setCount = totalSets > 0 ? totalSets : Math.ceil(answerAttemptIds.length / 3);
         
         // PT 면접인 경우 pt 관련 파라미터 추가
-        if (interviewType === 'presentation' && mergedIds.length > 0) {
-          const attemptUuid = mergedIds[0];
+        if (interviewType === 'presentation' && answerAttemptIds.length > 0) {
+          const attemptUuid = answerAttemptIds[0];
           const targetUrl = `/results/${resultId}/feedback?step=0&attemptIds=${attemptIdsParam}&count=${setCount}&ptUuid=${attemptUuid}&attemptUuid=${attemptUuid}`;
           console.log('  → PT StepByStepFeedbackPage로 이동:', targetUrl);
           navigate(targetUrl);
@@ -189,11 +130,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     }
   };
 
-  const canNavigate = !!resultId && (
-    interviewType === 'presentation' 
-      ? ptAttemptIds.length > 0
-      : (answerAttemptIds && answerAttemptIds.length > 0)
-  );
+  const canNavigate = !!resultId && answerAttemptIds && answerAttemptIds.length > 0;
 
   return (
     <div className="min-h-screen w-full animated-gradient-bg">
@@ -246,7 +183,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
               {resultId && (
                 <div className="mt-4 text-sm text-gray-600">
                   {(() => {
-                    const collectedCount = interviewType === 'presentation' ? ptAttemptIds.length : (answerAttemptIds?.length || 0);
+                    const collectedCount = answerAttemptIds?.length || 0;
                     return (
                       <>
                         <p>AI 피드백 수집: {collectedCount}개 완료</p>
