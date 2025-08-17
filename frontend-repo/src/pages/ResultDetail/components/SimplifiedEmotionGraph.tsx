@@ -37,9 +37,9 @@ export default function SimplifiedEmotionGraph({
       '놀람': 'positive',
       'joy': 'positive',
       'confident': 'positive',
-      'neutral': 'positive',
-      '중립': 'positive',
       
+      'neutral': 'neutral',
+      '중립': 'neutral',
       '중성': 'neutral',
       'sad': 'neutral',
       '슬픔': 'neutral',

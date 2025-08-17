@@ -52,7 +52,7 @@ export default function EmotionTimelineGraph({
     const emotionLower = emotion.toLowerCase();
     
     // 긍정 감정
-    if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident', 'neutral', '중립'].includes(emotionLower)) {
+    if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident'].includes(emotionLower)) {
       return 0.5;
     }
     

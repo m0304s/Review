@@ -970,7 +970,7 @@ export default function StepByStepFeedbackPage() {
                         
                         expressions.forEach(expr => {
                           const emotion = expr.expression.toLowerCase();
-                          if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident', 'neutral', '중립'].includes(emotion)) {
+                          if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident'].includes(emotion)) {
                             emotionCounts['긍정'] = (emotionCounts['긍정'] || 0) + 1;
                           } else if (['angry', '화남', 'disgust', '혐오', 'worried', 'anxious'].includes(emotion)) {
                             emotionCounts['부정'] = (emotionCounts['부정'] || 0) + 1;
