@@ -1,29 +1,36 @@
-# 공통 프로젝트 부울경 2반 TEAM 06 
-
 <div align="center">
-  <img src="./exec/image/review_logo.png" alt="프로젝트 로고" width="320px" height="95px" />
-  <h2>AI 기반 화상 면접 플랫폼</h2>
-  <p>당신의 취업 성공을 위하여, AI 기반 질문 생성부터 피드백까지</p>
+  <img src="./exec/image/review_logo.png" alt="프로젝트 로고" width="480px" height="140px" />
+  <h2> Re:View : AI 기반 온라인 화상 면접 코칭 플랫폼</h2>
+  <p> 당신의 취업 성공을 위하여, AI 기반 질문 생성부터 피드백까지 </p>
+  <p> 공통 프로젝트 부울경 2반 TEAM 06 - 개린이집 </p>
 </div>
 
 ---
 
 ## 📑 목차
-1. [프로젝트 소개](#프로젝트-소개)
-2. [기술 스택](#기술-스택)
-3. [주요 기능](#주요-기능)
-4. [시스템 아키텍처](#시스템-아키텍처)
-5. [실행 방법](#실행-방법)
-6. [서비스 화면](#서비스-화면)
-7. [개발 팀 소개](#개발-팀-소개)
-8. [개발 일정](#개발-일정)
-9. [산출물](#산출물)
+1. [🚀 프로젝트 소개](#프로젝트-소개)
+2. [🛠️ 기술 스택](#기술-스택)
+3. [💡 주요 기능](#주요-기능)
+4. [📂 시스템 아키텍처](#시스템-아키텍처)
+5. [⚙️ 실행 방법](#실행-방법)
+6. [🖥️ 서비스 화면](#서비스-화면)
+7. [👨‍👩‍👧‍👦 개발 팀 소개](#개발-팀-소개)
+8. [🗓️ 개발 일정](#개발-일정)
+9. [📝 산출물](#산출물)
+
 
 ## 🚀 프로젝트 소개
-현대의 면접 준비는 단순히 질문을 외우는 것을 넘어서, **실제 면접 상황을 가상으로 체험하고 개선 포인트를 확인하는 것**이 중요합니다.  
+**"[AI 기반 온라인 화상 면접 코칭] 서비스"**
 
-이 프로젝트는 **AI 영상 분석 + 실시간 화상 면접 플랫폼**을 통해  
-사용자가 **실전과 같은 환경**에서 면접을 연습하고, **피드백 리포트**를 받을 수 있도록 합니다.
+Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공하고,  
+**AI 기반 피드백 및 반복 학습 기능**을 통해 면접 준비에 최적화된 경험을 제공합니다.  
+
+- 실시간 **WebRTC 기반 온라인 화상 면접** 지원  
+- 지원서 / 포트폴리오 / 답변 스크립트를 활용한 **맞춤형 질문 생성**  
+- **인성/직무/PT 면접 결과 AI 피드백 제공**  
+- **결과 리포트 제공** (표정 감정 분석, 음성 답변 분석)  
+- Retry 기능을 통한 **반복 학습 지원**  
+- PT 면접 **화이트보드 제공**  
 
 🔗 [서비스 바로가기](https://i13e206.p.ssafy.io/)
 
@@ -31,25 +38,31 @@
 
 ### Frontend
 - React, TypeScript, Vite
+- Tailwind CSS, Axios
 - Zustand (상태 관리)
-- TailwindCSS
+- TanStack Query
 
 ### Backend
-- Spring Boot (Java 17)
-- JPA, Spring Security
-- Redis (세션 관리)
+- Java 17, Spring Boot
+- Spring Security, JWT
+- Spring Data JPA, Spring AI
 - Kafka (비동기 메시지 처리)
 
 ### AI
-- Python (FastAPI)
-- PyTorch / TensorFlow
-- OpenVidu (화상 스트리밍)
+- OpenAI Whisper (음성 → 텍스트 변환 및 요약)
+- DeepFace (표정 감정 분석)
+- KoBERT (답변 의도 분석)
+- 생성형 LLM (질문 생성)
 
 ### Infra & DevOps
+- Nginx, Jenkins
+- Docker, GitLab CI/CD
 - AWS EC2, S3, RDS
-- Docker, Nginx
-- GitLab CI/CD
 - Prometheus + Grafana (모니터링)
+
+### Database
+- MySQL
+- Redis
 
 ---
 
@@ -57,11 +70,13 @@
 
 | 기능 | 설명 |
 |------|------|
-| **입력 데이터 기반 질문 생성** | 사용자가 업로드한 이력서, 자소서, 포트폴리오 등을 분석해 맞춤형 면접 질문을 생성 |
-| **표정 감정 분석 제공** | 긍정, 중립, 부정의 감정을 녹화된 영상을 분석해 제공 |
-| **음성 답변 분석 제공** | 답변 음성 데이터를 STT로 변환해 답변 의도 분석을 제공 |
-| **AI 분석 리포트** | 감정 분석, 답변 의도, 모범 답안 생성 등 결과 제공 |
-| **화상 면접 지원** | OpenVidu 기반 실시간 화상 환경 제공 |
+| **WebRTC 기반 화상 면접** | OpenVidu 3 (v2.30.0) 활용하여 실제 면접과 유사한 환경 제공 |
+| **맞춤형 질문 생성** | 지원서, 포트폴리오, 답변 스크립트, 음성 데이터를 OCR/Whisper로 텍스트화 후 질문 생성 |
+| **표정 감정 분석** | DeepFace 기반 긍/부정/중립 감정 분석 |
+| **음성 답변 분석** | Whisper + KoBERT 기반 답변 의도 분석 |
+| **AI 분석 리포트** | 답변 전사, 모범 답안 생성, 감정 분석, 답변 피드백 제공 |
+| **Retry 기능** | 부족했던 질문을 반복 연습 가능 |
+| **PT 면접 화이트보드** | 화이트보드를 통한 발표형 면접 연습 지원 |
 
 ---
 
@@ -110,15 +125,38 @@ docker-compose up -d
 ---
 
 ## 🖥️ 서비스 화면
+- (추가 예정: 로그인 / 면접 진행 / 결과 리포트 / 화이트보드 화면 GIF 및 이미지)
 
 ---
 
 ## 👨‍👩‍👧‍👦 개발 팀 소개
+| 사진                                                       | 이름  | 역할           | GitHub                                   |
+| -------------------------------------------------------- | --- | ------------ | ---------------------------------------- |
+| <img src="https://github.com/minseok.png" width="120"/>  | 김민석 | `FE`         | [@minseok](https://github.com/minseok)   |
+| <img src="https://github.com/in.png" width="120"/>       | 권인  | `FE`         | [@in](https://github.com/in)             |
+| <img src="https://github.com/heejae.png" width="120"/>   | 박희재 | `FE`         | [@heejae](https://github.com/heejae)     |
+| <img src="https://github.com/ahyun.png" width="120"/>    | 이아현 | `BE`         | [@ahyun](https://github.com/ahyun)       |
+| <img src="https://github.com/heesan.png" width="120"/>   | 이희산 | `BE`         | [@heesan](https://github.com/heesan)     |
+| <img src="https://github.com/minseok2.png" width="120"/> | 최민석 | `BE` `Infra` | [@minseok2](https://github.com/minseok2) |
+
 
 ---
 
 ## 🗓️ 개발 일정
 
+- **1주차 (7/14 ~ 7/20)**: 프로젝트 기획
+- **2주차 (7/21 ~ 7/27)**: 설계 및 구체화
+- **3주차 (7/28 ~ 8/3)**: 인프라 및 구현
+- **4주차 (8/4 ~ 8/10)**: 구현 및 연동
+- **5주차 (8/11 ~ 8/17)**: 마무리
+- **8/19**: 최종 프로젝트 평가
+
+
 ---
 
 ## 📝 산출물
+
+🔗 [요구사항 명세서](https://www.notion.so/232ab603db8b81f3b381fe4a22510014)
+🔗 [와이어프레임](https://readdy.link/preview/471eb4e1-f504-4698-86ad-bea71a42e256/1294241)
+🔗 [ERD](https://www.erdcloud.com/d/GfH9cXzfcnLRSJvqN)
+🔗 [API 문서](https://phase-football-921.notion.site/API-232ab603db8b810e87a7d592a6b0ae28?source=copy_link)
