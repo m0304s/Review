@@ -151,7 +151,6 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const location = useLocation();
   const [interviewUuid, setInterviewUuid] = useState<string | null>(null);
   const [answerAttemptIds, setAnswerAttemptIds] = useState<string[]>([]); // WebSocket에서 받은 answerAttemptId들
-  const [recordingStarted, setRecordingStarted] = useState<{[key: string]: boolean}>({}); // 각 세션별 녹화 시작 여부 추적
   
   // 세트별 answerAttemptId 관리
   const [setAnswerAttempts, setSetAnswerAttempts] = useState<{[setIndex: number]: string[]}>({});
@@ -546,20 +545,22 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       const questionId = currentQuestion?.id;
 
       console.log('🔍 [녹화대기→시작] sessionId:', sessionId, 'questionId:', questionId, 
-                  'recordingStarted:', recordingStarted[sessionId], 'currentRecordingId:', currentRecordingId);
+                  'currentRecordingId:', currentRecordingId, 'isPending:', startRecordingMutation.isPending);
 
-      // 이미 이 세션에서 녹화를 시작했거나 현재 녹화 중이면 건너뛰기
-      if (questionId && !recordingStarted[sessionId] && !currentRecordingId && !startRecordingMutation.isPending) {
+      // 현재 녹화 중이 아니고 녹화 요청 진행 중이 아닐 때만 시작
+      if (questionId && !currentRecordingId && !startRecordingMutation.isPending) {
         console.log('🎥 녹화 대기 중 녹화 시작! sessionId:', sessionId, 'questionId:', questionId);
-        setRecordingStarted(prev => ({ ...prev, [sessionId]: true }));
         startRecordingMutation.mutate({
           interviewId: sessionId,
         });
       } else {
         console.log('🔍 [녹화대기→시작] 조건 미충족 - 녹화 시작하지 않음');
+        console.log('  - questionId:', !!questionId);
+        console.log('  - currentRecordingId:', currentRecordingId);
+        console.log('  - isPending:', startRecordingMutation.isPending);
       }
     }
-  }, [step, session, publisher, questions, currentQuestionIndex, recordingStarted, currentRecordingId, startRecordingMutation.isPending]);
+  }, [step, session, publisher, questions, currentQuestionIndex, currentRecordingId, startRecordingMutation.isPending]);
 
   // 타이머: answering 상태에서만 동작
   useEffect(() => {
@@ -761,9 +762,12 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   // PT 완료 시 콜백 처리
   const handlePTComplete = useCallback((ptAnswerAttemptIds: string[]) => {
     console.log('✅ [PT] PT 완료 콜백 수신:', ptAnswerAttemptIds);
-    // PT 완료 시 InterviewSession의 complete 상태로 전환
+    console.log('✅ [PT] InterviewSession에서 수집된 answerAttemptIds:', answerAttemptIds);
+    
+    // PT 완료 시에는 바로 complete 상태로 전환
+    // answerAttemptId는 WebSocket handleAnalysisResult에서 수집됨
     dispatch({ type: 'COMPLETE' });
-  }, []);
+  }, [answerAttemptIds]);
 
   // PT 면접이지만 complete 상태가 아닐 때만 PTInterviewLayout 렌더링
   if (interviewType === 'presentation' && step !== 'complete') {

@@ -231,7 +231,8 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
     
     await leaveSession();
     
-    // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket 처리 및 CompletionScreen 렌더링)
+    // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket으로 answerAttemptIds 수집)
+    // 빈 배열을 전달하면 InterviewSession이 자체 수집된 answerAttemptIds 사용
     if (onComplete) {
       onComplete([]);
     }
