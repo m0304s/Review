@@ -8,7 +8,7 @@
 ---
 
 ## 📑 목차
-1. [🚀 프로젝트 소개](#프로젝트-소개)
+1. [🚀 프로젝트 소개](#intro)
 2. [🛠️ 기술 스택](#기술-스택)
 3. [💡 주요 기능](#주요-기능)
 4. [📂 시스템 아키텍처](#시스템-아키텍처)
@@ -19,7 +19,7 @@
 9. [📝 산출물](#산출물)
 
 
-## 🚀 프로젝트 소개
+## 🚀 프로젝트 소개 <a id="intro"></a>
 **"[AI 기반 온라인 화상 면접 코칭] 서비스"**
 
 Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공하고,  
@@ -104,8 +104,10 @@ DB_USER=admin
 DB_PASSWORD=secret
 REDIS_HOST=localhost
 KAFKA_BROKER=localhost:9092
+```
 
 ### 2. Docker 실행
+```
 # 백엔드 빌드 & 실행
 cd backend
 ./gradlew build
@@ -132,7 +134,7 @@ docker-compose up -d
 ## 👨‍👩‍👧‍👦 개발 팀 소개
 | 사진                                                       | 이름  | 역할           | GitHub                                   |
 | -------------------------------------------------------- | --- | ------------ | ---------------------------------------- |
-| <img src="https://github.com/minseok.png" width="120"/>  | 김민석 | `FE`         | [@minseok](https://github.com/minseok)   |
+| <img src="https://github.com/silence102.png" width="120"/>  | 김민석 | `FE`         | [@minseok](https://github.com/silence102)   |
 | <img src="https://github.com/in.png" width="120"/>       | 권인  | `FE`         | [@in](https://github.com/in)             |
 | <img src="https://github.com/heejae.png" width="120"/>   | 박희재 | `FE`         | [@heejae](https://github.com/heejae)     |
 | <img src="https://github.com/ahyun.png" width="120"/>    | 이아현 | `BE`         | [@ahyun](https://github.com/ahyun)       |
@@ -149,7 +151,7 @@ docker-compose up -d
 - **3주차 (7/28 ~ 8/3)**: 인프라 및 구현
 - **4주차 (8/4 ~ 8/10)**: 구현 및 연동
 - **5주차 (8/11 ~ 8/17)**: 마무리
-- **8/19**: 최종 프로젝트 평가
+- **8/18**: 최종 프로젝트 평가
 
 
 ---
