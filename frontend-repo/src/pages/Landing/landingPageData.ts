@@ -138,40 +138,40 @@ export const howToSectionsData = [
 
 export const testimonialsData = [
   {
-    quote: "3번의 연습으로 네이버 신입 개발자에 합격했어요. 표정 관리 피드백이 정말 도움됐습니다.",
+    quote: "3번의 연습으로 신입 개발자에 합격했어요. 표정 관리 피드백이 정말 도움됐습니다.",
     author: "박희재",
-    title: "신입 개발자 (네이버)",
-    avatar: "https://randomuser.me/api/portraits/men/32.jpg"
+    title: "신입 개발자",
+    avatar: "/avatars/user1.jpg"
   },
   {
-    quote: "AI가 '시선을 너무 아래로 향한다'고 지적해줘서 고쳤더니 실제 면접에서 좋은 인상을 줬어요.",
+    quote: "AI 피드백을 따라 고쳤더니 실제 면접에서 좋은 인상을 줬어요.",
     author: "권인",
-    title: "UX 디자이너 (카카오)",
-    avatar: "https://randomuser.me/api/portraits/women/44.jpg"
+    title: "개발자 취업준비생",
+    avatar: "/avatars/user2.jpg"
   },
   {
-    quote: "PT 면접 연습으로 제스처와 말속도를 교정했습니다. 팀장 승진 면접에서 자신감 있게 발표했어요.",
+    quote: `PT 면접 연습으로 태도를 교정했어요. 실제 면접에서 자신감 있게 발표했습니다.`,
     author: "김민석",
     title: "프로덕트 매니저",
-    avatar: "https://randomuser.me/api/portraits/men/75.jpg"
+    avatar: "/avatars/user3.jpg"
   },
   {
-    quote: "갈등상황 질문에 대한 STAR 구조 연습이 효과적이었어요. 실제 면접에서 그대로 활용했습니다.",
+    quote: "갈등상황 질문 연습이 효과적이었어요. 실제 면접에서 그대로 활용했습니다.",
     author: "최민석",
     title: "백엔드 개발자",
-    avatar: "https://randomuser.me/api/portraits/men/32.jpg"
+    avatar: "/avatars/user4.jpg"
   },
   {
-    quote: "5번 반복 연습 후 답변 시간이 30% 단축됐어요. 핵심만 전달하는 법을 배웠습니다.",
+    quote: "반복 연습 후 답변 시간이 30% 줄었어요. 핵심만 전달하는 법을 배웠습니다.",
     author: "이아현",
-    title: "프론트엔드 개발자",
-    avatar: "https://randomuser.me/api/portraits/women/44.jpg"
+    title: "백엔드 개발자",
+    avatar: "/avatars/user5.jpg"
   },
   {
-    quote: "음성 톤 분석으로 너무 빨리 말하는 습관을 고쳤어요. 면접관이 '설명을 잘한다'고 하셨습니다.",
+    quote: "AI 답변 분석으로 말하는 습관을 고쳤어요. 면접관이 '설명을 잘한다'고 하셨습니다.",
     author: "이희산",
-    title: "데이터 사이언티스트",
-    avatar: "https://randomuser.me/api/portraits/men/75.jpg"
+    title: "백엔드 개발자",
+    avatar: "/avatars/user6.jpg"
   }
 ];
 
