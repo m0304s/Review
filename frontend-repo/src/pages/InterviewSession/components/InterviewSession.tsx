@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState, useCallback } from 'react';
+import { useEffect, useReducer, useRef, useState, useCallback, useMemo } from 'react';
 import { useMutation } from '@tanstack/react-query';
 // stopRecording 임포트 추가
 import { startRecording, stopRecording } from '@/pages/InterviewSession/api/interview';
@@ -145,6 +145,18 @@ const initialState: InterviewState = {
 };
 
 export default function InterviewSession({ interviewType, sessionId, initialAttemptIds }: InterviewSessionProps) {
+  // interviewType 정규화: URL 파라미터를 내부 타입으로 변환
+  const normalizedInterviewType = useMemo(() => {
+    const typeMap: Record<string, string> = {
+      'tech': 'job',           // 직무 면접
+      'behavioral': 'personality', // 인성 면접  
+      'presentation': 'presentation', // PT 면접
+      'job': 'job',
+      'personality': 'personality'
+    };
+    return typeMap[interviewType] || interviewType;
+  }, [interviewType]);
+
   const mySessionId = sessionId;
   const myUserName = useRef('User-' + crypto.randomUUID()).current;
   const navigate = useNavigate();
@@ -475,22 +487,23 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   // WebSocket 연결: 질문이 로드되면 면접 시작 전에 연결하고 전역으로 유지 (PT 포함)
   useEffect(() => {
     // 인성/직무: 질문이 있고 면접이 시작 상태일 때 WebSocket 연결
-    // PT: interviewType이 presentation일 때 WebSocket 연결 (PTInterviewLayout에서 WebSocket 처리 필요)
+    // PT: normalizedInterviewType이 presentation일 때 즉시 WebSocket 연결 (분석 결과 수집용)
     const shouldConnectWebSocket = 
       (questions.length > 0 && (step === 'waiting_recording' || step === 'answering')) ||
-      (interviewType === 'presentation');
+      (normalizedInterviewType === 'presentation' && step !== 'complete');
       
     if (shouldConnectWebSocket) {
       console.log('🔌 면접 시작 - 전역 WebSocket 연결');
       console.log('📞 handleAnalysisResult 콜백 함수:', typeof handleAnalysisResult);
       
       // 총 질문 수 계산
-      const totalQuestionsCount = interviewType === 'presentation' 
+      const totalQuestionsCount = normalizedInterviewType === 'presentation' 
         ? 1 // PT는 1개 질문
         : totalSets * 3; // 인성/직무는 각 InterviewSet당 3개 질문
         
       console.log(`📊 면접 정보:`);
-      console.log(`  - 면접 타입: ${interviewType}`);
+      console.log(`  - 원본 면접 타입: ${interviewType}`);
+      console.log(`  - 정규화된 면접 타입: ${normalizedInterviewType}`);
       console.log(`  - 사용자 설정 InterviewSet 수: ${totalSets}`);
       console.log(`  - 예상 총 질문 수: ${totalQuestionsCount}`);
       console.log(`  - 현재 로드된 질문 수: ${questions.length}`);
@@ -506,7 +519,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       console.log('🔌 InterviewSession 언마운트 - 콜백 유지 (분석 결과 수신 대기)');
       // removeCallback은 하지 않음 - CompletionScreen에서도 분석 결과를 받아야 함
     };
-  }, [questions.length, step, connectWebSocket, startInterview, totalSets, handleAnalysisResult, interviewType]);
+  }, [questions.length, step, connectWebSocket, startInterview, totalSets, handleAnalysisResult, normalizedInterviewType]);
 
   // 질문이 변경될 때마다 새로운 OpenVidu 세션을 생성
   useEffect(() => {
@@ -761,12 +774,15 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   // PT 완료 시 콜백 처리
   const handlePTComplete = useCallback((ptAnswerAttemptIds: string[]) => {
     console.log('✅ [PT] PT 완료 콜백 수신:', ptAnswerAttemptIds);
+    console.log('📊 [PT] 현재 수집된 answerAttemptIds:', answerAttemptIds);
+    
     // PT 완료 시 InterviewSession의 complete 상태로 전환
+    // answerAttemptIds는 이미 handleAnalysisResult를 통해 수집되고 있음
     dispatch({ type: 'COMPLETE' });
-  }, []);
+  }, [answerAttemptIds]);
 
   // PT 면접이지만 complete 상태가 아닐 때만 PTInterviewLayout 렌더링
-  if (interviewType === 'presentation' && step !== 'complete') {
+  if (normalizedInterviewType === 'presentation' && step !== 'complete') {
     return <PTInterviewLayout 
       sessionId={mySessionId} 
       initialAttemptIds={initialAttemptIds} 
@@ -778,7 +794,8 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   if (step === 'complete') {
     console.log('🔍 InterviewSession - CompletionScreen으로 전달하는 데이터:');
     console.log('  - resultId:', resultId);
-    console.log('  - interviewType:', interviewType);
+    console.log('  - 원본 interviewType:', interviewType);
+    console.log('  - 정규화된 interviewType:', normalizedInterviewType);
     console.log('  - answerAttemptIds:', answerAttemptIds);
     return <CompletionScreen resultId={resultId} interviewType={interviewType} answerAttemptIds={answerAttemptIds} />;
   }
