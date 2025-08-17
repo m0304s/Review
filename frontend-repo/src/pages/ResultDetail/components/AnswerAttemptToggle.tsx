@@ -101,9 +101,9 @@ export default function AnswerAttemptToggle({
             
             expressions.forEach(expr => {
               const emotion = expr.expression.toLowerCase();
-              if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident'].includes(emotion)) {
+              if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident', 'neutral', '중립'].includes(emotion)) {
                 emotionCounts['긍정'] = (emotionCounts['긍정'] || 0) + 1;
-              } else if (['sad', '슬픔', 'angry', '화남', 'fear', '두려움', '긴장', 'disgust', '혐오', 'worried', 'anxious'].includes(emotion)) {
+              } else if (['angry', '화남', 'disgust', '혐오', 'worried', 'anxious'].includes(emotion)) {
                 emotionCounts['부정'] = (emotionCounts['부정'] || 0) + 1;
               } else {
                 emotionCounts['중립'] = (emotionCounts['중립'] || 0) + 1;

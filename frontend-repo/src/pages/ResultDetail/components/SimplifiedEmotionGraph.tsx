@@ -35,19 +35,24 @@ export default function SimplifiedEmotionGraph({
       '자신감': 'positive',
       'surprise': 'positive',
       '놀람': 'positive',
+      'joy': 'positive',
+      'confident': 'positive',
+      'neutral': 'positive',
+      '중립': 'positive',
       
-      'neutral': 'neutral',
       '중성': 'neutral',
+      'sad': 'neutral',
+      '슬픔': 'neutral',
+      'fear': 'neutral',
+      '두려움': 'neutral',
+      '긴장': 'neutral',
       
-      'sad': 'negative',
-      '슬픔': 'negative',
       'angry': 'negative',
       '화남': 'negative',
-      'fear': 'negative',
-      '두려움': 'negative',
-      '긴장': 'negative',
       'disgust': 'negative',
-      '혐오': 'negative'
+      '혐오': 'negative',
+      'worried': 'negative',
+      'anxious': 'negative'
     };
 
     // 현재 시간까지의 모든 감정을 카운트

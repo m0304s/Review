@@ -52,12 +52,12 @@ export default function EmotionTimelineGraph({
     const emotionLower = emotion.toLowerCase();
     
     // 긍정 감정
-    if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident'].includes(emotionLower)) {
+    if (['happy', '기쁨', '자신감', 'surprise', '놀람', 'joy', 'confident', 'neutral', '중립'].includes(emotionLower)) {
       return 0.5;
     }
     
     // 부정 감정
-    if (['sad', '슬픔', 'angry', '화남', 'fear', '두려움', '긴장', 'disgust', '혐오', 'worried', 'anxious'].includes(emotionLower)) {
+    if (['angry', '화남', 'disgust', '혐오', 'worried', 'anxious'].includes(emotionLower)) {
       return -0.5;
     }
     
@@ -115,16 +115,10 @@ export default function EmotionTimelineGraph({
             return '#9ca3af'; // 중립 - 회색
           },
           backgroundColor: 'transparent',
-          pointBackgroundColor: (context: any) => {
-            const value = context.parsed?.y ?? 0;
-            if (value > 0) return '#4f46e5';
-            if (value < 0) return '#ef4444';
-            return '#9ca3af';
-          },
-          pointBorderColor: '#ffffff',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          pointBorderWidth: 0,
+          pointBackgroundColor: 'transparent',
           borderWidth: 3,
           tension: 0.4,
           fill: false
@@ -247,7 +241,13 @@ export default function EmotionTimelineGraph({
         ticks: {
           display: true,
           stepSize: 0.5,
-          color: '#6b7280',
+          color: (context: any) => {
+            const value = Number(context.tick.value);
+            if (value === 0.5) return '#3b82f6'; // 긍정 - 파랑
+            if (value === 0) return '#000000'; // 중립 - 검정
+            if (value === -0.5) return '#ef4444'; // 부정 - 빨강
+            return '#6b7280';
+          },
           font: {
             size: 11,
             weight: 'bold' as const
