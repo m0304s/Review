@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import Button from '@/shared/components/Button';
-import Header from '@/shared/layout/Header';
 import { motion } from 'framer-motion';
 import { PartyPopper, BarChart3 } from 'lucide-react';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
@@ -198,7 +197,6 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
 
   return (
     <div className="min-h-screen w-full animated-gradient-bg">
-      <Header />
       {/* ✅ 세로/가로 모두 중앙 + 넉넉한 공간 */}
       <main className="px-4 py-16 md:py-24 min-h-[75vh] flex items-center justify-center">
         <div className="w-full max-w-5xl md:max-w-6xl mx-auto">
