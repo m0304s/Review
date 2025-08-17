@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./exec/image/review_logo.png" alt="프로젝트 로고" width="480px" height="140px" />
+  <img src="./exec/images/review_logo.png" alt="프로젝트 로고" width="480px" height="140px" />
   <h2> Re:View : AI 기반 온라인 화상 면접 코칭 플랫폼</h2>
   <p> 당신의 취업 성공을 위하여, AI 기반 질문 생성부터 피드백까지 </p>
   <p> 공통 프로젝트 부울경 2반 TEAM 06 - 개린이집 </p>
@@ -32,7 +32,7 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 - Retry 기능을 통한 **반복 학습 지원**  
 - PT 면접 **화이트보드 제공**  
 
-🔗 [서비스 바로가기](https://i13e206.p.ssafy.io/)
+### 🔗 [서비스 바로가기](https://i13e206.p.ssafy.io/)
 
 ## 🛠️ 기술 스택 <a id="tech"></a>
 
@@ -64,6 +64,13 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 - MySQL
 - Redis
 
+### Tools
+- Git
+- Gitlab
+- Jira
+- Notion
+- MatterMost
+
 ---
 
 ## 💡 주요 기능 <a id="func"></a>
@@ -84,7 +91,7 @@ Re:View는 **실제 면접 환경과 유사한 모의 면접 환경**을 제공�
 
 아래 다이어그램은 서비스의 인프라 및 통신 구조를 보여줍니다.  
 
-![architecture](./exec/image/review_architecture.png)
+![architecture](./exec/images/review_architecture.png)
 
 - **사용자** → Nginx(443) → Backend(Spring Boot)  
 - **Backend** → DB(RDS), Cache(Redis), Messaging(Kafka)  
@@ -134,7 +141,7 @@ docker-compose up -d
 ## 👨‍👩‍👧‍👦 개발 팀 소개 <a id="team"></a>
 | 사진                                                       | 이름  | 역할           | GitHub                                   |
 | -------------------------------------------------------- | --- | ------------ | ---------------------------------------- |
-| <img src="https://github.com/silence102.png" width="120"/>  | 김민석 | `FE`         | [@silence102](https://github.com/silence102)   |
+| <img src="https://github.com/silence102.png" width="120"/>  | 김민석 | `FE` `Leader`         | [@silence102](https://github.com/silence102)   |
 | <img src="https://github.com/in.png" width="120"/>       | 권인  | `FE`         | [@in](https://github.com/in)             |
 | <img src="https://github.com/heejae.png" width="120"/>   | 박희재 | `FE`         | [@heejae](https://github.com/heejae)     |
 | <img src="https://github.com/yuju9.png" width="120"/>    | 이아현 | `BE`         | [@yuju9](https://github.com/yuju9)       |
@@ -158,7 +165,7 @@ docker-compose up -d
 
 ## 📝 산출물 <a id="output"></a>
 
-🔗 [요구사항 명세서](https://www.notion.so/232ab603db8b81f3b381fe4a22510014)
-🔗 [와이어프레임](https://readdy.link/preview/471eb4e1-f504-4698-86ad-bea71a42e256/1294241)
-🔗 [ERD](https://www.erdcloud.com/d/GfH9cXzfcnLRSJvqN)
-🔗 [API 문서](https://phase-football-921.notion.site/API-232ab603db8b810e87a7d592a6b0ae28?source=copy_link)
+### 1. 🔗 [요구사항 명세서](https://www.notion.so/232ab603db8b81f3b381fe4a22510014)
+### 2. 🔗 [와이어프레임](https://readdy.link/preview/471eb4e1-f504-4698-86ad-bea71a42e256/1294241)
+### 3. 🔗 [ERD](https://www.erdcloud.com/d/GfH9cXzfcnLRSJvqN)
+### 4. 🔗 [API 문서](https://phase-football-921.notion.site/API-232ab603db8b810e87a7d592a6b0ae28?source=copy_link)
