@@ -142,11 +142,11 @@ docker-compose up -d
 | 사진                                                       | 이름  | 역할           | GitHub                                   |
 | -------------------------------------------------------- | --- | ------------ | ---------------------------------------- |
 | <img src="https://github.com/silence102.png" width="120"/>  | 김민석 | `FE` `Leader`         | [@silence102](https://github.com/silence102)   |
-| <img src="https://github.com/in.png" width="120"/>       | 권인  | `FE`         | [@in](https://github.com/in)             |
+| <img src="https://github.com/iiiiin.png" width="120"/>       | 권인  | `FE`         | [@iiiiin](https://github.com/iiiiin)             |
 | <img src="https://github.com/heejae.png" width="120"/>   | 박희재 | `FE`         | [@heejae](https://github.com/heejae)     |
 | <img src="https://github.com/yuju9.png" width="120"/>    | 이아현 | `BE`         | [@yuju9](https://github.com/yuju9)       |
-| <img src="https://github.com/heesan.png" width="120"/>   | 이희산 | `BE`         | [@heesan](https://github.com/heesan)     |
-| <img src="https://github.com/minseok2.png" width="120"/> | 최민석 | `BE` `Infra` | [@minseok2](https://github.com/minseok2) |
+| <img src="https://github.com/Lee-heesan.png" width="120"/>   | 이희산 | `BE`         | [@Lee-heesan](https://github.com/Lee-heesan)     |
+| <img src="https://github.com/m0304s.png" width="120"/> | 최민석 | `BE` `Infra` | [@m0304s](https://github.com/m0304s) |
 
 
 ---
