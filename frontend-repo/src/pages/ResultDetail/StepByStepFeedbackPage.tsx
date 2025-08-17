@@ -1056,6 +1056,7 @@ export default function StepByStepFeedbackPage() {
                               <div>
                                 <h4 className="text-lg font-semibold text-gray-800 mb-3">답변 영상</h4>
                                 <video 
+                                  key={`step-${currentStep}-${(feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl}`}
                                   controls 
                                   className="w-full rounded-lg shadow-md"
                                   crossOrigin="anonymous"
