@@ -1071,7 +1071,20 @@ export default function StepByStepFeedbackPage() {
                                     console.error(`비디오 step-${currentStep} 로드 오류:`, e);
                                   }}
                                 >
-                                  <source src={(feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || ''} type="video/mp4" />
+                                  <source src={(() => {
+                                    let videoSrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
+                                    // PT 리트라이의 경우 비디오 경로에서 ~1 접미사 제거 (원본 비디오 파일 참조)
+                                    if (isPTInterview && currentAnswerAttemptId?.includes('~') && videoSrc) {
+                                      const originalPath = videoSrc;
+                                      videoSrc = videoSrc.replace(/~\d+/g, '');
+                                      console.log('🔧 [PT] 리트라이 비디오 경로 수정:', {
+                                        originalPath,
+                                        correctedPath: videoSrc,
+                                        currentAnswerAttemptId
+                                      });
+                                    }
+                                    return videoSrc;
+                                  })()} type="video/mp4" />
                                   브라우저가 비디오를 지원하지 않습니다.
                                 </video>
                                 {(() => {
