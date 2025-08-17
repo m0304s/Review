@@ -14,7 +14,6 @@ import { Video, Loader, Timer } from 'lucide-react';
 import UserVideo from './UserVideo';
 import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
-// import Modal from '@/shared/components/Modal';
 import Button from '@/shared/components/Button';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import apiClient from '@/shared/api/client';
