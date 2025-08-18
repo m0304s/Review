@@ -4,7 +4,7 @@ import { useEffect, useMemo, useReducer, useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Button from '@/shared/components/Button';
 import UserVideo from './UserVideo';
-import { useOpenVidu } from '@/pages/InterviewSession/hooks/useOpenVidu';
+import { useSessionManager } from '@/pages/InterviewSession/hooks/useSessionManager';
 import { Video, Timer, FileText, Mic, PlayCircle, Hourglass, Loader, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tldraw } from '@tldraw/tldraw';
@@ -18,6 +18,7 @@ interface PTLayoutProps {
   sessionId: string; // 이제 questionUuid를 받습니다
   initialAttemptIds?: string[]; // 리트라이 모드 감지를 위한 attemptIds
   onComplete?: (answerAttemptIds: string[]) => void; // 완료 시 상위 컴포넌트에 전달
+  onResultId?: (resultId: string) => void; // 결과 ID 전달을 위한 콜백
 }
 
 interface PTData {
@@ -83,7 +84,7 @@ function ptReducer(state: PTState, action: PTAction): PTState {
   }
 }
 
-export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], onComplete }: PTLayoutProps) {
+export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], onComplete, onResultId }: PTLayoutProps) {
   const [searchParams] = useSearchParams();
   const [state, dispatch] = useReducer(ptReducer, initialState);
   const { phase, ptData, prepTime, presTime, recordingId } = state;
@@ -96,7 +97,16 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   const openViduSessionId = useMemo(() => sessionId, [sessionId]);
   const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
 
-  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
+  const { publisher, joinSession, leaveSession, session } = useSessionManager({
+    sessionId: openViduSessionId,
+    userName,
+    onSessionReady: (sessionId) => {
+      console.log('🔗 [PT] OpenVidu 세션 준비 완료:', sessionId);
+    },
+    onSessionError: (error) => {
+      console.error('🔥 [PT] OpenVidu 세션 오류:', error);
+    }
+  });
   const { startInterview: wsStartInterview, completeQuestion: wsCompleteQuestion } = useWebSocketStore();
 
   // URL/store에서 interviewUuid 복원 (결과 페이지 이동 등 보조용)
@@ -147,6 +157,11 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
           };
           
           console.log('✅ [PT] 리트라이 모드 데이터 설정 완료:', data);
+          
+          // 결과 ID를 상위 컴포넌트에 전달
+          if (onResultId) {
+            onResultId(data.resultId);
+          }
           dispatch({ type: 'SET_DATA', payload: data });
         }
       } catch (e) {
@@ -178,6 +193,12 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
         presentationTime,
         resultId,
       };
+      
+      // 결과 ID를 상위 컴포넌트에 전달
+      if (onResultId && resultId) {
+        onResultId(resultId);
+      }
+      
       dispatch({ type: 'SET_DATA', payload: data });
     } catch (e) {
       console.error('PT 데이터 로드 실패:', e);
@@ -219,7 +240,7 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   // OpenVidu 세션은 questionUuid로 즉시 조인 (PT 데이터 로딩과 무관)
   useEffect(() => {
     if (openViduSessionId) {
-      joinSession(openViduSessionId);
+      joinSession();
     }
     return () => {
       leaveSession();

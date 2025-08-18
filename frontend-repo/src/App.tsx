@@ -17,7 +17,7 @@ import ResultsListPage from "@/pages/ResultsList/ResultsListPage"; // 결과 목
 import ResultDetailPage from "@/pages/ResultDetail/ResultDetailPage"; // 결과 상세 페이지
 import StepByStepFeedbackPage from "@/pages/ResultDetail/StepByStepFeedbackPage"; // 단계별 피드백 페이지
 import PTFeedbackWaitingPage from "@/pages/ResultDetail/PTFeedbackWaitingPage";
-import InterviewCompletionPage from "@/pages/InterviewSession/InterviewCompletionPage";
+// InterviewCompletionPage 제거됨 - CompletionScreen 사용
 import PTFeedbackPage from "@/pages/ResultDetail/PTFeedbackPage";
 import PTStepByStepPage from "@/pages/ResultDetail/PTStepByStepPage";
 //  404 NotFound 페이지 import
@@ -58,7 +58,7 @@ function App() {
         <Route path="/results/:id/pt-feedback" element={<PTFeedbackPage />} />
         <Route path="/results/:id/pt-steps" element={<PTStepByStepPage />} />
         <Route path="/results/:id/pt-wait" element={<PTFeedbackWaitingPage />} />
-        <Route path="/interview/completion" element={<InterviewCompletionPage />} />
+        {/* InterviewCompletionPage 제거됨 - CompletionScreen이 각 면접 컴포넌트 내부에서 처리 */}
 
         <Route
         path="/dev/completion"

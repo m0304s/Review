@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios';
-import { interviewDataMap } from '@/pages/InterviewSession/interviewData';
+// interviewData 제거됨 - 동적 데이터 사용
 import apiClient from '@/shared/api/client';
 import type { InterviewData } from '@/shared/types/interview';
 
@@ -104,10 +104,49 @@ export const getInterviewQuestionsAPI = async (
 
   if (API_MOCKING_ENABLED) {
     console.log(`✅ Mocking enabled: getInterviewQuestionsAPI for type "${safeType}"`);
-    // 타입이 없을 경우 기본값('job') 사용
-    const data = interviewDataMap[safeType] || interviewDataMap['job'];
+    // 타입별 목 데이터
+    const mockData: InterviewData = {
+      company: '목 회사',
+      position: '목 포지션', 
+      type: safeType,
+      date: new Date().toISOString(),
+      time: '10:00',
+      duration: '30분',
+      questions: [
+        { 
+          id: 1, 
+          question: `목 ${safeType} 질문 1`, 
+          userAnswer: '', 
+          feedback: '', 
+          improvements: [], 
+          intent: '', 
+          modelAnswer: '', 
+          followUpQuestions: [] 
+        },
+        { 
+          id: 2, 
+          question: `목 ${safeType} 질문 2`, 
+          userAnswer: '', 
+          feedback: '', 
+          improvements: [], 
+          intent: '', 
+          modelAnswer: '', 
+          followUpQuestions: [] 
+        },
+        { 
+          id: 3, 
+          question: `목 ${safeType} 질문 3`, 
+          userAnswer: '', 
+          feedback: '', 
+          improvements: [], 
+          intent: '', 
+          modelAnswer: '', 
+          followUpQuestions: [] 
+        }
+      ]
+    };
     return new Promise(resolve => {
-      setTimeout(() => resolve(data), 300);
+      setTimeout(() => resolve(mockData), 300);
     });
   }
 

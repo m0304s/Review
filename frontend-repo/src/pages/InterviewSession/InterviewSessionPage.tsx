@@ -1,13 +1,14 @@
 'use client';
 
-import InterviewSession from '@/pages/InterviewSession/components/InterviewSession';
+import InterviewSession from './InterviewSession';
 import Header from '@/shared/layout/Header';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import type { InterviewType } from './interfaces/InterviewInterface';
 
 export default function InterviewSessionPage() {
   const [searchParams] = useSearchParams();
-  const interviewType = searchParams.get('type') || 'general';
+  const interviewType = (searchParams.get('type') as InterviewType) || 'job';
   const interviewUuid = searchParams.get('interviewUuid') || '';
   const storeKey = searchParams.get('storeKey') || '';
   // 피드백 페이지에서 재시도로 넘어온 attemptIds와 count 유지

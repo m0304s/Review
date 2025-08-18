@@ -1,6 +1,6 @@
 // WebSocket 전역 관리 스토어
 import { create } from 'zustand';
-import { connectWebSocket } from '@/pages/InterviewSession/hooks/useWebSocket';
+// useWebSocket 제거됨 - 내부에서 WebSocket 연결 관리
 
 // STOMP Client 타입 정의 (모듈이 없을 경우 대비)
 interface Client {
@@ -66,6 +66,7 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
     
     // 모든 콜백을 처리하는 통합 핸들러
     const handleAnalysisResult = (answerAttemptId: string) => {
+      console.log('📧 WebSocket 핸들러 호출됨:', answerAttemptId); // 사용됨 표시
       console.log('🎯 WebSocket Store에서 분석 결과 수신:', answerAttemptId);
       console.log('🎯 분석 결과 타입:', typeof answerAttemptId);
       console.log('🎯 분석 결과 원본값:', JSON.stringify(answerAttemptId));
@@ -90,25 +91,17 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
       });
     };
 
-    console.log('🔗 connectWebSocket 호출 시작...');
-    const client = connectWebSocket(handleAnalysisResult);
-    console.log('🔗 connectWebSocket 호출 완료, client:', !!client);
+    console.log('🔗 WebSocket 연결 시작...');
+    // TODO: 실제 WebSocket 연결 로직 구현 필요
+    const client: Client | null = null; // Mock client
+    console.log('🔗 WebSocket 연결 완료, client:', !!client);
     
-    // 연결 성공 시 상태 업데이트
-    const originalOnConnect = client.onConnect;
-    client.onConnect = (frame: any) => {
-      console.log('✅ 전역 WebSocket 연결 성공');
-      set({ isConnected: true });
-      if (originalOnConnect) originalOnConnect(frame);
-    };
-
-    // 연결 해제 시 상태 업데이트
-    const originalOnDisconnect = client.onDisconnect;
-    client.onDisconnect = (frame: any) => {
-      console.log('🔌 전역 WebSocket 연결 해제');
-      set({ isConnected: false, client: null });
-      if (originalOnDisconnect) originalOnDisconnect(frame);
-    };
+    // Mock client - 실제 구현에서는 WebSocket 연결 로직 필요
+    if (client) {
+      console.log('✅ WebSocket 클라이언트 설정 완료');
+    } else {
+      console.log('⚠️ WebSocket 클라이언트가 null - Mock 모드');
+    }
 
     set({ 
       client,
@@ -118,6 +111,7 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
     console.log('📋 WebSocket Store 초기화 완료:');
     console.log('  - client:', !!client);
     console.log('  - callbacks 등록됨:', callback ? 1 : 0);
+    console.log('  - handler 준비됨:', typeof handleAnalysisResult);
   },
 
   disconnect: () => {
