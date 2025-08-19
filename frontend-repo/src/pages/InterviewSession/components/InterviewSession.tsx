@@ -204,25 +204,39 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     (async () => {
       try {
         const targetIds = initialAttemptIds!.slice(0, 3);
-        const feedbacks = await Promise.all(
-          targetIds.map(async (id) => {
-            try {
-              const res: any = await getFeedbackAPI(id);
-              return res?.result || res;
-            } catch (e) {
-              console.warn('피드백 로드 실패, placeholder 사용:', id, e);
-              return null;
-            }
-          })
+        console.log('🔄 재시도 모드 - targetIds 순서:', targetIds);
+        
+        // 순서를 명확히 보장하기 위해 각 피드백에 인덱스 정보 추가
+        const feedbackPromises = targetIds.map((id, index) => 
+          getFeedbackAPI(id)
+            .then((res: any) => ({
+              index,
+              id,
+              data: res?.result || res
+            }))
+            .catch(e => {
+              console.warn(`피드백 로드 실패 (인덱스 ${index}, ID: ${id}):`, e);
+              return { index, id, data: null };
+            })
         );
-
-        const items: ExpandedQ[] = targetIds.map((id, idx) => ({
-          id,
-          question: feedbacks[idx]?.question || feedbacks[idx]?.title || (idx === 0 ? '본질문 (재시도)' : `꼬리질문 ${idx} (재시도)`),
-          kind: idx === 0 ? 'main' : 'follow',
-          parentId: idx === 0 ? undefined : targetIds[0],
-          followIndex: idx === 0 ? undefined : idx,
-        }));
+        
+        const feedbackResults = await Promise.all(feedbackPromises);
+        
+        // 인덱스 순서대로 정렬 (혹시 모를 순서 문제 방지)
+        feedbackResults.sort((a, b) => a.index - b.index);
+        
+        const items: ExpandedQ[] = feedbackResults.map((item, idx) => {
+          const feedback = item.data;
+          console.log(`질문 ${idx + 1} 구성 - ID: ${item.id}, 질문: ${feedback?.question || feedback?.title || '기본값'}`);
+          
+          return {
+            id: item.id,
+            question: feedback?.question || feedback?.title || (idx === 0 ? '본질문 (재시도)' : `꼬리질문 ${idx} (재시도)`),
+            kind: idx === 0 ? 'main' : 'follow',
+            parentId: idx === 0 ? undefined : targetIds[0],
+            followIndex: idx === 0 ? undefined : idx,
+          };
+        });
         dispatch({ type: 'LOAD_QUESTIONS', payload: items });
       } catch (e) {
         console.error('재시도 질문 구성 실패:', e);
@@ -343,43 +357,74 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const parsedCount = countParam ? parseInt(countParam) : NaN;
   const effectiveTotalSets = !Number.isNaN(parsedCount) && parsedCount > 0 ? parsedCount : totalSets;
 
-  // 세션 진입 시 generateNext=1 이면 다음 질문 세트를 생성해서 로드
+  // 세션 진입 시 generateNext=1 이면 다음 질문 세트를 확인 후 로드
   useEffect(() => {
     if (!shouldGenerateNext) return;
     if (!interviewUuidParam) return;
     if (generatedNextRef.current || generateInFlightRef.current) return;
-    (async () => {
-      try {
-        generateInFlightRef.current = true;
-        console.log('>>> [Session] generateNext 감지 - 다음 질문 세트 생성 및 로드 시작');
-        const response = await apiClient.post(
-          '/api/interview/generateQuestions',
-          { interviewUuid: interviewUuidParam },
-          {
-            withCredentials: true,
-            timeout: 60000,
-            headers: { 'Content-Type': 'application/json' },
+    
+    // 약간 지연시켜서 세션스토리지 로드가 먼저 완료되도록 함
+    const timer = setTimeout(() => {
+      // 세션스토리지에 질문이 이미 있는지 먼저 확인
+      if (storeKey) {
+        const raw = sessionStorage.getItem(storeKey);
+        if (raw) {
+          try {
+            const saved = JSON.parse(raw);
+            if (Array.isArray(saved?.questions) && saved.questions.length > 0) {
+              console.log('>>> [Session] 세션스토리지에서 질문 발견 - 바로 로드');
+              const expanded = expandQuestions(toFullQs(saved.questions));
+              dispatch({ type: 'LOAD_QUESTIONS', payload: expanded });
+              generatedNextRef.current = true;
+              
+              // URL에서 generateNext 파라미터 제거
+              const params = new URLSearchParams(location.search);
+              params.delete('generateNext');
+              navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+              return;
+            }
+          } catch (error) {
+            console.error('세션스토리지 파싱 에러:', error);
           }
-        );
-        const responseData = (response as any)?.data || response;
-        const newQuestions = responseData?.questions || responseData?.result?.questions || [];
-        const expandedNewQuestions = expandQuestions(toFullQs(newQuestions));
-        console.log(`>>> [Session] 새 질문 세트 로드: ${expandedNewQuestions.length}개`);
-        dispatch({ type: 'LOAD_QUESTIONS', payload: expandedNewQuestions });
-        generatedNextRef.current = true;
-
-        // URL에서 generateNext 파라미터 제거하여 재실행 방지
-        const params = new URLSearchParams(location.search);
-        params.delete('generateNext');
-        navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
-      } catch (error) {
-        console.error('>>> [Session] generateNext 처리 실패:', error);
-        alert('다음 질문 세트를 불러오는 중 오류가 발생했습니다.');
-      } finally {
-        generateInFlightRef.current = false;
+        }
       }
-    })();
-  }, [shouldGenerateNext, interviewUuidParam, location.pathname, location.search, navigate]);
+      
+      // 세션스토리지에 질문이 없으면 API 호출
+      (async () => {
+        try {
+          generateInFlightRef.current = true;
+          console.log('>>> [Session] 세션스토리지에 질문 없음 - API 호출');
+          const response = await apiClient.post(
+            '/api/interview/generateQuestions',
+            { interviewUuid: interviewUuidParam },
+            {
+              withCredentials: true,
+              timeout: 60000,
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+          const responseData = (response as any)?.data || response;
+          const newQuestions = responseData?.questions || responseData?.result?.questions || [];
+          const expandedNewQuestions = expandQuestions(toFullQs(newQuestions));
+          console.log(`>>> [Session] 새 질문 세트 로드: ${expandedNewQuestions.length}개`);
+          dispatch({ type: 'LOAD_QUESTIONS', payload: expandedNewQuestions });
+          generatedNextRef.current = true;
+
+          // URL에서 generateNext 파라미터 제거하여 재실행 방지
+          const params = new URLSearchParams(location.search);
+          params.delete('generateNext');
+          navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+        } catch (error) {
+          console.error('>>> [Session] generateNext 처리 실패:', error);
+          alert('다음 질문 세트를 불러오는 중 오류가 발생했습니다.');
+        } finally {
+          generateInFlightRef.current = false;
+        }
+      })();
+    }, 100); // 100ms 지연으로 세션스토리지 로드 우선
+
+    return () => clearTimeout(timer);
+  }, [shouldGenerateNext, interviewUuidParam, location.pathname, location.search, navigate, storeKey]);
 
   // 피드백 페이지로 이동하는 함수
   const navigateToFeedbackPage = (recordingIds: string[], targetSet?: number) => {
@@ -650,6 +695,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       if (Array.isArray(newQuestions) && newQuestions.length > 0) {
         const expandedNewQuestions = expandQuestions(toFullQs(newQuestions));
         console.log(`>>> [API] 새로운 질문 ${expandedNewQuestions.length}개 추가`);
+        console.log('>>> [API] 확장된 질문 상세:', expandedNewQuestions);
         dispatch({ type: 'ADD_QUESTIONS', payload: expandedNewQuestions });
       } else {
         console.warn('>>> [API] 새로운 질문이 응답에 없습니다:', responseData);
@@ -674,21 +720,27 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         console.log('>>> [Modal] 다음 질문 세트 생성 요청');
         await generateNextQuestionSet();
         
-        // 모달 닫기
+        console.log(`>>> [Modal] 질문 생성 완료 - 세트 ${nextSetIndex + 1}로 이동`);
+        
+        // 질문 생성 완료 후 모달 닫기
         setShowSetFeedback(null);
         
-        // 다음 세트의 첫 번째 질문으로 이동
-        const nextQuestionIndex = nextSetIndex * 3;
-        dispatch({ type: 'SET_QUESTION_INDEX', payload: nextQuestionIndex });
-        
-        console.log(`>>> [Modal] 세트 ${nextSetIndex + 1} 질문 ${nextQuestionIndex + 1}로 이동 완료`);
+        // 약간의 딜레이 후 다음 세트로 이동 (DOM 업데이트 보장)
+        setTimeout(() => {
+          const nextQuestionIndex = nextSetIndex * 3;
+          dispatch({ type: 'SET_QUESTION_INDEX', payload: nextQuestionIndex });
+          console.log(`>>> [Modal] 세트 ${nextSetIndex + 1} 질문 ${nextQuestionIndex + 1}로 이동 완료`);
+        }, 100);
         
       } catch (error) {
         console.error('>>> [Modal] 질문 생성 실패:', error);
         alert('다음 질문 세트 생성에 실패했습니다.');
+        // 실패 시에도 모달 닫기
+        setShowSetFeedback(null);
       }
     } else {
       // 마지막 세트인 경우 면접 완료
+      setShowSetFeedback(null);
       dispatch({ type: 'COMPLETE' });
     }
   };
@@ -805,11 +857,21 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   const isLastSet = showSetFeedback !== null && showSetFeedback >= totalSets - 1;
 
   const renderContent = () => {
-    if (step === 'loading' || questions.length === 0) {
+    // generateNext 모드에서는 로딩 화면을 더 짧게 표시
+    if (step === 'loading' || (questions.length === 0 && !shouldGenerateNext)) {
       return (
         <div className="text-center">
           <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
           <p className="text-lg mb-2">면접 준비 중...</p>
+        </div>
+      );
+    }
+    
+    // generateNext 모드에서 질문이 아직 없으면 간단한 메시지만 표시
+    if (questions.length === 0 && shouldGenerateNext) {
+      return (
+        <div className="text-center">
+          <p className="text-lg mb-2">질문 로드 중...</p>
         </div>
       );
     }
@@ -827,7 +889,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
             className="bg-white/90 backdrop-blur-lg p-10 rounded-2xl shadow-2xl max-w-3xl w-full"
           >
             <h2 className="text-sm font-semibold text-blue-600 mb-2">
-              {cur.kind === 'main' ? `질문 ${currentQuestionIndex + 1}` : `꼬리 질문 ${cur.followIndex}`}
+              {cur.kind === 'main' ? '질문' : cur.followIndex === 1 ? '꼬리질문 1' : '꼬리질문 2'}
             </h2>
             <p className="text-2xl font-bold text-gray-800 mb-8 leading-relaxed">
               {cur.question}
@@ -878,7 +940,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
         >
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-semibold text-blue-600">
-              {cur.kind === 'main' ? `질문 ${currentQuestionIndex + 1}` : `꼬리 질문 ${cur.followIndex}`}
+              {cur.kind === 'main' ? '질문' : cur.followIndex === 1 ? '꼬리질문 1' : '꼬리질문 2'}
             </span>
             <span className="text-sm font-medium text-blue-600">
               {currentQuestionIndex + 1} / {questions.length}
@@ -991,8 +1053,16 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
             <ProgressBar 
               currentStep={currentQuestionIndex + 1} 
               totalSteps={questions.length || 1}
-              currentQuestion={undefined}
-              questionType={questions[currentQuestionIndex]?.kind === 'main' ? `질문 ${currentQuestionIndex + 1}` : `꼬리 질문 ${questions[currentQuestionIndex]?.followIndex}`}
+              currentQuestion={step === 'loading' || !questions[currentQuestionIndex] ? '다음 질문을 준비하고 있습니다.' : questions[currentQuestionIndex]?.question}
+              questionType={
+                step === 'loading' || !questions[currentQuestionIndex] 
+                  ? '' 
+                  : questions[currentQuestionIndex]?.kind === 'main' 
+                    ? '질문'
+                    : questions[currentQuestionIndex]?.followIndex === 1
+                      ? '꼬리질문 1'
+                      : '꼬리질문 2'
+              }
             />
           </header>
           <main className="flex-grow flex items-center justify-center max-w-7xl mx-auto w-full">{renderContent()}</main>

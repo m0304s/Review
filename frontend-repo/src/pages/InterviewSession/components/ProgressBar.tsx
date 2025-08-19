@@ -31,11 +31,22 @@ export default function ProgressBar({ currentStep, totalSteps, currentQuestion, 
         />
       </div>
       
-      {currentQuestion && (
-        <p className="text-lg font-bold text-gray-800 leading-relaxed">
-          {currentQuestion}
-        </p>
-      )}
+      {currentQuestion ? (
+        <div className="flex items-center gap-3">
+          {currentQuestion === '다음 질문을 준비하고 있습니다.' ? (
+            <>
+              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+              <p className="text-lg font-bold text-blue-600 leading-relaxed animate-pulse">
+                {currentQuestion}
+              </p>
+            </>
+          ) : (
+            <p className="text-lg font-bold text-gray-800 leading-relaxed">
+              {currentQuestion}
+            </p>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
