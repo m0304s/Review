@@ -39,7 +39,7 @@ export const InterviewProvider: React.FC<InterviewProviderProps> = ({
   userName,
   recordingOptions = {},
   websocketOptions = {},
-  sessionOptions = {},
+  sessionOptions: _sessionOptions = {},
 }) => {
   // 상태 관리 훅들
   const interviewState = useInterviewState();
@@ -80,17 +80,16 @@ export const InterviewProvider: React.FC<InterviewProviderProps> = ({
     ...websocketOptions,
   });
 
-  const session = useSessionManager({
+  const session = useSessionManager(
     sessionId,
     userName,
-    onSessionReady: (readySessionId) => {
+    (readySessionId: string) => {
       console.log('🔗 세션 준비 완료:', readySessionId);
     },
-    onSessionError: (error) => {
+    (error: any) => {
       console.error('🔥 세션 오류:', error);
-    },
-    ...sessionOptions,
-  });
+    }
+  );
 
   const contextValue: InterviewContextType = {
     interviewState,

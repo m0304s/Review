@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Play, Volume2, Star, Clock, ArrowRight, RotateCcw, Loader } from 'lucide-react';
 import Button from '@/shared/components/Button';
 import { getFeedbackAPI } from '@/shared/api/results';
-import apiClient from '@/shared/api/client';
 
 // 피드백 응답 타입 정의
 interface FeedbackResponse {
@@ -49,7 +48,7 @@ export default function SetFeedbackModal({
   onNextSet,
   onRetrySet,
   isLastSet,
-  interviewUuid
+  interviewUuid: _interviewUuid
 }: SetFeedbackModalProps) {
   const [currentFeedbackIndex, setCurrentFeedbackIndex] = useState(0);
   const [isGeneratingNext, setIsGeneratingNext] = useState(false);

@@ -28,11 +28,6 @@ function PTInterviewContent({
     setIsComplete(true);
   }, []);
 
-  // PT 결과 ID 설정 핸들러
-  const handleResultId = useCallback((id: string) => {
-    console.log('📊 [PTInterview] 결과 ID 설정:', id);
-    interviewState.actions.setResultId(id);
-  }, [interviewState.actions]);
 
   // 완료 화면 렌더링
   if (isComplete) {
@@ -51,7 +46,6 @@ function PTInterviewContent({
       sessionId={sessionId} 
       initialAttemptIds={initialAttemptIds} 
       onComplete={handlePTComplete}
-      onResultId={handleResultId}
     />
   );
 }

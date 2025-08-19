@@ -6,6 +6,7 @@ import Footer from '@/shared/layout/Footer';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import EmotionTimelineGraph from '@/pages/ResultDetail/components/EmotionTimelineGraph';
 import { getResultDetailAPI, getFeedbackAPI, getPTFeedbackAPI, generateNextPTProblemAPI } from '@/shared/api/results';
+import apiClient from '@/shared/api/client';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import { useAuthStore } from '@/shared/store/authStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
@@ -520,18 +521,44 @@ export default function StepByStepFeedbackPage() {
   // 세트가 남아있을 때 수동으로 다음 질문 세트 생성
   const handleGenerateNextSet = async () => {
     if (isGeneratingNextSet || isLastSet) return;
+    
+    setIsGeneratingNextSet(true);
+    
     try {
-      setIsGeneratingNextSet(true);
-      // 세션 페이지로 이동하여 다음 세트 생성 및 로드를 일괄 처리
       if (interviewUuid) {
+        // 질문 생성 API 호출 (기존 세션 페이지와 동일한 방식)
+        const response = await apiClient.post(
+          '/api/interview/generateQuestions',
+          { interviewUuid },
+          {
+            withCredentials: true,
+            timeout: 60000,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+        const responseData = (response as any)?.data || response;
+        const newQuestions = responseData?.questions || responseData?.result?.questions || [];
+        
+        // 생성된 질문을 세션스토리지에 저장
+        const storeKey = `REVIEW_SESSION_${interviewUuid}`;
+        const savedData = {
+          interviewUuid,
+          questions: newQuestions,
+          totalInterviewSets: totalInterviewSets
+        };
+        sessionStorage.setItem(storeKey, JSON.stringify(savedData));
+        
+        // 질문 생성 완료 후 세션 페이지로 이동
         const params = new URLSearchParams();
         params.set('type', interviewData?.interviewType || 'JOB');
         params.set('interviewUuid', interviewUuid);
         params.set('count', String(totalInterviewSets));
-        params.set('generateNext', '1');
+        params.set('storeKey', storeKey);
         navigate(`/interview/session?${params.toString()}`);
       }
-    } finally {
+    } catch (error) {
+      console.error('질문 생성 실패:', error);
+      alert('다음 질문 세트 생성에 실패했습니다. 다시 시도해주세요.');
       setIsGeneratingNextSet(false);
     }
   };
