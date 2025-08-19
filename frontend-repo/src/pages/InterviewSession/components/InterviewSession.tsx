@@ -583,7 +583,9 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     }
     const sessionManager = async () => {
       try {
+        // 세션이 존재하는지 확인 후 종료 (연결 상태 체크는 제거)
         if (session) {
+          console.log('🔌 기존 세션 종료 (useEffect)');
           await leaveSession();
         }
         await joinSession(newSessionId);
@@ -777,8 +779,17 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
   //   }
   // };
 
-  const handleNextQuestion = () => {
-    if (stopRecordingMutation.isPending) return;
+  const handleNextQuestion = useCallback(() => {
+    if (stopRecordingMutation.isPending) {
+      console.log('🚫 녹화 중지 진행 중 - 중복 요청 방지');
+      return;
+    }
+    
+    // 추가 안전 장치: 이미 처리 중인 경우 방지
+    if (step === 'complete') {
+      console.log('🚫 이미 면접 완료 상태 - 중복 처리 방지');
+      return;
+    }
 
     const processNextQuestion = async () => {
       // 현재 세트 계산
@@ -786,16 +797,15 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
       const isLastQuestionInSet = (currentQuestionIndex + 1) % 3 === 0;
       const isLastQuestionOverall = currentQuestionIndex >= questions.length - 1;
 
-      // 세트 종료 시점
-      if (isLastQuestionInSet) {
-        console.log(`🎬 세트 ${currentSet + 1} 종료 - 세션 나가기`);
-        if (session) {
-          try {
-            await leaveSession(); // ✅ 세트 종료 시점 sessionLeave
-            console.log('🔌 세션 종료 완료');
-          } catch (err) {
-            console.error('세션 종료 실패:', err);
-          }
+      // 세트 종료 시점에서 세션 종료 (기존 로직 유지하되 로그 개선)
+      if (isLastQuestionInSet && session) {
+        console.log(`🎬 세트 ${currentSet + 1} 종료 - 세션 나가기 (processNextQuestion)`);
+        try {
+          await leaveSession(); // ✅ 세트 종료 시점 sessionLeave
+          console.log('🔌 세션 종료 완료 (세트 종료)');
+        } catch (err) {
+          console.error('세션 종료 실패:', err);
+          // 세션 종료 실패해도 다음 질문 진행 (면접 연속성 보장)
         }
       }
 
@@ -821,7 +831,7 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     } else {
       processNextQuestion();
     }
-  };
+  }, [stopRecordingMutation.isPending, step, currentRecordingId, currentQuestionIndex]);
 
   // PT 완료 시 콜백 처리
   const handlePTComplete = useCallback((ptAnswerAttemptIds: string[]) => {

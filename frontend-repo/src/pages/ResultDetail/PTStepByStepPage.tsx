@@ -186,7 +186,10 @@ export default function PTStepByStepPage() {
   // isLastSet은 UI에서 버튼 분기 용도로만 사용
 
   const handleNextPT = async () => {
-    if (!interviewUuid || isGeneratingNext) return;
+    if (!interviewUuid || isGeneratingNext) {
+      console.log('🚫 PT 중복 요청 방지:', { interviewUuid, isGeneratingNext });
+      return;
+    }
     const basePtUuid = ptUuid || (sessionStorage.getItem(`REVIEW_PT_LAST_PTUUUID_${interviewUuid}`) || '');
     if (!basePtUuid) {
       alert('ptUuid를 확인할 수 없습니다.');
@@ -228,7 +231,8 @@ export default function PTStepByStepPage() {
       navigate(`/interview/session?${params.toString()}`);
     } catch (e) {
       console.error('[PT] 다음 문제 생성 실패:', e);
-      alert('다음 PT 문제 생성에 실패했습니다.');
+      const errorMessage = e instanceof Error ? e.message : '네트워크 오류';
+      alert(`다음 PT 문제 생성에 실패했습니다.\n오류: ${errorMessage}\n잠시 후 다시 시도해주세요.`);
       setIsGeneratingNext(false);
     }
   };

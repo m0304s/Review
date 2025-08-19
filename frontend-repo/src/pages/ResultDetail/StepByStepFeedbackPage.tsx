@@ -523,7 +523,10 @@ export default function StepByStepFeedbackPage() {
 
   // 세트가 남아있을 때 수동으로 다음 질문 세트 생성
   const handleGenerateNextSet = async () => {
-    if (isGeneratingNextSet || isLastSet) return;
+    if (isGeneratingNextSet || isLastSet) {
+      console.log('🚫 중복 요청 방지:', { isGeneratingNextSet, isLastSet });
+      return;
+    }
     
     setIsGeneratingNextSet(true);
     
@@ -549,7 +552,13 @@ export default function StepByStepFeedbackPage() {
           questions: newQuestions,
           totalInterviewSets: totalInterviewSets
         };
-        sessionStorage.setItem(storeKey, JSON.stringify(savedData));
+        try {
+          sessionStorage.setItem(storeKey, JSON.stringify(savedData));
+          console.log('✅ 질문 데이터 저장 완료:', storeKey);
+        } catch (storageError) {
+          console.error('❌ SessionStorage 저장 실패:', storageError);
+          // 스토리지 실패해도 진행 (메모리에서 질문 사용 가능)
+        }
         
         // 질문 생성 완료 후 세션 페이지로 이동
         const params = new URLSearchParams();
@@ -561,7 +570,8 @@ export default function StepByStepFeedbackPage() {
       }
     } catch (error) {
       console.error('질문 생성 실패:', error);
-      alert('다음 질문 세트 생성에 실패했습니다. 다시 시도해주세요.');
+      const errorMessage = error instanceof Error ? error.message : '네트워크 오류';
+      alert(`다음 질문 세트 생성에 실패했습니다.\n오류: ${errorMessage}\n잠시 후 다시 시도해주세요.`);
       setIsGeneratingNextSet(false);
     }
   };
@@ -789,8 +799,12 @@ export default function StepByStepFeedbackPage() {
 
     // 컴포넌트 언마운트 시 콜백만 제거 (연결은 유지)
     return () => {
-      console.log('🔌 피드백 페이지 - 콜백 제거 (연결 유지)');
+      console.log('🧹 StepByStepFeedbackPage 정리 시작');
       removeCallback(handleRealtimeFeedback);
+      // 진행 중인 API 요청이 있다면 상태 정리
+      setIsGeneratingNextSet(false);
+      setIsGeneratingPTNext(false);
+      console.log('✅ WebSocket 콜백 및 로딩 상태 정리 완료');
     };
   }, [answerAttemptIds.length, isPTInterview, connectWebSocket, removeCallback]);
 
