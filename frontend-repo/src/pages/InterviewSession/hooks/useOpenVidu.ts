@@ -3,7 +3,12 @@ import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { createSession, createToken } from '@/pages/InterviewSession/api/interview';
 
 export function useOpenVidu(mySessionId: string, myUserName: string) {
+  // sessionId에서 ~숫자 부분 제거 (uuid~숫자 형태일 경우 uuid만 사용)
+  const cleanSessionId = mySessionId.includes('~') ? mySessionId.split('~')[0] : mySessionId;
+  
   console.log('Initial Session ID:', mySessionId);
+  console.log('Cleaned Session ID:', cleanSessionId);
+  
   const ovRef = useRef<OpenVidu | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const publisherRef = useRef<Publisher | null>(null);
@@ -44,7 +49,9 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
   }, []);
 
   const getToken = useCallback(async (sessionId: string) => {
-    const createdSessionId = await createSession(sessionId);
+    // sessionId에서 ~숫자 부분 제거
+    const cleanId = sessionId.includes('~') ? sessionId.split('~')[0] : sessionId;
+    const createdSessionId = await createSession(cleanId);
     return await createToken(createdSessionId);
   }, []);
 
@@ -76,7 +83,9 @@ export function useOpenVidu(mySessionId: string, myUserName: string) {
         console.warn('OpenVidu exception:', exception);
       });
 
-      const token = await getToken(sessionId);
+      // sessionId에서 ~숫자 부분 제거
+      const cleanId = sessionId.includes('~') ? sessionId.split('~')[0] : sessionId;
+      const token = await getToken(cleanId);
       await newSession.connect(token, { clientData: myUserName });
 
       const newPublisher = await ov.initPublisherAsync(undefined, {

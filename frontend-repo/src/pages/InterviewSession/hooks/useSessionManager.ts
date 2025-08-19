@@ -7,35 +7,43 @@ export interface UseSessionManagerOptions {
   onSessionError?: (error: any) => void;
 }
 
-export const useSessionManager = ({
-  sessionId,
-  userName,
-  onSessionReady,
-  onSessionError
-}: UseSessionManagerOptions) => {
-  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
-  const [isSessionReady, setIsSessionReady] = useState(false);
+export function useSessionManager(
+  sessionId: string,
+  userName: string,
+  onSessionReady?: (sessionId: string) => void,
+  onSessionError?: (error: any) => void
+) {
+  // sessionId에서 ~숫자 부분 제거 (uuid~숫자 형태일 경우 uuid만 사용)
+  const cleanSessionId = sessionId.includes('~') ? sessionId.split('~')[0] : sessionId;
+  
+  console.log('Original Session ID:', sessionId);
+  console.log('Cleaned Session ID:', cleanSessionId);
+  
   const [session, setSession] = useState<any>(null);
   const [publisher, setPublisher] = useState<any>(null);
   const [subscribers, setSubscribers] = useState<any[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [isSessionReady, setIsSessionReady] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
 
-  // Mock OpenVidu 세션 관리 (실제로는 OpenVidu SDK 사용)
   const joinSession = useCallback(async () => {
     try {
-      console.log('🔗 [SessionManager] 세션 조인 시작:', sessionId, userName);
+      console.log('🚀 [SessionManager] 세션 조인 시작');
+      
+      // sessionId에서 ~숫자 부분 제거
+      const cleanId = sessionId.includes('~') ? sessionId.split('~')[0] : sessionId;
       
       // 세션 시뮬레이션
-      const mockSession = { sessionId };
+      const mockSession = { sessionId: cleanId };
       const mockPublisher = { userName, hasVideo: true };
       
       setSession(mockSession);
       setPublisher(mockPublisher);
-      setCurrentSessionId(sessionId);
+      setCurrentSessionId(cleanId);
       setIsSessionReady(true);
       setHasVideo(true);
 
-      onSessionReady?.(sessionId);
+      onSessionReady?.(cleanId);
       console.log('✅ [SessionManager] 세션 조인 완료');
     } catch (error) {
       console.error('❌ [SessionManager] 세션 조인 실패:', error);
@@ -62,7 +70,10 @@ export const useSessionManager = ({
 
   // 세션 변경
   const changeSession = useCallback(async (newSessionId: string) => {
-    console.log('🔄 [SessionManager] 세션 변경:', currentSessionId, '->', newSessionId);
+    // newSessionId에서 ~숫자 부분 제거
+    const cleanNewSessionId = newSessionId.includes('~') ? newSessionId.split('~')[0] : newSessionId;
+    
+    console.log('🔄 [SessionManager] 세션 변경:', currentSessionId, '->', cleanNewSessionId);
     await leaveSession();
     // sessionId가 변경되면 새로운 세션에 자동 조인될 것임
   }, [currentSessionId, leaveSession]);
@@ -82,7 +93,11 @@ export const useSessionManager = ({
 
   // sessionId 변경 시 자동 재연결
   useEffect(() => {
-    if (sessionId && sessionId !== currentSessionId) {
+    // sessionId에서 ~숫자 부분 제거하여 비교
+    const cleanCurrentId = currentSessionId?.includes('~') ? currentSessionId.split('~')[0] : currentSessionId;
+    const cleanNewId = sessionId.includes('~') ? sessionId.split('~')[0] : sessionId;
+    
+    if (cleanNewId && cleanNewId !== cleanCurrentId) {
       joinSession();
     }
   }, [sessionId, currentSessionId, joinSession]);
@@ -99,10 +114,10 @@ export const useSessionManager = ({
 
   // 초기 세션 설정
   useEffect(() => {
-    if (sessionId && !session) {
+    if (cleanSessionId && !session) {
       joinSession();
     }
-  }, [sessionId, session, joinSession]);
+  }, [cleanSessionId, session, joinSession]);
 
   const subscriberCount = subscribers.length;
 

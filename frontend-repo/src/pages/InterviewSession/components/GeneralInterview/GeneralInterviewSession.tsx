@@ -163,7 +163,9 @@ const GeneralInterviewContent: React.FC<{
         setTimeout(() => {
           if (targetIds.length > 0) {
             console.log('🔄 [GeneralInterview] 리트라이 모드: 새로운 세션 시작');
-            session.changeSession(targetIds[0]);
+            // sessionId에서 ~숫자 부분 제거
+            const cleanSessionId = targetIds[0].includes('~') ? targetIds[0].split('~')[0] : targetIds[0];
+            session.changeSession(cleanSessionId);
           }
         }, 200); // 500ms에서 200ms로 단축
       } catch (e) {
@@ -374,11 +376,15 @@ const GeneralInterviewContent: React.FC<{
       console.log(`🔄 [GeneralInterview] 리트라이 모드 세션 변경: ${session.currentSessionId} -> ${newSessionId}`);
       // 기존 세션과 다른 경우에만 변경
       if (session.currentSessionId !== newSessionId) {
-        session.changeSession(newSessionId);
+        // sessionId에서 ~숫자 부분 제거
+        const cleanSessionId = newSessionId.includes('~') ? newSessionId.split('~')[0] : newSessionId;
+        session.changeSession(cleanSessionId);
       }
     } else {
       console.log(`🔄 [GeneralInterview] 일반 모드 세션 변경: ${session.currentSessionId} -> ${newSessionId}`);
-      session.changeSession(newSessionId);
+      // sessionId에서 ~숫자 부분 제거
+      const cleanSessionId = newSessionId.includes('~') ? newSessionId.split('~')[0] : newSessionId;
+      session.changeSession(cleanSessionId);
     }
   }, [currentQuestionIndex, questions, step, isRetryMode, initialAttemptIds, session]);
 
