@@ -15,7 +15,7 @@ import { useWebSocketStore } from '@/shared/store/websocketStore';
 import { getFeedbackAPI, getPTRetryAPI } from '@/shared/api/results';
 
 interface PTLayoutProps {
-  sessionId: string; // 이제 questionUuid를 받습니다
+  sessionId: string; // questionUuid를 받습니다
   initialAttemptIds?: string[]; // 리트라이 모드 감지를 위한 attemptIds
   onComplete?: (answerAttemptIds: string[]) => void; // 완료 시 상위 컴포넌트에 전달
 }
@@ -92,13 +92,6 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   // 리트라이 모드 감지 (인성/직무와 동일한 패턴)
   const isRetryMode = initialAttemptIds.length > 0;
 
-  // PT는 questionUuid를 세션 ID로 그대로 사용
-  const openViduSessionId = useMemo(() => sessionId, [sessionId]);
-  const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
-
-  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
-  const { startInterview: wsStartInterview, completeQuestion: wsCompleteQuestion } = useWebSocketStore();
-
   // URL/store에서 interviewUuid 복원 (결과 페이지 이동 등 보조용)
   const interviewUuid = useMemo(() => {
     const fromUrl = searchParams.get('interviewUuid');
@@ -115,13 +108,27 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
     }
   }, [searchParams]);
 
+  // 세션 연결 상태 추적
+  const [isSessionConnecting, setIsSessionConnecting] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
+
+  // 세션 ID 결정: sessionId를 그대로 사용 (questionUuid)
+  const openViduSessionId = useMemo(() => sessionId, [sessionId]);
+
+  const userName = useMemo(() => 'User-' + crypto.randomUUID(), []);
+
+  const { publisher, joinSession, leaveSession, session } = useOpenVidu(openViduSessionId, userName);
+  const { startInterview: wsStartInterview, completeQuestion: wsCompleteQuestion } = useWebSocketStore();
+
   // 리트라이 모드에서 기존 문제 정보 복원 (인성/직무와 동일한 패턴)
   useEffect(() => {
-    if (!isRetryMode || !initialAttemptIds.length) return;
+    if (!isRetryMode || !initialAttemptIds.length || hasInitialized) return;
     
     (async () => {
       try {
         console.log('🔄 [PT] 리트라이 모드: 기존 문제 정보 복원 시작');
+        setIsSessionConnecting(true);
+        
         const attemptId = initialAttemptIds[0];
         
         // 1. 기존 피드백에서 문제 정보 가져오기
@@ -148,14 +155,37 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
           
           console.log('✅ [PT] 리트라이 모드 데이터 설정 완료:', data);
           dispatch({ type: 'SET_DATA', payload: data });
+          setHasInitialized(true);
+          
+          // 새로운 세션에 조인
+          if (newAttempt.id) {
+            console.log('🔄 [PT] 리트라이 모드: 새로운 세션 조인 (attemptId:', newAttempt.id, ')');
+            // useOpenVidu 훅에서 sessionId를 attemptId로 사용하도록 수정 필요
+          }
         }
       } catch (e) {
         console.error('❌ [PT] 리트라이 모드 데이터 로드 실패:', e);
         // 실패 시 일반 모드로 폴백
         fallbackToNormalMode();
+        setHasInitialized(true);
+      } finally {
+        setIsSessionConnecting(false);
       }
     })();
-  }, [isRetryMode, initialAttemptIds, interviewUuid]);
+  }, [isRetryMode, initialAttemptIds, interviewUuid, hasInitialized]);
+
+  // 일반 모드에서 데이터 로드 (interviewGuide에서 이미 API 호출됨)
+  useEffect(() => {
+    if (isRetryMode || hasInitialized) return;
+    
+    console.log('🚀 [PT] 일반 모드: sessionStorage에서 데이터 로드');
+    setIsSessionConnecting(true);
+    
+    // sessionStorage에서 문제 정보 복원
+    fallbackToNormalMode();
+    setHasInitialized(true);
+    setIsSessionConnecting(false);
+  }, [isRetryMode, hasInitialized]);
 
   // 일반 모드 또는 폴백 시 시작 응답 저장 데이터에서 PT 상세 복원
   const fallbackToNormalMode = () => {
@@ -165,12 +195,14 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
       const raw = sessionStorage.getItem(storeKey);
       if (!raw) return;
       const saved = JSON.parse(raw);
+      
       // questions[0] 우선 사용, 없으면 ptInitial
       const title = saved?.questions?.[0]?.title || saved?.ptInitial?.title || '';
       const situation = saved?.questions?.[0]?.situation || saved?.ptInitial?.situation || '';
       const preparationTime = saved?.ptInitial?.preparationTime || saved?.preparationTime || 60;
       const presentationTime = saved?.ptInitial?.presentationTime || saved?.presentationTime || 300;
-      const resultId = saved?.resultId || '';
+      const resultId = saved?.resultId || sessionId; // sessionId를 resultId로 사용
+      
       const data: PTData = {
         problemTitle: title,
         problemDescription: situation,
@@ -178,17 +210,47 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
         presentationTime,
         resultId,
       };
+      
+      console.log('✅ [PT] 일반 모드 데이터 설정 완료:', data);
       dispatch({ type: 'SET_DATA', payload: data });
     } catch (e) {
-      console.error('PT 데이터 로드 실패:', e);
+      console.error('❌ [PT] 일반 모드 데이터 로드 실패:', e);
     }
   };
 
-  // 일반 모드에서 데이터 로드
+  // 세션 조인 (일반 모드와 리트라이 모드 모두)
   useEffect(() => {
-    if (isRetryMode) return; // 리트라이 모드에서는 위의 로직 사용
-    fallbackToNormalMode();
-  }, [searchParams, isRetryMode]);
+    // 이미 세션이 연결되어 있거나 연결 중이면 스킵
+    if (session || isSessionConnecting || !hasInitialized || !openViduSessionId) {
+      return;
+    }
+
+    console.log('🔄 [PT] 세션 조인 시작 (sessionId:', openViduSessionId, ')');
+    setIsSessionConnecting(true);
+    
+    // 실제 세션 조인 호출
+    joinSession(openViduSessionId).then(() => {
+      console.log('✅ [PT] 세션 조인 성공');
+      setIsSessionConnecting(false);
+    }).catch((error) => {
+      console.error('❌ [PT] 세션 조인 실패:', error);
+      setIsSessionConnecting(false);
+    });
+  }, [hasInitialized, openViduSessionId]); // 의존성 배열 단순화
+
+  // 컴포넌트 언마운트 시에만 세션 정리
+  useEffect(() => {
+    return () => {
+      if (session) {
+        console.log('🔌 [PT] 컴포넌트 언마운트 - 세션 정리');
+        try {
+          leaveSession();
+        } catch (error) {
+          console.error('❌ [PT] 컴포넌트 언마운트 시 세션 정리 실패:', error);
+        }
+      }
+    };
+  }, []); // 빈 의존성 배열로 마운트/언마운트 시에만 실행
 
   const startRecordingMutation = useMutation({
     mutationFn: (interviewId: string) => startRecording(interviewId),
@@ -216,16 +278,6 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
     onError: (e) => console.error('🔥 PT 녹화 중지 실패', e),
   });
 
-  // OpenVidu 세션은 questionUuid로 즉시 조인 (PT 데이터 로딩과 무관)
-  useEffect(() => {
-    if (openViduSessionId) {
-      joinSession(openViduSessionId);
-    }
-    return () => {
-      leaveSession();
-    };
-  }, [joinSession, leaveSession, openViduSessionId]);
-
   // PT 진행 동안 WebSocket 상태 설정: 발표 시작 시 진행 상태 설정(총 1문항)
   useEffect(() => {
     if (phase === 'presenting') {
@@ -234,23 +286,59 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   }, [phase, wsStartInterview]);
 
   const handlePresentationFinish = useCallback(async () => {
-    if (recordingId) {
-      await stopRecordingMutation.mutateAsync(recordingId);
+    try {
+      console.log('🎬 [PT] 발표 완료 처리 시작');
+      
+      // 녹화 중지
+      if (recordingId) {
+        console.log('🎬 [PT] 녹화 중지 중...');
+        await stopRecordingMutation.mutateAsync(recordingId);
+        console.log('✅ [PT] 녹화 중지 완료');
+      }
+      
+      // WebSocket 진행 상태: 질문 완료 처리 (서버가 answerAttemptId를 전송하도록 트리거)
+      console.log('📡 [PT] WebSocket 질문 완료 알림 전송');
+      wsCompleteQuestion();
+      
+      // 세션 나가기 (리트라이 모드에서도 안전하게 처리)
+      console.log('🔌 [PT] 세션 나가기 시작');
+      if (session) {
+        await leaveSession();
+        console.log('✅ [PT] 세션 나가기 완료');
+      } else {
+        console.log('⚠️ [PT] 세션이 이미 종료된 상태');
+      }
+      
+      // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket 처리 및 CompletionScreen 렌더링)
+      if (onComplete) {
+        console.log('📤 [PT] 상위 컴포넌트에 완료 알림 전송');
+        onComplete([]);
+      }
+      
+      // 로컬 상태도 complete로 변경
+      console.log('🔄 [PT] 상태를 complete로 변경');
+      dispatch({ type: 'FINISH_PRESENTATION', payload: [] });
+      
+    } catch (error) {
+      console.error('❌ [PT] 발표 완료 처리 중 오류 발생:', error);
+      
+      // 오류가 발생해도 세션은 정리
+      try {
+        if (session) {
+          await leaveSession();
+          console.log('✅ [PT] 오류 발생 후 세션 정리 완료');
+        }
+      } catch (leaveError) {
+        console.error('❌ [PT] 오류 발생 후 세션 정리 실패:', leaveError);
+      }
+      
+      // 오류가 발생해도 완료 처리
+      if (onComplete) {
+        onComplete([]);
+      }
+      dispatch({ type: 'FINISH_PRESENTATION', payload: [] });
     }
-    
-    // WebSocket 진행 상태: 질문 완료 처리 (서버가 answerAttemptId를 전송하도록 트리거)
-    wsCompleteQuestion();
-    
-    await leaveSession();
-    
-    // 상위 컴포넌트에 완료 알림 (InterviewSession에서 WebSocket 처리 및 CompletionScreen 렌더링)
-    if (onComplete) {
-      onComplete([]);
-    }
-    
-    // 로컬 상태도 complete로 변경
-    dispatch({ type: 'FINISH_PRESENTATION', payload: [] });
-  }, [leaveSession, recordingId, stopRecordingMutation, wsCompleteQuestion, onComplete]);
+  }, [leaveSession, recordingId, stopRecordingMutation, wsCompleteQuestion, onComplete, session]);
 
   // 타이머 로직
   useEffect(() => {
@@ -277,6 +365,9 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
 
   // waiting_presentation 상태에서 녹화 자동 시작 (직무/인성 면접과 동일한 패턴)
   useEffect(() => {
+    // loading 상태에서는 녹화 시작 체크하지 않음
+    if (phase === 'loading') return;
+    
     console.log('🔍 [PT 녹화시작체크] phase:', phase, 'session:', !!session, 'publisher:', !!publisher, 'recordingId:', recordingId);
     
     if (phase === 'waiting_presentation' && session && publisher && !recordingId && !startRecordingMutation.isPending) {
@@ -293,11 +384,20 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   const seconds = (remainingTime % 60).toString().padStart(2, '0');
 
   if (phase === 'loading') {
+    // PT 데이터가 로드되었는지 확인
+    if (ptData) {
+      console.log('✅ [PT] 데이터 로드 완료, 로딩 상태 해제');
+      return null; // 데이터가 있으면 다음 단계로 진행
+    }
+    
     return (
       <div className="flex-grow flex items-center justify-center">
         <div className="text-center">
           <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
           <p className="text-lg mb-2">PT 면접 데이터 로딩 중...</p>
+          {isSessionConnecting && (
+            <p className="text-sm text-gray-500">세션 연결 중...</p>
+          )}
         </div>
       </div>
     );
@@ -316,11 +416,30 @@ export default function PTInterviewLayout({ sessionId, initialAttemptIds = [], o
   }
   
   if (!ptData) {
+    // 세션이 연결 중이거나 초기화 중인 경우 로딩 화면 표시
+    if (isSessionConnecting || !hasInitialized) {
+      return (
+        <div className="flex-grow flex items-center justify-center">
+          <div className="text-center">
+            <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
+            <p className="text-lg mb-2">PT 면접 준비 중...</p>
+            <p className="text-sm text-gray-500">
+              {isSessionConnecting ? '세션 연결 중...' : '데이터 로드 중...'}
+            </p>
+          </div>
+        </div>
+      );
+    }
+    
+    // 세션 연결 실패 또는 데이터 로드 실패
     return (
       <div className="flex-grow flex items-center justify-center">
         <div className="text-center">
-          <Loader className="w-12 h-12 animate-spin mx-auto mb-4" />
-          <p className="text-lg mb-2">PT 면접 데이터 로딩 중...</p>
+          <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <span className="text-red-600 text-2xl">⚠️</span>
+          </div>
+          <p className="text-lg mb-2 text-red-600">PT 면접 데이터 로드 실패</p>
+          <p className="text-sm text-gray-500">페이지를 새로고침하거나 다시 시도해주세요.</p>
         </div>
       </div>
     );
