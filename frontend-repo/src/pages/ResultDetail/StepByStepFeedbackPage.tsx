@@ -11,7 +11,7 @@ import { useWebSocketStore } from '@/shared/store/websocketStore';
 import { useAuthStore } from '@/shared/store/authStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
-import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb, Loader } from 'lucide-react';
 
 // task.md의 API 응답 타입 정의
 interface FeedbackResponse {
@@ -406,13 +406,15 @@ export default function StepByStepFeedbackPage() {
 
   // PT 다음 질문으로 넘어가기
   const handlePTNextQuestion = async () => {
-    if (!interviewUuid) return;
+    if (!interviewUuid || isGeneratingPTNext) return;
     
     const currentPtUuid = ptUuidParam || searchParams.get('ptUuid');
     if (!currentPtUuid) {
       alert('PT UUID를 확인할 수 없습니다.');
       return;
     }
+    
+    setIsGeneratingPTNext(true);
     
     try {
       console.log('🚀 [PT] 다음 PT 질문 생성 요청:', currentPtUuid);
@@ -449,6 +451,7 @@ export default function StepByStepFeedbackPage() {
     } catch (e) {
       console.error('[PT] 다음 질문 생성 실패:', e);
       alert('다음 PT 질문 생성에 실패했습니다.');
+      setIsGeneratingPTNext(false);
     }
   };
 
@@ -570,6 +573,8 @@ export default function StepByStepFeedbackPage() {
   });
   // 다음 세트 생성 중 여부
   const [isGeneratingNextSet, setIsGeneratingNextSet] = useState(false);
+  // PT 다음 질문 생성 중 여부
+  const [isGeneratingPTNext, setIsGeneratingPTNext] = useState(false);
 
   // 현재 단계에 해당하는 answerAttemptId (동적 배열 사용)
   const currentAnswerAttemptId = dynamicAnswerAttemptIds[currentStep] || null;
@@ -1345,10 +1350,20 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                     return (
                       <Button
                         onClick={handlePTNextQuestion}
+                        disabled={isGeneratingPTNext}
                         className="flex items-center"
                       >
-                        다음 질문
-                        <ArrowRight className="w-4 h-4 ml-2" />
+                        {isGeneratingPTNext ? (
+                          <>
+                            <Loader className="w-4 h-4 mr-2 animate-spin" />
+                            생성 중...
+                          </>
+                        ) : (
+                          <>
+                            다음 질문
+                            <ArrowRight className="w-4 h-4 ml-2" />
+                          </>
+                        )}
                       </Button>
                     );
                   }
@@ -1387,7 +1402,7 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                       className="flex items-center"
                     >
                       <RotateCcw className="w-4 h-4 mr-2" />
-                      재시도하기
+                      재시도
                     </Button>
                     {(isLastSet || isAllQuestionsCompleted) ? (
                       <Button
@@ -1403,8 +1418,17 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                         disabled={isGeneratingNextSet}
                         className="flex items-center"
                       >
-                        {isGeneratingNextSet ? '생성 중...' : `다음 질문 생성 (${currentSet + 2}/${totalInterviewSets})`}
-                        <ArrowRight className="w-4 h-4 ml-2" />
+                        {isGeneratingNextSet ? (
+                          <>
+                            <Loader className="w-4 h-4 mr-2 animate-spin" />
+                            생성 중...
+                          </>
+                        ) : (
+                          <>
+                            다음 질문 ({currentSet + 2}/{totalInterviewSets})
+                            <ArrowRight className="w-4 h-4 ml-2" />
+                          </>
+                        )}
                       </Button>
                     )}
                   </>
