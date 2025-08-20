@@ -21,7 +21,7 @@ public class AnswerAttemptController {
             @PathVariable String questionUuid,
             @AuthenticationPrincipal UserDetails userDetails) {
         String userUuid = userDetails.getUsername();
-        AttemptResponseDto responseDto = answerAttemptService.createAttempt(userUuid, questionUuid);
+        AttemptResponseDto responseDto = answerAttemptService.createAttempt(questionUuid);
         ApiResponse<AttemptResponseDto> response = ApiResponse.success(
                 "답변 시도 및 세션이 생성되었습니다.",
                 responseDto
