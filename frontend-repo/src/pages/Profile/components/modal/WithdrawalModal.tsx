@@ -23,14 +23,7 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
     onSuccess: () => {
       alert('회원 탈퇴가 완료되었습니다. 이용해주셔서 감사합니다.');
       logout();
-      
-      // 소셜 로그인 사용자의 경우 구글 세션도 제거
-      if (loginType === 'GOOGLE') {
-        // 구글 로그아웃 후 홈페이지로 리다이렉트
-        window.location.href = 'https://accounts.google.com/logout?continue=' + encodeURIComponent(window.location.origin);
-      } else {
-        navigate('/');
-      }
+      navigate('/');
     },
     onError: (err) => {
       setApiError(err.message);
