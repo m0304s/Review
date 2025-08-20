@@ -43,8 +43,6 @@ export default function SimplifiedEmotionGraph({
       '중성': 'neutral',
       'sad': 'neutral',
       '슬픔': 'neutral',
-      'fear': 'neutral',
-      '두려움': 'neutral',
       '긴장': 'neutral',
       
       'angry': 'negative',
@@ -52,7 +50,9 @@ export default function SimplifiedEmotionGraph({
       'disgust': 'negative',
       '혐오': 'negative',
       'worried': 'negative',
-      'anxious': 'negative'
+      'anxious': 'negative',
+      'fear': 'negative',
+      '두려움': 'negative'
     };
 
     // 현재 시간까지의 모든 감정을 카운트
