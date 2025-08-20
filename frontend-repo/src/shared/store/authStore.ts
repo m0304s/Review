@@ -138,6 +138,19 @@ export const useAuthStore = create<AuthState>()(
       initializeAuth: async () => {
         const state = useAuthStore.getState();
         
+        // localStorage에 auth-storage가 없으면 완전 초기화
+        const authStorage = localStorage.getItem('auth-storage');
+        if (!authStorage) {
+          set({
+            isLoggedIn: false,
+            userId: null,
+            username: null,
+            accessToken: null,
+            loginType: null,
+          });
+          return;
+        }
+        
         // 로그인 상태이지만 토큰이 없는 경우 복구 시도
         if (state.isLoggedIn && !state.accessToken) {
           try {
