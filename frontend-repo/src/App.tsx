@@ -29,9 +29,8 @@ function App() {
   const { initializeAuth } = useAuthStore();
   
   useEffect(() => {
-    console.log('🔍 App.tsx useEffect 실행 - initializeAuth 비활성화됨');
-    // 임시로 비활성화
-    // initializeAuth();
+    // 앱 시작 시 토큰 상태 확인 및 복구
+    initializeAuth();
   }, [initializeAuth]);
 
   return (
