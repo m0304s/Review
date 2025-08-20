@@ -119,6 +119,9 @@ export const useAuthStore = create<AuthState>()(
             accessToken: null,
             loginType: null,
           });
+          
+          // localStorage에서 인증 정보 완전 제거
+          localStorage.removeItem('auth-storage');
         }
       },
             
