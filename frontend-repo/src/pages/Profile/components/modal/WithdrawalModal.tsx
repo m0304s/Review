@@ -16,7 +16,6 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
   const [apiError, setApiError] = useState<string | null>(null);
   const navigate = useNavigate();
   const logout = useAuthStore((state) => state.logout);
-  const loginType = useAuthStore((state) => state.loginType);
 
   const { mutate, isPending } = useMutation({
     mutationFn: withdrawAPI,
