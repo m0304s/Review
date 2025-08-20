@@ -136,11 +136,20 @@ export const useAuthStore = create<AuthState>()(
       
       // 앱 초기화 시 토큰 복구
       initializeAuth: async () => {
+        console.log('🔍 initializeAuth 시작');
         const state = useAuthStore.getState();
+        console.log('🔍 현재 상태:', { 
+          isLoggedIn: state.isLoggedIn, 
+          accessToken: !!state.accessToken,
+          loginType: state.loginType 
+        });
         
         // localStorage에 auth-storage가 없으면 완전 초기화
         const authStorage = localStorage.getItem('auth-storage');
+        console.log('🔍 localStorage auth-storage:', authStorage);
+        
         if (!authStorage) {
+          console.log('🔍 localStorage 없음 - 초기화 처리');
           set({
             isLoggedIn: false,
             userId: null,
@@ -153,18 +162,22 @@ export const useAuthStore = create<AuthState>()(
         
         // 로그인 상태이지만 토큰이 없는 경우 복구 시도
         if (state.isLoggedIn && !state.accessToken) {
+          console.log('🔍 토큰 복구 시도 중...');
           try {
             const response = await refreshTokenAPI();
+            console.log('🔍 토큰 복구 성공:', response);
             const { result } = response;
             const newAccessToken = result.accessToken;
             
             // 토큰 업데이트
             useAuthStore.getState().refreshAccessToken(newAccessToken);
           } catch (error) {
-            console.error('토큰 복구 실패:', error);
+            console.error('🔍 토큰 복구 실패:', error);
             // 토큰 복구 실패 시 로그아웃 처리
             useAuthStore.getState().logout();
           }
+        } else {
+          console.log('🔍 토큰 복구 불필요 - 이미 토큰 있거나 로그아웃 상태');
         }
       },
       
