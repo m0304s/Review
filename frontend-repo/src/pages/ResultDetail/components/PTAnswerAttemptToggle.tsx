@@ -326,8 +326,8 @@ export default function PTAnswerAttemptToggle({
                               return '지원서';
                             case 'portfolio':
                               return '포트폴리오';
-                            case 'scriptFile':
-                              return '답변스크립트';
+                            case 'script':
+                              return '스크립트';
                             default:
                               return sourceType;
                           }

@@ -57,7 +57,7 @@ export default function EmotionTimelineGraph({
     }
     
     // 부정 감정
-    if (['angry', '화남', 'disgust', '혐오', 'worried', 'anxious', 'fear', '두려움'].includes(emotionLower)) {
+    if (['angry', '화남', 'disgust', '혐오', 'worried', 'anxious'].includes(emotionLower)) {
       return -0.5;
     }
     

@@ -22,7 +22,7 @@ export interface InterviewSessionProps {
 }
 
 export interface InterviewState {
-  step: 'loading' | 'preparing' | 'answering' | 'complete';
+  step: 'loading' | 'preparing' | 'waiting_recording' | 'answering' | 'complete';
   questions: ExpandedQ[];
   currentQuestionIndex: number;
   remainingTime: number;
@@ -32,6 +32,7 @@ export interface InterviewState {
 
 export type InterviewAction =
   | { type: 'START_INTERVIEW'; payload: ExpandedQ[] }
+  | { type: 'START_RECORDING_WAIT' }
   | { type: 'START_ANSWERING' }
   | { type: 'NEXT_QUESTION' }
   | { type: 'COMPLETE_INTERVIEW' }

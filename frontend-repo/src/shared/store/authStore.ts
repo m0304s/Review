@@ -119,9 +119,6 @@ export const useAuthStore = create<AuthState>()(
             accessToken: null,
             loginType: null,
           });
-          
-          // localStorage에서 인증 정보 완전 제거
-          localStorage.removeItem('auth-storage');
         }
       },
             
@@ -137,19 +134,6 @@ export const useAuthStore = create<AuthState>()(
       // 앱 초기화 시 토큰 복구
       initializeAuth: async () => {
         const state = useAuthStore.getState();
-        
-        // localStorage에 auth-storage가 없으면 완전 초기화
-        const authStorage = localStorage.getItem('auth-storage');
-        if (!authStorage) {
-          set({
-            isLoggedIn: false,
-            userId: null,
-            username: null,
-            accessToken: null,
-            loginType: null,
-          });
-          return;
-        }
         
         // 로그인 상태이지만 토큰이 없는 경우 복구 시도
         if (state.isLoggedIn && !state.accessToken) {

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Play, Volume2, Star, Clock, ArrowRight, RotateCcw } from 'lucide-react';
+import { X, Play, Volume2, Star, Clock, ArrowRight, RotateCcw, Loader } from 'lucide-react';
 import Button from '@/shared/components/Button';
 import { getFeedbackAPI } from '@/shared/api/results';
 
@@ -37,6 +37,7 @@ interface SetFeedbackModalProps {
   onNextSet: () => void;
   onRetrySet: () => void;
   isLastSet: boolean;
+  interviewUuid?: string;
 }
 
 export default function SetFeedbackModal({ 
@@ -46,9 +47,19 @@ export default function SetFeedbackModal({
   answerAttemptIds, 
   onNextSet,
   onRetrySet,
-  isLastSet 
+  isLastSet,
+  interviewUuid: _interviewUuid
 }: SetFeedbackModalProps) {
   const [currentFeedbackIndex, setCurrentFeedbackIndex] = useState(0);
+  const [isGeneratingNext, setIsGeneratingNext] = useState(false);
+  
+  // 모달이 닫힐 때 로딩 상태 리셋
+  useEffect(() => {
+    if (!isOpen) {
+      setIsGeneratingNext(false);
+      setCurrentFeedbackIndex(0);
+    }
+  }, [isOpen]);
   
   // 현재 피드백 데이터 로드
   const currentAnswerAttemptId = answerAttemptIds[currentFeedbackIndex];
@@ -68,7 +79,13 @@ export default function SetFeedbackModal({
     enabled: !!currentAnswerAttemptId && isOpen,
   });
 
-  const questionTitles = ['주질문', '꼬리질문 1', '꼬리질문 2'];
+  // 세트별로 질문 번호 계산 (본질문 번호는 세트 번호 + 1)
+  const mainQuestionNumber = setIndex + 1;
+  const questionTitles = [
+    `질문 ${mainQuestionNumber}`,
+    `꼬리질문 ${mainQuestionNumber}-1`,
+    `꼬리질문 ${mainQuestionNumber}-2`
+  ];
 
   const handleNext = () => {
     if (currentFeedbackIndex < answerAttemptIds.length - 1) {
@@ -93,10 +110,10 @@ export default function SetFeedbackModal({
       console.log('🎉 모든 세트 완료 - 면접 종료');
       onClose();
     } else {
-      // 다음 세트로 진행
+      // 다음 세트로 진행 - InterviewSession에서 질문 생성 처리
       console.log(`🚀 다음 세트로 진행: 세트 ${setIndex + 2}`);
+      setIsGeneratingNext(true);
       onNextSet();
-      onClose();
     }
   };
 
@@ -254,6 +271,14 @@ export default function SetFeedbackModal({
                         : '이 세트를 다시 시도하거나 다음 세트로 진행할 수 있습니다.'
                       }
                     </p>
+                    {!isLastSet && (
+                      <div className="mt-3 p-3 bg-blue-50 rounded-lg">
+                        <p className="text-sm font-medium text-blue-900 mb-1">다음 세트 미리보기</p>
+                        <p className="text-sm text-blue-700">
+                          질문 {setIndex + 2}, 꼬리질문 {setIndex + 2}-1, 꼬리질문 {setIndex + 2}-2
+                        </p>
+                      </div>
+                    )}
                   </div>
                   
                   <div className="flex items-center justify-center space-x-3">
@@ -268,10 +293,20 @@ export default function SetFeedbackModal({
                     
                     <Button
                       onClick={handleContinue}
+                      disabled={isGeneratingNext}
                       className="bg-blue-600 hover:bg-blue-700 flex items-center"
                     >
-                      {isLastSet ? '면접 완료' : '다음 세트로'}
-                      <ArrowRight className="w-4 h-4 ml-2" />
+                      {isGeneratingNext ? (
+                        <>
+                          <Loader className="w-4 h-4 mr-2 animate-spin" />
+                          질문 생성 중...
+                        </>
+                      ) : (
+                        <>
+                          {isLastSet ? '면접 완료' : '다음 세트로'}
+                          <ArrowRight className="w-4 h-4 ml-2" />
+                        </>
+                      )}
                     </Button>
                   </div>
                 </div>
