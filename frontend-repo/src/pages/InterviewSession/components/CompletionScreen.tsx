@@ -22,6 +22,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
   console.log('  - answerAttemptIds:', answerAttemptIds);
   console.log('🔍 WebSocket 상태:', { interviewInProgress, totalQuestions, completedQuestions });
 
+
   // WebSocket 연결 상태 모니터링
   useEffect(() => {
     console.log('🔌 CompletionScreen - WebSocket 상태 변경:');
@@ -54,6 +55,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     console.log('  - resultId:', resultId);
     console.log('  - answerAttemptIds:', answerAttemptIds);
     console.log('  - answerAttemptIds.length:', answerAttemptIds?.length);
+    
     
     if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
       // answerAttemptIds를 URL 파라미터로 전달

@@ -276,10 +276,10 @@ export default function StepByStepFeedbackPage() {
     }
   };
 
-  // 단계별 제목 (PT면접은 시도 횟수 기반)
+  // 단계별 제목 (PT면접은 Q1, Q2, Q3 형식)
   const getStepTitle = (step: number) => {
     if (isPTInterview) {
-      return '';
+      return `Q${step + 1}`;
     }
     
     switch (step) {
@@ -889,50 +889,48 @@ export default function StepByStepFeedbackPage() {
             </span>
           </div>
           
-          {isPTInterview ? (
-            // PT 면접용 진행 상황 (단일 질문만 표시)
-            <div className="flex items-center justify-center">
-              <div className="flex items-center">
-                <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium bg-blue-600 text-white">
-                  1
-                </div>
-                <div className="ml-3">
-                  <p className="text-sm font-medium text-blue-600">
-                    PT 질문 분석
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            // 기존 진행 상황 (질문 단계 기반)
-            <div className="flex items-center justify-between">
-              {answerAttemptIds.slice(0, 3).map((_, step) => (
-                <React.Fragment key={step}>
-                  <div className="flex items-center">
-                    <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
-                      step <= currentStep 
-                        ? 'bg-blue-600 text-white' 
-                        : 'bg-gray-200 text-gray-600'
-                    }`}>
-                      {step + 1}
-                    </div>
-                    <div className="ml-3">
-                      <p className={`text-sm font-medium whitespace-nowrap ${
-                        step <= currentStep ? 'text-blue-600' : 'text-gray-500'
-                      }`}>
-                        {getStepTitle(step)}
-                      </p>
-                    </div>
+          {/* 진행 상황 (질문 단계 기반) - PT와 일반 면접 모두 동일한 형식 */}
+          <div className="flex items-center justify-between">
+            {answerAttemptIds.slice(0, 3).map((_, step) => (
+              <React.Fragment key={step}>
+                <button
+                  onClick={() => {
+                    if (step <= currentStep || (step === currentStep + 1 && availableFeedbacks[answerAttemptIds[step]])) {
+                      const newParams = new URLSearchParams(searchParams);
+                      newParams.set('step', step.toString());
+                      setSearchParams(newParams);
+                    }
+                  }}
+                  disabled={step > currentStep && !availableFeedbacks[answerAttemptIds[step]]}
+                  className={`flex items-center ${
+                    step <= currentStep || availableFeedbacks[answerAttemptIds[step]]
+                      ? 'cursor-pointer hover:opacity-80' 
+                      : 'cursor-not-allowed opacity-50'
+                  }`}
+                >
+                  <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
+                    step <= currentStep 
+                      ? 'bg-blue-600 text-white' 
+                      : 'bg-gray-200 text-gray-600'
+                  }`}>
+                    {step + 1}
                   </div>
-                  {step < Math.min(answerAttemptIds.length - 1, 2) && (
-                    <div className={`flex-1 h-1 mx-4 rounded ${
-                      step < currentStep ? 'bg-blue-600' : 'bg-gray-200'
-                    }`} />
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-          )}
+                  <div className="ml-3">
+                    <p className={`text-sm font-medium whitespace-nowrap ${
+                      step <= currentStep ? 'text-blue-600' : 'text-gray-500'
+                    }`}>
+                      {getStepTitle(step)}
+                    </p>
+                  </div>
+                </button>
+                {step < Math.min(answerAttemptIds.length - 1, 2) && (
+                  <div className={`flex-1 h-1 mx-4 rounded ${
+                    step < currentStep ? 'bg-blue-600' : 'bg-gray-200'
+                  }`} />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
 
         {/* 면접 기본 정보 */}
@@ -968,7 +966,7 @@ export default function StepByStepFeedbackPage() {
             </h3>
             <p className="text-blue-700">
               {isPTInterview ? (
-                `PT 분석 결과입니다.`
+                `PT 면접 ${currentStep + 1}번째 질문에 대한 분석 결과입니다.`
               ) : (
                 <>
                   {currentStep === 0 && "면접의 본질문에 대한 분석 결과입니다."}

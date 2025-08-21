@@ -859,7 +859,11 @@ export default function InterviewSession({ interviewType, sessionId, initialAtte
     console.log('  - 원본 interviewType:', interviewType);
     console.log('  - 정규화된 interviewType:', normalizedInterviewType);
     console.log('  - answerAttemptIds:', answerAttemptIds);
-    return <CompletionScreen resultId={resultId} interviewType={interviewType} answerAttemptIds={answerAttemptIds} />;
+    return <CompletionScreen 
+      resultId={resultId} 
+      interviewType={interviewType} 
+      answerAttemptIds={answerAttemptIds} 
+    />;
   }
 
   // 세트 피드백 모달 표시
