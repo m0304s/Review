@@ -11,7 +11,7 @@ import { useWebSocketStore } from '@/shared/store/websocketStore';
 import { useAuthStore } from '@/shared/store/authStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
-import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb, Loader } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb, Loader, Award } from 'lucide-react';
 
 // task.md의 API 응답 타입 정의
 interface FeedbackResponse {
@@ -37,6 +37,7 @@ interface FeedbackResponse {
     situation?: string; // PT 면접에만 있음
     whiteboard?: string; // PT 면접에만 있음
     modelAnswer?: string; // API 응답에서 result 안에 있는 modelAnswer
+    feedbackSources?: { [key: string]: { citedContent: string; sourceType: string } }; // 피드백 소스
   };
 }
 
@@ -1229,6 +1230,65 @@ export default function StepByStepFeedbackPage() {
                     ) : (
                       // AI 답변 탭 콘텐츠
                       <div className="space-y-6">
+                        {/* FeedbackSources - Review's PICK! */}
+                        {feedbackData.result.feedbackSources && Object.keys(feedbackData.result.feedbackSources).length > 0 && (
+                          <div className="bg-slate-50 border border-slate-200 shadow-sm rounded-lg p-6">
+                            <div className="flex items-start space-x-3">
+                              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+                                <Award className="w-4 h-4 text-slate-700" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-slate-300">
+                                  <h4 className="text-lg font-semibold text-gray-900">
+                                    <span className="text-gray-900 font-bold">{username || '지원자'}</span>님의 경험들을 활용할 수 있어요!
+                                  </h4>
+                                </div>
+                                <div className="space-y-4">
+                                  {(() => {
+                                    // sourceType별 라벨 매핑
+                                    const getSourceTypeLabel = (sourceType: string) => {
+                                      switch (sourceType) {
+                                        case 'resume':
+                                          return '지원서';
+                                      case 'portfolio':
+                                          return '포트폴리오';
+                                      case 'scriptFile':
+                                          return '답변스크립트';
+                                      default:
+                                        return sourceType;
+                                      }
+                                    };
+
+                                    // sourceType별로 그룹화
+                                    const groupedSources = Object.entries(feedbackData.result.feedbackSources).reduce((acc, [, source]) => {
+                                      const sourceType = source.sourceType;
+                                      if (!acc[sourceType]) {
+                                        acc[sourceType] = [];
+                                      }
+                                      acc[sourceType].push(source.citedContent);
+                                      return acc;
+                                    }, {} as Record<string, string[]>);
+
+                                    return Object.entries(groupedSources).map(([sourceType, contents]) => (
+                                      <div key={sourceType} className="mb-6 last:mb-0">
+                                        <p className="font-medium text-gray-900 mb-3">• <span className="font-bold">{getSourceTypeLabel(sourceType)}</span>에서 드러나는 경험</p>
+                                        <div className="pl-3 space-y-2">
+                                          {contents.map((content, index) => (
+                                            <div key={index} className="bg-indigo-100 border-l-4 border-indigo-400 p-3 rounded-r-md">
+                                              <div className="whitespace-pre-line break-words text-sm leading-relaxed text-indigo-800">
+                                                {content.replace(/\\n/g, '\n').replace(/\\/g, '')}
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ));
+                                  })()}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                         {/* AI 예시 답안 */}
                         <div className="bg-indigo-50 border border-indigo-200 shadow-sm rounded-lg p-6">
                           <div className="flex items-start space-x-3">
