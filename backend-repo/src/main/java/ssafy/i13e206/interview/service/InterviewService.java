@@ -141,39 +141,7 @@ public class InterviewService {
                     .orElseThrow(() -> new IllegalArgumentException("PT 면접을 찾을 수 없습니다."));
             aiResponseDto = gmsDirectService.generatePTQuestions(latestPt).block();
         }else{
-//            aiResponseDto = gmsDirectService.generateGeneralQuestions(interview.getInterviewSet(), previousQuestions).block();
-            // 목업 데이터로 대체
-            aiResponseDto = InterviewQuestionResponseDto.builder()
-                    .interviewSetUuid(interview.getInterviewSet().getInterviewSetsUuid())
-                    .questions(List.of(
-                            InterviewQuestionResponseDto.Question.builder()
-                                    .id(UUID.randomUUID().toString())
-                                    .type("behavioral")
-                                    .question("프로젝트에서 갈등 경험이 있으신가요? 구체적인 상황과 해결 과정을 설명해주세요.")
-                                    .intent("팀워크 및 갈등 해결 능력 평가")
-                                    .category("협업 및 소통")
-                                    .difficulty("medium")
-                                    .rationale("프로젝트 환경에서 갈등은 불가피하며, 이를 효과적으로 해결하는 능력은 직무 수행에 필수적입니다.")
-                                    .relatedSources(List.of("resume", "portfolio"))
-                                    .followUps(List.of(
-                                            InterviewQuestionResponseDto.Question.FollowUp.builder()
-                                                    .id(UUID.randomUUID().toString())
-                                                    .question("그 경험을 통해 무엇을 배웠나요?")
-                                                    .intent("성장 마인드셋 및 학습 능력 평가")
-                                                    .rationale("어려운 상황에서도 배움의 기회로 삼는 자세를 확인하기 위함입니다.")
-                                                    .relatedSources(List.of("resume"))
-                                                    .build(),
-                                            InterviewQuestionResponseDto.Question.FollowUp.builder()
-                                                    .id(UUID.randomUUID().toString())
-                                                    .question("이후 비슷한 갈등 상황이 발생했을 때, 어떻게 대처할 것인가요?")
-                                                    .intent("경험 기반 문제 해결 능력 및 미래 지향적 사고 평가")
-                                                    .rationale("과거 경험을 바탕으로 한 개선 방안과 예방적 사고를 확인하기 위함입니다.")
-                                                    .relatedSources(List.of("resume"))
-                                                    .build()
-                                    ))
-                                    .build()
-                    ))
-                    .build();
+            aiResponseDto = gmsDirectService.generateGeneralQuestions(interview.getInterviewSet(), previousQuestions).block();
         }
 
         if (aiResponseDto == null || aiResponseDto.getQuestions() == null || aiResponseDto.getQuestions().isEmpty()) {
