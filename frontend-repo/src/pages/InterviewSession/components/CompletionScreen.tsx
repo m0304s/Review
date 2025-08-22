@@ -22,6 +22,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
   console.log('  - answerAttemptIds:', answerAttemptIds);
   console.log('🔍 WebSocket 상태:', { interviewInProgress, totalQuestions, completedQuestions });
 
+
   // WebSocket 연결 상태 모니터링
   useEffect(() => {
     console.log('🔌 CompletionScreen - WebSocket 상태 변경:');
@@ -54,6 +55,7 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
     console.log('  - resultId:', resultId);
     console.log('  - answerAttemptIds:', answerAttemptIds);
     console.log('  - answerAttemptIds.length:', answerAttemptIds?.length);
+    
     
     if (resultId && answerAttemptIds && answerAttemptIds.length > 0) {
       // answerAttemptIds를 URL 파라미터로 전달
@@ -161,8 +163,8 @@ export default function CompletionScreen({ resultId, interviewType, answerAttemp
               {/* 설명 */}
               <p className="text-lg md:text-xl text-gray-600 mb-14 max-w-3xl mx-auto leading-relaxed">
                 AI가 답변을 분석 중입니다. 잠시 후{' '}
-                <span className="font-semibold">결과 리포트</span>에서 핵심 강점과 개선 포인트,
-                답변 별 피드백을 확인하실 수 있어요.
+                <span className="font-semibold">AI의 답변 내용 분석</span>, 맞춤형 피드백,
+                실시간 표정 분석 결과를 확인하실 수 있어요.
               </p>
 
               {/* 버튼 */}

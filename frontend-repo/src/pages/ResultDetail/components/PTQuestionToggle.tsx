@@ -61,8 +61,8 @@ export default function PTQuestionToggle({
         <div className="flex-1">
           <div className="flex items-center gap-3 mb-2">
             {questionIndex !== undefined && (
-              <span className="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 text-sm font-bold">
-                {questionIndex + 1}
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-blue-100 text-blue-800">
+                Q{questionIndex + 1}
               </span>
             )}
             <h3 className="text-xl font-bold text-gray-900">

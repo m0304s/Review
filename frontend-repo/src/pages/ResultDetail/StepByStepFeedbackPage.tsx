@@ -6,11 +6,12 @@ import Footer from '@/shared/layout/Footer';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import EmotionTimelineGraph from '@/pages/ResultDetail/components/EmotionTimelineGraph';
 import { getResultDetailAPI, getFeedbackAPI, getPTFeedbackAPI, generateNextPTProblemAPI } from '@/shared/api/results';
+import apiClient from '@/shared/api/client';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import { useAuthStore } from '@/shared/store/authStore';
 import type { UnifiedInterviewDetail } from '@/shared/types/result';
 import Button from '@/shared/components/Button';
-import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, ArrowRight, FileText, Lightbulb, Loader, Award } from 'lucide-react';
 
 // task.md의 API 응답 타입 정의
 interface FeedbackResponse {
@@ -36,6 +37,7 @@ interface FeedbackResponse {
     situation?: string; // PT 면접에만 있음
     whiteboard?: string; // PT 면접에만 있음
     modelAnswer?: string; // API 응답에서 result 안에 있는 modelAnswer
+    feedbackSources?: { [key: string]: { citedContent: string; sourceType: string } }; // 피드백 소스
   };
 }
 
@@ -198,7 +200,8 @@ export default function StepByStepFeedbackPage() {
         const attemptPart = parts[1];
         if (attemptPart) {
           const parsed = parseInt(attemptPart, 10);
-          attemptNumber = isNaN(parsed) ? 1 : parsed + 1;
+          // 리트라이 시도 번호를 그대로 사용 (userId가 붙은 번호)
+          attemptNumber = isNaN(parsed) ? 1 : parsed;
         }
       }
       
@@ -274,10 +277,10 @@ export default function StepByStepFeedbackPage() {
     }
   };
 
-  // 단계별 제목 (PT면접은 시도 횟수 기반)
+  // 단계별 제목 (PT면접은 Q1, Q2, Q3 형식)
   const getStepTitle = (step: number) => {
     if (isPTInterview) {
-      return '';
+      return `Q${step + 1}`;
     }
     
     switch (step) {
@@ -404,13 +407,15 @@ export default function StepByStepFeedbackPage() {
 
   // PT 다음 질문으로 넘어가기
   const handlePTNextQuestion = async () => {
-    if (!interviewUuid) return;
+    if (!interviewUuid || isGeneratingPTNext) return;
     
     const currentPtUuid = ptUuidParam || searchParams.get('ptUuid');
     if (!currentPtUuid) {
       alert('PT UUID를 확인할 수 없습니다.');
       return;
     }
+    
+    setIsGeneratingPTNext(true);
     
     try {
       console.log('🚀 [PT] 다음 PT 질문 생성 요청:', currentPtUuid);
@@ -447,6 +452,7 @@ export default function StepByStepFeedbackPage() {
     } catch (e) {
       console.error('[PT] 다음 질문 생성 실패:', e);
       alert('다음 PT 질문 생성에 실패했습니다.');
+      setIsGeneratingPTNext(false);
     }
   };
 
@@ -518,19 +524,55 @@ export default function StepByStepFeedbackPage() {
 
   // 세트가 남아있을 때 수동으로 다음 질문 세트 생성
   const handleGenerateNextSet = async () => {
-    if (isGeneratingNextSet || isLastSet) return;
+    if (isGeneratingNextSet || isLastSet) {
+      console.log('🚫 중복 요청 방지:', { isGeneratingNextSet, isLastSet });
+      return;
+    }
+    
+    setIsGeneratingNextSet(true);
+    
     try {
-      setIsGeneratingNextSet(true);
-      // 세션 페이지로 이동하여 다음 세트 생성 및 로드를 일괄 처리
       if (interviewUuid) {
+        // 질문 생성 API 호출 (기존 세션 페이지와 동일한 방식)
+        const response = await apiClient.post(
+          '/api/interview/generateQuestions',
+          { interviewUuid },
+          {
+            withCredentials: true,
+            timeout: 60000,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+        const responseData = (response as any)?.data || response;
+        const newQuestions = responseData?.questions || responseData?.result?.questions || [];
+        
+        // 생성된 질문을 세션스토리지에 저장
+        const storeKey = `REVIEW_SESSION_${interviewUuid}`;
+        const savedData = {
+          interviewUuid,
+          questions: newQuestions,
+          totalInterviewSets: totalInterviewSets
+        };
+        try {
+          sessionStorage.setItem(storeKey, JSON.stringify(savedData));
+          console.log('✅ 질문 데이터 저장 완료:', storeKey);
+        } catch (storageError) {
+          console.error('❌ SessionStorage 저장 실패:', storageError);
+          // 스토리지 실패해도 진행 (메모리에서 질문 사용 가능)
+        }
+        
+        // 질문 생성 완료 후 세션 페이지로 이동
         const params = new URLSearchParams();
         params.set('type', interviewData?.interviewType || 'JOB');
         params.set('interviewUuid', interviewUuid);
         params.set('count', String(totalInterviewSets));
-        params.set('generateNext', '1');
+        params.set('storeKey', storeKey);
         navigate(`/interview/session?${params.toString()}`);
       }
-    } finally {
+    } catch (error) {
+      console.error('질문 생성 실패:', error);
+      const errorMessage = error instanceof Error ? error.message : '네트워크 오류';
+      alert(`다음 질문 세트 생성에 실패했습니다.\n오류: ${errorMessage}\n잠시 후 다시 시도해주세요.`);
       setIsGeneratingNextSet(false);
     }
   };
@@ -542,6 +584,8 @@ export default function StepByStepFeedbackPage() {
   });
   // 다음 세트 생성 중 여부
   const [isGeneratingNextSet, setIsGeneratingNextSet] = useState(false);
+  // PT 다음 질문 생성 중 여부
+  const [isGeneratingPTNext, setIsGeneratingPTNext] = useState(false);
 
   // 현재 단계에 해당하는 answerAttemptId (동적 배열 사용)
   const currentAnswerAttemptId = dynamicAnswerAttemptIds[currentStep] || null;
@@ -756,8 +800,12 @@ export default function StepByStepFeedbackPage() {
 
     // 컴포넌트 언마운트 시 콜백만 제거 (연결은 유지)
     return () => {
-      console.log('🔌 피드백 페이지 - 콜백 제거 (연결 유지)');
+      console.log('🧹 StepByStepFeedbackPage 정리 시작');
       removeCallback(handleRealtimeFeedback);
+      // 진행 중인 API 요청이 있다면 상태 정리
+      setIsGeneratingNextSet(false);
+      setIsGeneratingPTNext(false);
+      console.log('✅ WebSocket 콜백 및 로딩 상태 정리 완료');
     };
   }, [answerAttemptIds.length, isPTInterview, connectWebSocket, removeCallback]);
 
@@ -842,50 +890,48 @@ export default function StepByStepFeedbackPage() {
             </span>
           </div>
           
-          {isPTInterview ? (
-            // PT 면접용 진행 상황 (단일 질문만 표시)
-            <div className="flex items-center justify-center">
-              <div className="flex items-center">
-                <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium bg-blue-600 text-white">
-                  1
-                </div>
-                <div className="ml-3">
-                  <p className="text-sm font-medium text-blue-600">
-                    PT 질문 분석
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            // 기존 진행 상황 (질문 단계 기반)
-            <div className="flex items-center justify-between">
-              {answerAttemptIds.slice(0, 3).map((_, step) => (
-                <React.Fragment key={step}>
-                  <div className="flex items-center">
-                    <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
-                      step <= currentStep 
-                        ? 'bg-blue-600 text-white' 
-                        : 'bg-gray-200 text-gray-600'
-                    }`}>
-                      {step + 1}
-                    </div>
-                    <div className="ml-3">
-                      <p className={`text-sm font-medium whitespace-nowrap ${
-                        step <= currentStep ? 'text-blue-600' : 'text-gray-500'
-                      }`}>
-                        {getStepTitle(step)}
-                      </p>
-                    </div>
+          {/* 진행 상황 (질문 단계 기반) - PT와 일반 면접 모두 동일한 형식 */}
+          <div className="flex items-center justify-between">
+            {answerAttemptIds.slice(0, 3).map((_, step) => (
+              <React.Fragment key={step}>
+                <button
+                  onClick={() => {
+                    if (step <= currentStep || (step === currentStep + 1 && availableFeedbacks[answerAttemptIds[step]])) {
+                      const newParams = new URLSearchParams(searchParams);
+                      newParams.set('step', step.toString());
+                      setSearchParams(newParams);
+                    }
+                  }}
+                  disabled={step > currentStep && !availableFeedbacks[answerAttemptIds[step]]}
+                  className={`flex items-center ${
+                    step <= currentStep || availableFeedbacks[answerAttemptIds[step]]
+                      ? 'cursor-pointer hover:opacity-80' 
+                      : 'cursor-not-allowed opacity-50'
+                  }`}
+                >
+                  <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
+                    step <= currentStep 
+                      ? 'bg-blue-600 text-white' 
+                      : 'bg-gray-200 text-gray-600'
+                  }`}>
+                    {step + 1}
                   </div>
-                  {step < Math.min(answerAttemptIds.length - 1, 2) && (
-                    <div className={`flex-1 h-1 mx-4 rounded ${
-                      step < currentStep ? 'bg-blue-600' : 'bg-gray-200'
-                    }`} />
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-          )}
+                  <div className="ml-3">
+                    <p className={`text-sm font-medium whitespace-nowrap ${
+                      step <= currentStep ? 'text-blue-600' : 'text-gray-500'
+                    }`}>
+                      {getStepTitle(step)}
+                    </p>
+                  </div>
+                </button>
+                {step < Math.min(answerAttemptIds.length - 1, 2) && (
+                  <div className={`flex-1 h-1 mx-4 rounded ${
+                    step < currentStep ? 'bg-blue-600' : 'bg-gray-200'
+                  }`} />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
 
         {/* 면접 기본 정보 */}
@@ -921,7 +967,7 @@ export default function StepByStepFeedbackPage() {
             </h3>
             <p className="text-blue-700">
               {isPTInterview ? (
-                `PT 분석 결과입니다.`
+                `PT 면접 ${currentStep + 1}번째 질문에 대한 분석 결과입니다.`
               ) : (
                 <>
                   {currentStep === 0 && "면접의 본질문에 대한 분석 결과입니다."}
@@ -1056,6 +1102,7 @@ export default function StepByStepFeedbackPage() {
                               <div>
                                 <h4 className="text-lg font-semibold text-gray-800 mb-3">답변 영상</h4>
                                 <video 
+                                  key={`step-${currentStep}-${(feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl}`}
                                   controls 
                                   className="w-full rounded-lg shadow-md"
                                   crossOrigin="anonymous"
@@ -1073,16 +1120,14 @@ export default function StepByStepFeedbackPage() {
                                 >
                                   <source src={(() => {
                                     let videoSrc = (feedbackData.result as any).videoPath || (feedbackData.result as any).videoUrl || '';
-                                    // PT 리트라이의 경우 비디오 경로에서 ~1 접미사 제거 (원본 비디오 파일 참조)
-                                    if (isPTInterview && currentAnswerAttemptId?.includes('~') && videoSrc) {
-                                      const originalPath = videoSrc;
-                                      videoSrc = videoSrc.replace(/~\d+/g, '');
-                                      console.log('🔧 [PT] 리트라이 비디오 경로 수정:', {
-                                        originalPath,
-                                        correctedPath: videoSrc,
-                                        currentAnswerAttemptId
-                                      });
-                                    }
+                                    console.log('🎥 [PT] 비디오 경로 디버깅:', {
+                                      isPTInterview,
+                                      currentAnswerAttemptId,
+                                      originalVideoPath: videoSrc
+                                    });
+                                    
+                                    // PT 면접에서는 API에서 받은 비디오 경로를 그대로 사용
+                                    // 리트라이 시에도 서버에서 올바른 비디오 경로를 제공해야 함
                                     return videoSrc;
                                   })()} type="video/mp4" />
                                   브라우저가 비디오를 지원하지 않습니다.
@@ -1185,6 +1230,65 @@ export default function StepByStepFeedbackPage() {
                     ) : (
                       // AI 답변 탭 콘텐츠
                       <div className="space-y-6">
+                        {/* FeedbackSources - Review's PICK! */}
+                        {feedbackData.result.feedbackSources && Object.keys(feedbackData.result.feedbackSources).length > 0 && (
+                          <div className="bg-slate-50 border border-slate-200 shadow-sm rounded-lg p-6">
+                            <div className="flex items-start space-x-3">
+                              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+                                <Award className="w-4 h-4 text-slate-700" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-slate-300">
+                                  <h4 className="text-lg font-semibold text-gray-900">
+                                    <span className="text-gray-900 font-bold">{username || '지원자'}</span>님의 경험들을 활용할 수 있어요!
+                                  </h4>
+                                </div>
+                                <div className="space-y-4">
+                                  {(() => {
+                                    // sourceType별 라벨 매핑
+                                    const getSourceTypeLabel = (sourceType: string) => {
+                                      switch (sourceType) {
+                                        case 'resume':
+                                          return '지원서';
+                                      case 'portfolio':
+                                          return '포트폴리오';
+                                      case 'scriptFile':
+                                          return '답변스크립트';
+                                      default:
+                                        return sourceType;
+                                      }
+                                    };
+
+                                    // sourceType별로 그룹화
+                                    const groupedSources = Object.entries(feedbackData.result.feedbackSources).reduce((acc, [, source]) => {
+                                      const sourceType = source.sourceType;
+                                      if (!acc[sourceType]) {
+                                        acc[sourceType] = [];
+                                      }
+                                      acc[sourceType].push(source.citedContent);
+                                      return acc;
+                                    }, {} as Record<string, string[]>);
+
+                                    return Object.entries(groupedSources).map(([sourceType, contents]) => (
+                                      <div key={sourceType} className="mb-6 last:mb-0">
+                                        <p className="font-medium text-gray-900 mb-3">• <span className="font-bold">{getSourceTypeLabel(sourceType)}</span>에서 드러나는 경험</p>
+                                        <div className="pl-3 space-y-2">
+                                          {contents.map((content, index) => (
+                                            <div key={index} className="bg-indigo-100 border-l-4 border-indigo-400 p-3 rounded-r-md">
+                                              <div className="whitespace-pre-line break-words text-sm leading-relaxed text-indigo-800">
+                                                {content.replace(/\\n/g, '\n').replace(/\\/g, '')}
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ));
+                                  })()}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                         {/* AI 예시 답안 */}
                         <div className="bg-indigo-50 border border-indigo-200 shadow-sm rounded-lg p-6">
                           <div className="flex items-start space-x-3">
@@ -1318,10 +1422,20 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                     return (
                       <Button
                         onClick={handlePTNextQuestion}
+                        disabled={isGeneratingPTNext}
                         className="flex items-center"
                       >
-                        다음 질문
-                        <ArrowRight className="w-4 h-4 ml-2" />
+                        {isGeneratingPTNext ? (
+                          <>
+                            <Loader className="w-4 h-4 mr-2 animate-spin" />
+                            생성 중...
+                          </>
+                        ) : (
+                          <>
+                            다음 질문
+                            <ArrowRight className="w-4 h-4 ml-2" />
+                          </>
+                        )}
                       </Button>
                     );
                   }
@@ -1360,7 +1474,7 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                       className="flex items-center"
                     >
                       <RotateCcw className="w-4 h-4 mr-2" />
-                      재시도하기
+                      재시도
                     </Button>
                     {(isLastSet || isAllQuestionsCompleted) ? (
                       <Button
@@ -1376,8 +1490,17 @@ PT 발표 시에는 다음과 같은 구조로 답변하시면 좋습니다:
                         disabled={isGeneratingNextSet}
                         className="flex items-center"
                       >
-                        {isGeneratingNextSet ? '생성 중...' : `다음 질문 생성 (${currentSet + 2}/${totalInterviewSets})`}
-                        <ArrowRight className="w-4 h-4 ml-2" />
+                        {isGeneratingNextSet ? (
+                          <>
+                            <Loader className="w-4 h-4 mr-2 animate-spin" />
+                            생성 중...
+                          </>
+                        ) : (
+                          <>
+                            다음 질문 ({currentSet + 2}/{totalInterviewSets})
+                            <ArrowRight className="w-4 h-4 ml-2" />
+                          </>
+                        )}
                       </Button>
                     )}
                   </>

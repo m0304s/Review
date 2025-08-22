@@ -8,7 +8,7 @@ import Button from '@/shared/components/Button';
 import ResultDetailSkeleton from '@/pages/ResultDetail/components/ResultDetailSkeleton';
 import { useWebSocketStore } from '@/shared/store/websocketStore';
 import { generateNextPTProblemAPI, getPTFeedbackAPI } from '@/shared/api/results';
-import { ChevronLeft, RotateCcw, ArrowRight } from 'lucide-react';
+import { ChevronLeft, RotateCcw, ArrowRight, Loader } from 'lucide-react';
 
 type PTExpressionPoint = { second: number; expression: string };
 type PTSegment = { start: number; end: number; text: string; intent: string };
@@ -58,6 +58,7 @@ export default function PTStepByStepPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const [data, setData] = useState<PTFeedbackResponse | null>(null);
+  const [isGeneratingNext, setIsGeneratingNext] = useState<boolean>(false);
   const fetchedKeyRef = useRef<string | null>(null);
   // 마지막 세트 자동 이동은 사용하지 않음 (리트라이 허용을 위해 버튼으로 제어)
 
@@ -185,12 +186,18 @@ export default function PTStepByStepPage() {
   // isLastSet은 UI에서 버튼 분기 용도로만 사용
 
   const handleNextPT = async () => {
-    if (!interviewUuid) return;
+    if (!interviewUuid || isGeneratingNext) {
+      console.log('🚫 PT 중복 요청 방지:', { interviewUuid, isGeneratingNext });
+      return;
+    }
     const basePtUuid = ptUuid || (sessionStorage.getItem(`REVIEW_PT_LAST_PTUUUID_${interviewUuid}`) || '');
     if (!basePtUuid) {
       alert('ptUuid를 확인할 수 없습니다.');
       return;
     }
+    
+    setIsGeneratingNext(true);
+    
     try {
       const res = await generateNextPTProblemAPI(basePtUuid);
       const result = (res as any)?.result || {};
@@ -224,7 +231,9 @@ export default function PTStepByStepPage() {
       navigate(`/interview/session?${params.toString()}`);
     } catch (e) {
       console.error('[PT] 다음 문제 생성 실패:', e);
-      alert('다음 PT 문제 생성에 실패했습니다.');
+      const errorMessage = e instanceof Error ? e.message : '네트워크 오류';
+      alert(`다음 PT 문제 생성에 실패했습니다.\n오류: ${errorMessage}\n잠시 후 다시 시도해주세요.`);
+      setIsGeneratingNext(false);
     }
   };
 
@@ -420,9 +429,18 @@ export default function PTStepByStepPage() {
                 );
               }
               return (
-                <Button onClick={handleNextPT} className="flex items-center">
-                  다음 PT 진행
-                  <ArrowRight className="w-4 h-4 ml-2" />
+                <Button onClick={handleNextPT} disabled={isGeneratingNext} className="flex items-center">
+                  {isGeneratingNext ? (
+                    <>
+                      <Loader className="w-4 h-4 mr-2 animate-spin" />
+                      생성 중...
+                    </>
+                  ) : (
+                    <>
+                      다음 PT 진행
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
                 </Button>
               );
             })()}

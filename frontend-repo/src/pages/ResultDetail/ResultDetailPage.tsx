@@ -412,41 +412,87 @@ export default function ResultDetailPage() {
           )}
         </div>
 
-        {/* PT 면접 상세 분석 (토글 구조) - 다중 질문 지원 */}
+        {/* PT 면접 상세 분석 (캐러셀 구조) - 다중 질문 지원 */}
         {interviewData.interviewType === 'PT' && (interviewData as any)?.ptInterviews?.length > 0 && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-800">PT 발표 상세 분석</h2>
-              <span className="text-sm text-gray-600">
-                총 {(interviewData as any).ptInterviews.length}개 질문
-              </span>
+              <h2 className="text-2xl font-bold text-gray-800">질문별 상세 분석</h2>
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-gray-600">
+                  {currentQuestionIndex + 1} / {(interviewData as any).ptInterviews.length}
+                </span>
+              </div>
             </div>
             
-            {/* 각 PT 질문마다 토글 생성 */}
-            {(interviewData as any).ptInterviews.map((ptInterview: any, index: number) => (
-              <PTQuestionToggle
-                key={index}
-                title={ptInterview.title || `PT 발표 주제 ${index + 1}`}
-                situation={ptInterview.situation}
-                questionIndex={index} // 질문 번호 전달
-                feedbacks={ptInterview.retry?.map((retry: any) => ({
-                  videoUrl: retry.videoUrl,
-                  intent: retry.intent,
-                  expressions: retry.expressions || [],
-                  transcript: retry.transcript || '',
-                  segments: retry.segments || [],
-                  modelAnswer: retry.modelAnswer || '',
-                  feedbackSources: retry.feedbackSources || {}
-                })) || []}
-                isInitiallyOpen={index === 0} // 첫 번째 질문만 기본으로 열림
-                videoStates={videoStates}
-                onVideoTimeUpdate={handleVideoTimeUpdate}
-                onVideoPlay={handleVideoPlay}
-                onVideoPause={handleVideoPause}
-                onTimelineClick={handleTimelineClick}
-                animateEmotions={animateEmotions}
-              />
-            ))}
+            {/* 질문 네비게이션 인디케이터 */}
+            <div className="flex justify-center space-x-3 mb-6">
+              {(interviewData as any).ptInterviews.map((_: any, index: number) => (
+                <button
+                  key={index}
+                  onClick={() => setCurrentQuestionIndex(index)}
+                  className={`px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 ${
+                    index === currentQuestionIndex 
+                      ? 'bg-blue-600 text-white shadow-md scale-105' 
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-800'
+                  }`}
+                  aria-label={`질문 ${index + 1}로 이동`}
+                >
+                  Q{index + 1}
+                </button>
+              ))}
+            </div>
+            
+            {/* 캐러셀 컨테이너 */}
+            <div className="relative">
+              {/* 이전 버튼 */}
+              <button
+                onClick={() => setCurrentQuestionIndex(Math.max(0, currentQuestionIndex - 1))}
+                disabled={currentQuestionIndex === 0}
+                className="absolute left-0 top-1/2 transform -translate-y-1/2 -translate-x-12 z-10 bg-white rounded-full shadow-lg p-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+                aria-label="이전 질문"
+              >
+                <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              
+              {/* 다음 버튼 */}
+              <button
+                onClick={() => setCurrentQuestionIndex(Math.min((interviewData as any).ptInterviews.length - 1, currentQuestionIndex + 1))}
+                disabled={currentQuestionIndex === (interviewData as any).ptInterviews.length - 1}
+                className="absolute right-0 top-1/2 transform -translate-y-1/2 translate-x-12 z-10 bg-white rounded-full shadow-lg p-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+                aria-label="다음 질문"
+              >
+                <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+              
+              {/* 현재 슬라이드의 PT 질문 */}
+              {(interviewData as any).ptInterviews[currentQuestionIndex] && (
+                <PTQuestionToggle
+                  title={(interviewData as any).ptInterviews[currentQuestionIndex].title || `PT 발표 주제 ${currentQuestionIndex + 1}`}
+                  situation={(interviewData as any).ptInterviews[currentQuestionIndex].situation}
+                  questionIndex={currentQuestionIndex}
+                  feedbacks={(interviewData as any).ptInterviews[currentQuestionIndex].retry?.map((retry: any) => ({
+                    videoUrl: retry.videoUrl,
+                    intent: retry.intent,
+                    expressions: retry.expressions || [],
+                    transcript: retry.transcript || '',
+                    segments: retry.segments || [],
+                    modelAnswer: retry.modelAnswer || '',
+                    feedbackSources: retry.feedbackSources || {}
+                  })) || []}
+                  isInitiallyOpen={true} // 항상 열려있음
+                  videoStates={videoStates}
+                  onVideoTimeUpdate={handleVideoTimeUpdate}
+                  onVideoPlay={handleVideoPlay}
+                  onVideoPause={handleVideoPause}
+                  onTimelineClick={handleTimelineClick}
+                  animateEmotions={animateEmotions}
+                />
+              )}
+            </div>
           </div>
         )}
 

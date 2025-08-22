@@ -3,11 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle, AlertTriangle, Play } from 'lucide-react';
+import { CheckCircle, AlertTriangle, Play, Clock, Target, Loader } from 'lucide-react';
 
 import { guideSections } from '@/pages/InterviewGuide/interviewGuideSections';
 import DeviceTestSection from './DeviceTestSection';
-import Button from '@/shared/components/Button';
 import apiClient from '@/shared/api/client';
 
 // ---------- 공통 유틸 ----------
@@ -75,14 +74,45 @@ const GuideItem = ({ children }: { children: React.ReactNode }) => (
   </li>
 );
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+const Section = ({ 
+  title, 
+  children, 
+  stepNumber, 
+  completed = false, 
+  active = false 
+}: { 
+  title: string; 
+  children: React.ReactNode;
+  stepNumber?: number;
+  completed?: boolean;
+  active?: boolean;
+}) => (
   <motion.div
-    className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200"
+    className={`bg-white p-8 rounded-2xl shadow-lg border-2 transition-all duration-300 ${
+      active 
+        ? 'border-blue-500 shadow-blue-100' 
+        : completed 
+        ? 'border-blue-600 shadow-blue-100' 
+        : 'border-gray-200 hover:border-gray-300'
+    }`}
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.5 }}
   >
-    <h2 className="text-2xl font-bold text-gray-800 mb-6">{title}</h2>
+    <div className="flex items-center mb-6">
+      {stepNumber && (
+        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold mr-4 ${
+          completed 
+            ? 'bg-blue-600' 
+            : active 
+            ? 'bg-blue-500' 
+            : 'bg-gray-400'
+        }`}>
+          {stepNumber}
+        </div>
+      )}
+      <h2 className="text-2xl font-bold text-gray-800">{title}</h2>
+    </div>
     {children}
   </motion.div>
 );
@@ -95,6 +125,7 @@ export default function InterviewGuideContent() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [lastStorageKey, setLastStorageKey] = useState<string | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
 
   // --- URL 파라미터 수집 ---
   const typeParam = searchParams.get('type') || 'tech';        // 'tech' | 'behavioral' | 'presentation'
@@ -153,6 +184,8 @@ export default function InterviewGuideContent() {
       console.warn('>>> [Start] 장비 미준비 → 중단');
       return;
     }
+
+    setIsStarting(true);
 
     // payload 구성(있는 값만 포함)
     const payload: Record<string, any> = { interviewType: backendInterviewType };
@@ -251,6 +284,8 @@ export default function InterviewGuideContent() {
     } catch (e) {
       console.error('XXX [Error] 시작/질문 생성 실패:', e);
       alert('면접 세션 생성에 실패했습니다.');
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -280,52 +315,167 @@ export default function InterviewGuideContent() {
         </div>
 
         {/* Step 1: Guide */}
-        <Section title="1. 면접 안내사항">
-          <div className="space-y-4">
-            {guideSections.map((section) => (
-              <div key={section.title}>
-                <h3 className="font-semibold text-gray-700 mb-2 flex items-center">
-                  <section.icon className="mr-2 text-blue-500" />
+        <Section 
+          title="면접 안내사항" 
+          stepNumber={1} 
+          completed={true}
+        >
+          <div className="space-y-6">
+            {guideSections.map((section, sectionIndex) => (
+              <motion.div 
+                key={section.title}
+                className="bg-gray-50 p-6 rounded-xl border border-gray-100"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.5, delay: sectionIndex * 0.1 }}
+              >
+                <h3 className="font-bold text-lg text-gray-800 mb-4 flex items-center">
+                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
+                    <section.icon className="w-5 h-5 text-blue-600" />
+                  </div>
                   {section.title}
                 </h3>
-                <ul className="space-y-2 pl-7">
+                <ul className="space-y-3 pl-2">
                   {section.items.map((item, index) => (
                     <GuideItem key={index}>{item}</GuideItem>
                   ))}
                 </ul>
-              </div>
+              </motion.div>
             ))}
           </div>
         </Section>
 
         {/* Step 2: Device Test */}
-        <Section title="2. 장비 확인">
-          <DeviceTestSection onReadyChange={handleReadyChange} />
+        <Section 
+          title="장비 확인" 
+          stepNumber={2} 
+          completed={isReady}
+          active={!isReady}
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between bg-blue-50 p-4 rounded-lg border border-blue-200">
+              <div className="flex items-center">
+                <Target className="w-5 h-5 text-blue-600 mr-2" />
+                <span className="font-medium text-blue-800">카메라와 마이크 권한을 허용해주세요</span>
+              </div>
+              {isReady && (
+                <div className="flex items-center text-green-600">
+                  <CheckCircle className="w-5 h-5 mr-1" />
+                  <span className="font-medium">확인 완료</span>
+                </div>
+              )}
+            </div>
+            <DeviceTestSection onReadyChange={handleReadyChange} />
+          </div>
         </Section>
 
         {/* Step 3: Start */}
-        <Section title="3. 면접 시작">
-          <div className="text-center">
-            <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg inline-block">
-              <h3 className="text-lg font-semibold text-gray-700">선택한 면접 정보</h3>
-              <p className="text-gray-600 mt-2">
-                {company} / {job} ({displayInterviewType} 면접, {count}개 질문)
-              </p>
-            </div>
-
-            <div className="mt-4">
-              <Button onClick={handleStartInterview} disabled={!isReady} size="lg" className="w-full md:w-auto">
-                <Play className="mr-2" />
-                {isReady ? '면접 시작하기' : '장비 확인 필요'}
-              </Button>
-            </div>
-
-            {!isReady && (
-              <div className="mt-4 flex items-center justify-center text-sm text-red-500">
-                <AlertTriangle className="w-4 h-4 mr-2" />
-                <p>카메라와 마이크 권한을 허용해야 면접을 시작할 수 있습니다.</p>
+        <Section 
+          title="면접 시작" 
+          stepNumber={3} 
+          completed={false}
+          active={isReady}
+        >
+          <div className="space-y-8">
+            {/* 면접 정보 카드 */}
+            <motion.div 
+              className="bg-gradient-to-br from-white/50 to-white/20 p-1 rounded-2xl shadow-2xl border border-white/30"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.6 }}
+            >
+              <div className="bg-white/60 backdrop-blur-xl rounded-xl p-8">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium text-gray-600">회사</div>
+                    <div className="text-lg font-bold text-gray-800">{company}</div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium text-gray-600">직무</div>
+                    <div className="text-lg font-bold text-gray-800">{job}</div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium text-gray-600">면접 유형</div>
+                    <div className="text-lg font-bold text-blue-600">{displayInterviewType}</div>
+                  </div>
+                </div>
+                
+                <div className="mt-6 pt-4 border-t border-gray-200">
+                  <div className="flex items-center justify-center text-gray-600">
+                    <Clock className="w-4 h-4 mr-2" />
+                    <span className="text-sm">총 {count}개 질문 • 예상 소요시간: {parseInt(count) * 2}분</span>
+                  </div>
+                </div>
               </div>
-            )}
+            </motion.div>
+
+            {/* 시작 버튼 영역 */}
+            <motion.div 
+              className="text-center space-y-6"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+            >
+              {isReady ? (
+                <div className="space-y-4">
+                  <motion.button
+                    onClick={handleStartInterview}
+                    disabled={isStarting}
+                    className={`group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-white rounded-lg shadow-lg transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-blue-300 ${
+                      isStarting 
+                        ? 'bg-blue-500 cursor-not-allowed' 
+                        : 'bg-blue-600 hover:bg-blue-700 hover:shadow-xl'
+                    }`}
+                    whileHover={!isStarting ? { scale: 1.02 } : {}}
+                    whileTap={!isStarting ? { scale: 0.98 } : {}}
+                  >
+                    {isStarting ? (
+                      <>
+                        <Loader className="mr-3 w-6 h-6 animate-spin" />
+                        세션 생성 중...
+                      </>
+                    ) : (
+                      <>
+                        <Play className="mr-3 w-6 h-6" />
+                        면접 시작하기
+                      </>
+                    )}
+                  </motion.button>
+                  
+                  {!isStarting && (
+                    <motion.div 
+                      className="flex items-center justify-center text-blue-600 text-sm font-medium"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.4 }}
+                    >
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      모든 준비가 완료되었습니다
+                    </motion.div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <button
+                    disabled
+                    className="inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-gray-500 bg-gray-200 rounded-lg cursor-not-allowed opacity-75"
+                  >
+                    <AlertTriangle className="mr-3 w-6 h-6" />
+                    장비 확인을 완료해주세요
+                  </button>
+                  
+                  <motion.div 
+                    className="flex items-center justify-center text-gray-600 text-sm font-medium bg-gray-50 px-6 py-3 rounded-lg border border-gray-200"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.3 }}
+                  >
+                    <AlertTriangle className="w-4 h-4 mr-2 flex-shrink-0" />
+                    위의 장비 확인 단계를 먼저 완료해주세요
+                  </motion.div>
+                </div>
+              )}
+            </motion.div>
           </div>
         </Section>
       </div>
